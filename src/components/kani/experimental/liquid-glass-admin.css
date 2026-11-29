@@ -5977,3 +5977,7 @@ html[data-theme] body[data-lg-admin="true"] .v2-quick-amount-input-wrap > input 
   font-variant-numeric: tabular-nums !important;
   padding-right: 14px !important;
 }
+
+html[data-theme] body[data-lg-admin="true"] .v2-dialog .v2-client-quick-search input {
+  padding-left: 38px !important;
+}
