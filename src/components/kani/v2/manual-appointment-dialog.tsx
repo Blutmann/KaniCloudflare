@@ -247,6 +247,28 @@ export function ManualAppointmentDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, mode, appointment?.id, initialDate]);
 
+  useEffect(() => {
+    if (!open || mode !== "CREATE") return;
+    if (!serviceId && servicesList.length > 0) {
+      const defaultService = servicesList[0]?.dbId || servicesList[0]?.id || "";
+      if (defaultService) {
+        setServiceId(defaultService);
+        const selectedB = barbersList.find((b) => b.id === barberId);
+        setServicePrice(getEffectiveServicePrice(servicesList[0]?.name || "Corte", selectedB?.name));
+      }
+    }
+    if (!barberId && availableBarbers.length > 0) {
+      const defaultBarber = isAdmin
+        ? data?.barberId !== "ALL"
+          ? data?.barberId || availableBarbers[0]?.id || ""
+          : availableBarbers[0]?.id || ""
+        : staff?.profile?.barber_id || availableBarbers[0]?.id || "";
+      if (defaultBarber) {
+        setBarberId(defaultBarber);
+      }
+    }
+  }, [open, mode, serviceId, barberId, servicesList, availableBarbers, barbersList, isAdmin, data?.barberId, staff?.profile?.barber_id]);
+
   // When changing start time, auto-update end time to default duration if not customized
   function handleStartTimeChange(newStart: string) {
     setStartTime(newStart);
