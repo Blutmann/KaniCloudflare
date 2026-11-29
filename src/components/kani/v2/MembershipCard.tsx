@@ -12,6 +12,7 @@ import {
   History,
   Pencil,
   RefreshCw,
+  Trash2,
 } from "lucide-react";
 import { addCalendarDays, businessDateToday } from "@/lib/kani-mobile-appointments";
 import type { RealAppointment } from "@/lib/kani-appointments";
@@ -998,33 +999,36 @@ export function EditMembershipModal({
                     </ul>
                   )}
                 </MembershipAccordionSection>
-              </div>
 
-              <div
-                className="v2-dialog-actions v2-modal-pinned-footer kani-modal-footer"
-                style={
-                  canDelete && onDeleteMembership
-                    ? {
-                        display: "grid",
-                        gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-                        gap: "10px",
-                      }
-                    : undefined
-                }
-              >
                 {canDelete && onDeleteMembership && (
                   <button
                     type="button"
-                    className="v2-destructive"
                     disabled={busy || isRegenerating}
                     onClick={() => setConfirmDelete(true)}
+                    className="kani-medit-accordion-trigger v2-destructive"
+                    style={{
+                      borderRadius: "14px",
+                      border: "1px solid rgba(239, 68, 68, 0.35)",
+                      background: "rgba(239, 68, 68, 0.10)",
+                      color: "#dc2626",
+                      justifyContent: "space-between",
+                    }}
                   >
-                    Eliminar membresía
+                    <span className="kani-medit-accordion-title">
+                      <span className="kani-medit-accordion-icon" style={{ color: "inherit" }}>
+                        <Trash2 size={16} />
+                      </span>
+                      <span>Eliminar membresía</span>
+                    </span>
                   </button>
                 )}
+              </div>
+
+              <div className="v2-dialog-actions v2-modal-pinned-footer kani-modal-footer">
                 <button
                   type="button"
                   className="v2-secondary"
+                  style={{ width: "100%" }}
                   disabled={busy || isRegenerating}
                   onClick={onClose}
                 >
