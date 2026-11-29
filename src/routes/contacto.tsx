@@ -378,6 +378,25 @@ export function ContactoContent({
               />
             </div>
 
+            {effectiveReviewUrl ? (
+              <div className="kani-contacto-review-row">
+                <span className="kani-contacto-review-prompt">
+                  <Star size={15} className="kani-contacto-review-star" aria-hidden="true" />
+                  <span>¿Ya nos visitaste?</span>
+                </span>
+                <a
+                  href={effectiveReviewUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="kani-contacto-review-link"
+                  aria-label="Dejanos tu reseña sobre Kani Barber Studio en Google Maps"
+                >
+                  <span>Dejanos tu reseña</span>
+                  <ExternalLink size={14} aria-hidden="true" />
+                </a>
+              </div>
+            ) : null}
+
             <div
               className="kani-contacto-reviews-embedded"
               aria-label="Reseñas de clientes en Google"
@@ -456,25 +475,6 @@ export function ContactoContent({
                 </a>
               )}
             </div>
-
-            {effectiveReviewUrl ? (
-              <div className="kani-contacto-review-row">
-                <span className="kani-contacto-review-prompt">
-                  <Star size={15} className="kani-contacto-review-star" aria-hidden="true" />
-                  <span>¿Ya nos visitaste?</span>
-                </span>
-                <a
-                  href={effectiveReviewUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="kani-contacto-review-link"
-                  aria-label="Dejanos tu reseña sobre Kani Barber Studio en Google Maps"
-                >
-                  <span>Dejanos tu reseña</span>
-                  <ExternalLink size={14} aria-hidden="true" />
-                </a>
-              </div>
-            ) : null}
           </section>
 
           <p className="kani-contacto-whatsapp-micro">
