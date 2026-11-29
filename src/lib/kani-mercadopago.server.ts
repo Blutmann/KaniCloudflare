@@ -312,7 +312,7 @@ export async function handleGetAppointmentPaymentStatus(data: AppointmentPayment
       appt.client_id ? supabase.from("clients").select("name, email, phone").eq("id", appt.client_id).maybeSingle() : Promise.resolve({ data: null }),
     ]);
 
-    const servicePriceArs = serviceRes.data?.price_ars ? Number(serviceRes.data.price_ars) : 25000;
+    const servicePriceArs = serviceRes.data?.price_ars ? Number(serviceRes.data.price_ars) : 28000;
 
     const rawDepositAmount = (appt as any).deposit_amount_ars;
     const appointmentDetails = {

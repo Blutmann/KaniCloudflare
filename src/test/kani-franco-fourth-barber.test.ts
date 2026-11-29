@@ -37,24 +37,24 @@ describe('KANI Barber Studio — Incorporación de Franco como cuarto barbero', 
     });
   });
 
-  describe('2. Precios promocionales específicos de Franco vs generales', () => {
-    it('aplica los importes exactos para Franco: Corte $15.000, Corte y barba $20.000, Barba $5.000', () => {
-      expect(getEffectiveServicePrice('corte', 'Franco')).toBe(15000);
-      expect(getEffectiveServicePrice('Corte', 'Franco')).toBe(15000);
+  describe('2. Precios unificados de Franco y generales', () => {
+    it('aplica los importes exactos para Franco: Corte $28.000, Corte y barba $33.000, Barba $15.000', () => {
+      expect(getEffectiveServicePrice('corte', 'Franco')).toBe(28000);
+      expect(getEffectiveServicePrice('Corte', 'Franco')).toBe(28000);
 
-      expect(getEffectiveServicePrice('corte-barba', 'Franco')).toBe(20000);
-      expect(getEffectiveServicePrice('Corte y barba', 'Franco')).toBe(20000);
-      expect(getEffectiveServicePrice('Corte + barba', 'Franco')).toBe(20000);
+      expect(getEffectiveServicePrice('corte-barba', 'Franco')).toBe(33000);
+      expect(getEffectiveServicePrice('Corte y barba', 'Franco')).toBe(33000);
+      expect(getEffectiveServicePrice('Corte + barba', 'Franco')).toBe(33000);
 
-      expect(getEffectiveServicePrice('barba', 'Franco')).toBe(5000);
-      expect(getEffectiveServicePrice('Barba', 'Franco')).toBe(5000);
+      expect(getEffectiveServicePrice('barba', 'Franco')).toBe(15000);
+      expect(getEffectiveServicePrice('Barba', 'Franco')).toBe(15000);
     });
 
-    it('conserva los precios generales intactos para Lautaro, Gonzalo y Valentín', () => {
+    it('aplica los nuevos precios generales para Lautaro, Gonzalo y Valentín', () => {
       const existingBarbers: Barber[] = ['Lautaro', 'Gonzalo', 'Valentín'];
       for (const b of existingBarbers) {
-        expect(getEffectiveServicePrice('corte', b)).toBe(25000);
-        expect(getEffectiveServicePrice('corte-barba', b)).toBe(30000);
+        expect(getEffectiveServicePrice('corte', b)).toBe(28000);
+        expect(getEffectiveServicePrice('corte-barba', b)).toBe(33000);
         expect(getEffectiveServicePrice('barba', b)).toBe(15000);
       }
     });
@@ -62,29 +62,29 @@ describe('KANI Barber Studio — Incorporación de Franco como cuarto barbero', 
     it('calcula la seña unificada ($5.000) y los saldos exactos para Franco', () => {
       const deposit = 5000;
 
-      // Corte Franco: Total $15.000, Seña $5.000, Saldo $10.000
+      // Corte Franco: Total $28.000, Seña $5.000, Saldo $23.000
       const corteTotal = getEffectiveServicePrice('corte', 'Franco');
       const corteSaldo = Math.max(0, corteTotal - deposit);
-      expect(corteTotal).toBe(15000);
-      expect(corteSaldo).toBe(10000);
+      expect(corteTotal).toBe(28000);
+      expect(corteSaldo).toBe(23000);
 
-      // Corte y barba Franco: Total $20.000, Seña $5.000, Saldo $15.000
+      // Corte y barba Franco: Total $33.000, Seña $5.000, Saldo $28.000
       const cbTotal = getEffectiveServicePrice('corte-barba', 'Franco');
       const cbSaldo = Math.max(0, cbTotal - deposit);
-      expect(cbTotal).toBe(20000);
-      expect(cbSaldo).toBe(15000);
+      expect(cbTotal).toBe(33000);
+      expect(cbSaldo).toBe(28000);
 
-      // Barba Franco: Total $5.000, Seña $5.000, Saldo $0 (100% cubierto por la seña)
+      // Barba Franco: Total $15.000, Seña $5.000, Saldo $10.000
       const barbaTotal = getEffectiveServicePrice('barba', 'Franco');
       const barbaSaldo = Math.max(0, barbaTotal - deposit);
-      expect(barbaTotal).toBe(5000);
-      expect(barbaSaldo).toBe(0);
+      expect(barbaTotal).toBe(15000);
+      expect(barbaSaldo).toBe(10000);
     });
 
     it('calcula los saldos correctos para los barberos tradicionales', () => {
       const deposit = 5000;
-      expect(getEffectiveServicePrice('corte', 'Lautaro') - deposit).toBe(20000);
-      expect(getEffectiveServicePrice('corte-barba', 'Lautaro') - deposit).toBe(25000);
+      expect(getEffectiveServicePrice('corte', 'Lautaro') - deposit).toBe(23000);
+      expect(getEffectiveServicePrice('corte-barba', 'Lautaro') - deposit).toBe(28000);
       expect(getEffectiveServicePrice('barba', 'Lautaro') - deposit).toBe(10000);
     });
   });

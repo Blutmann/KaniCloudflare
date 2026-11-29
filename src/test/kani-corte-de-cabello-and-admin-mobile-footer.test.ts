@@ -21,17 +21,17 @@ import {
 } from '@/lib/kani-notifications.functions';
 
 describe('1. Nombre del servicio por canal: "Corte" en web/admin y "Corte de cabello" en correos', () => {
-  it('catálogo services contiene "Corte" para web/admin manteniendo id "corte", precio $25.000 y duración 45 min', () => {
+  it('catálogo services contiene "Corte" para web/admin manteniendo id "corte", precio $28.000 y duración 45 min', () => {
     const corte = services.find((s) => s.id === 'corte');
     expect(corte).toBeDefined();
     expect(corte?.name).toBe('Corte');
-    expect(corte?.price).toBe(25000);
+    expect(corte?.price).toBe(28000);
     expect(corte?.duration).toBe(45);
 
     // No modifica "Corte y barba" ni "Barba"
     const corteBarba = services.find((s) => s.id === 'corte-barba');
     expect(corteBarba?.name).toBe('Corte y barba');
-    expect(corteBarba?.price).toBe(30000);
+    expect(corteBarba?.price).toBe(33000);
     expect(corteBarba?.duration).toBe(60);
 
     const barba = services.find((s) => s.id === 'barba');
@@ -77,24 +77,24 @@ describe('1. Nombre del servicio por canal: "Corte" en web/admin y "Corte de cab
     expect(formatServiceNameForChannel('Corte y barba', 'calendar')).toBe('Corte y barba');
   });
 
-  it('getEffectiveServicePrice resuelve precios estándar y promocionales de Franco para "Corte de cabello" y "Corte"', () => {
-    expect(getEffectiveServicePrice('corte', 'Lautaro')).toBe(25000);
-    expect(getEffectiveServicePrice('Corte', 'Lautaro')).toBe(25000);
-    expect(getEffectiveServicePrice('Corte de cabello', 'Lautaro')).toBe(25000);
-    expect(getEffectiveServicePrice('Corte de cabello', 'Franco')).toBe(15000);
-    expect(getEffectiveServicePrice('Corte', 'Franco')).toBe(15000);
-    expect(getEffectiveServicePrice('corte', 'Franco')).toBe(15000);
+  it('getEffectiveServicePrice resuelve precios estándar y unificados de Franco para "Corte de cabello" y "Corte"', () => {
+    expect(getEffectiveServicePrice('corte', 'Lautaro')).toBe(28000);
+    expect(getEffectiveServicePrice('Corte', 'Lautaro')).toBe(28000);
+    expect(getEffectiveServicePrice('Corte de cabello', 'Lautaro')).toBe(28000);
+    expect(getEffectiveServicePrice('Corte de cabello', 'Franco')).toBe(28000);
+    expect(getEffectiveServicePrice('Corte', 'Franco')).toBe(28000);
+    expect(getEffectiveServicePrice('corte', 'Franco')).toBe(28000);
 
-    // Corte y barba no se modifica
-    expect(getEffectiveServicePrice('corte-barba', 'Franco')).toBe(20000);
-    expect(getEffectiveServicePrice('Corte y barba', 'Franco')).toBe(20000);
-    expect(getEffectiveServicePrice('corte-barba', 'Lautaro')).toBe(30000);
+    // Corte y barba
+    expect(getEffectiveServicePrice('corte-barba', 'Franco')).toBe(33000);
+    expect(getEffectiveServicePrice('Corte y barba', 'Franco')).toBe(33000);
+    expect(getEffectiveServicePrice('corte-barba', 'Lautaro')).toBe(33000);
   });
 
-  it('STANDARD_SERVICE_PRICES incluye "Corte" y "Corte de cabello" con valor 25000', () => {
-    expect(STANDARD_SERVICE_PRICES['Corte']).toBe(25000);
-    expect(STANDARD_SERVICE_PRICES['Corte de cabello']).toBe(25000);
-    expect(STANDARD_SERVICE_PRICES['Corte y barba']).toBe(30000);
+  it('STANDARD_SERVICE_PRICES incluye "Corte" y "Corte de cabello" con valor 28000', () => {
+    expect(STANDARD_SERVICE_PRICES['Corte']).toBe(28000);
+    expect(STANDARD_SERVICE_PRICES['Corte de cabello']).toBe(28000);
+    expect(STANDARD_SERVICE_PRICES['Corte y barba']).toBe(33000);
     expect(STANDARD_SERVICE_PRICES['Barba']).toBe(15000);
   });
 

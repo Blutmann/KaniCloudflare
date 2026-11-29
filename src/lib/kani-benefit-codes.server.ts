@@ -1630,7 +1630,7 @@ export async function consumeBenefitCodeForPaywayAttempt(
     if (!codeRow) return;
 
     const parsedCode = normalizeBenefitCodeRow(codeRow);
-    const servicePrice = Number(appt.service_price_ars ?? 25000);
+    const servicePrice = Number(appt.service_price_ars ?? 28000);
     const depositAmount = Number(appt.deposit_amount_ars ?? 5000);
     const calc = calculateBenefitAmounts(servicePrice, depositAmount, codeRow.type, codeRow.code);
 

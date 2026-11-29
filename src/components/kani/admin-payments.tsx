@@ -1096,7 +1096,7 @@ export function AdminPayments() {
                         }}
                         className="h-7 px-2 text-[11px] font-medium border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10"
                       >
-                        Cobrar saldo ({money((apt.servicePrice || 25000) - depositAmount)})
+                        Cobrar saldo ({money((apt.servicePrice || 28000) - depositAmount)})
                       </Button>
                     )}
                   </div>

@@ -225,9 +225,9 @@ export const MEMBERSHIP_ALLOWED_SERVICES: MembershipAllowedServiceName[] = [
 ];
 
 export const MEMBERSHIP_SERVICE_PRICES_ARS: Record<MembershipAllowedServiceName, number> = {
-  Corte: KANI_MODEL_SERVICES.find((s) => s.id === "corte")?.price ?? 25000,
+  Corte: KANI_MODEL_SERVICES.find((s) => s.id === "corte")?.price ?? 28000,
   Barba: KANI_MODEL_SERVICES.find((s) => s.id === "barba")?.price ?? 15000,
-  "Corte y barba": KANI_MODEL_SERVICES.find((s) => s.id === "corte-barba")?.price ?? 30000,
+  "Corte y barba": KANI_MODEL_SERVICES.find((s) => s.id === "corte-barba")?.price ?? 33000,
 };
 
 export type HomogeneousMembershipPackageId = "CORTE_4" | "BARBA_4" | "CORTE_BARBA_4";
@@ -1732,7 +1732,7 @@ export async function createRecurringManualSeries(
         bookingDate: date,
         startTime: input.startTime.slice(0, 5),
         endTime: endTimeStr,
-        servicePriceArs: input.membershipId ? 0 : (input.servicePriceArs ?? 25000),
+        servicePriceArs: input.membershipId ? 0 : (input.servicePriceArs ?? 28000),
       });
     }
   }

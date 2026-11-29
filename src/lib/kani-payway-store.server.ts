@@ -192,7 +192,7 @@ export function createPaywayStore(db:Db,siteId:string,session:SessionAccess):Pay
           id: apptRow.id,
           status: apptRow.status,
           depositArs: Number((apptRow as any).deposit_amount_ars ?? (apptRow as any).deposit_ars ?? 5000),
-          servicePriceArs: Number(apptRow.service_price_ars ?? 25000),
+          servicePriceArs: Number(apptRow.service_price_ars ?? 28000),
           depositPaid: Boolean(apptRow.deposit_paid),
           origin: 'PUBLIC_WEB',
           clientId: apptRow.client_id,

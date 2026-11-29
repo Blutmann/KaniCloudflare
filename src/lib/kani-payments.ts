@@ -103,9 +103,9 @@ export type CandidateAppointmentMatch = {
 };
 
 export const STANDARD_SERVICE_PRICES: Record<Exclude<ServicePaymentType, 'Otros' | 'Anulado'>, number> = {
-  Corte: 25000,
-  'Corte de cabello': 25000,
-  'Corte y barba': 30000,
+  Corte: 28000,
+  'Corte de cabello': 28000,
+  'Corte y barba': 33000,
   Barba: 15000,
 };
 

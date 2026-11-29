@@ -62,31 +62,31 @@ describe('KANI Barber Studio — Auditoría y Verificación de Migración de Fra
   describe('3. Precios efectivos y saldos en Payway y Mercado Pago', () => {
     const deposit = 5000;
 
-    it('calcula precios exactos para Franco: Corte $15.000, Corte y barba $20.000, Barba $5.000', () => {
-      expect(getEffectiveServicePrice('corte', 'Franco')).toBe(15000);
-      expect(getEffectiveServicePrice('corte-barba', 'Franco')).toBe(20000);
-      expect(getEffectiveServicePrice('barba', 'Franco')).toBe(5000);
+    it('calcula precios exactos para Franco: Corte $28.000, Corte y barba $33.000, Barba $15.000', () => {
+      expect(getEffectiveServicePrice('corte', 'Franco')).toBe(28000);
+      expect(getEffectiveServicePrice('corte-barba', 'Franco')).toBe(33000);
+      expect(getEffectiveServicePrice('barba', 'Franco')).toBe(15000);
     });
 
     it('calcula correctamente la seña y los saldos para Franco', () => {
-      // Corte: $15.000 total - $5.000 seña = $10.000 saldo
+      // Corte: $28.000 total - $5.000 seña = $23.000 saldo
       const corteTotal = getEffectiveServicePrice('corte', 'Franco');
-      expect(corteTotal - deposit).toBe(10000);
+      expect(corteTotal - deposit).toBe(23000);
 
-      // Corte + barba: $20.000 total - $5.000 seña = $15.000 saldo
+      // Corte + barba: $33.000 total - $5.000 seña = $28.000 saldo
       const cbTotal = getEffectiveServicePrice('corte-barba', 'Franco');
-      expect(cbTotal - deposit).toBe(15000);
+      expect(cbTotal - deposit).toBe(28000);
 
-      // Barba: $5.000 total - $5.000 seña = $0 saldo
+      // Barba: $15.000 total - $5.000 seña = $10.000 saldo
       const barbaTotal = getEffectiveServicePrice('barba', 'Franco');
-      expect(barbaTotal - deposit).toBe(0);
+      expect(barbaTotal - deposit).toBe(10000);
     });
 
-    it('determina automáticamente balance_paid = true cuando el saldo es $0 (Barba Franco)', () => {
+    it('determina balance_paid = false cuando el saldo restante es mayor a $0', () => {
       const barbaTotal = getEffectiveServicePrice('barba', 'Franco');
       const paidAmount = 5000;
       const isBalancePaid = barbaTotal <= paidAmount;
-      expect(isBalancePaid).toBe(true);
+      expect(isBalancePaid).toBe(false);
 
       const corteTotal = getEffectiveServicePrice('corte', 'Franco');
       const isCorteBalancePaid = corteTotal <= paidAmount;
@@ -99,13 +99,13 @@ describe('KANI Barber Studio — Auditoría y Verificación de Migración de Fra
 
     it('mantiene los precios estándar para los 3 barberos originales', () => {
       for (const b of originalBarbers) {
-        expect(getEffectiveServicePrice('corte', b)).toBe(25000);
-        expect(getEffectiveServicePrice('corte-barba', b)).toBe(30000);
+        expect(getEffectiveServicePrice('corte', b)).toBe(28000);
+        expect(getEffectiveServicePrice('corte-barba', b)).toBe(33000);
         expect(getEffectiveServicePrice('barba', b)).toBe(15000);
 
         // Saldos tras seña $5.000
-        expect(getEffectiveServicePrice('corte', b) - 5000).toBe(20000);
-        expect(getEffectiveServicePrice('corte-barba', b) - 5000).toBe(25000);
+        expect(getEffectiveServicePrice('corte', b) - 5000).toBe(23000);
+        expect(getEffectiveServicePrice('corte-barba', b) - 5000).toBe(28000);
         expect(getEffectiveServicePrice('barba', b) - 5000).toBe(10000);
       }
     });
