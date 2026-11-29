@@ -5978,6 +5978,6 @@ html[data-theme] body[data-lg-admin="true"] .v2-quick-amount-input-wrap > input 
   padding-right: 14px !important;
 }
 
-html[data-theme] body[data-lg-admin="true"] .v2-dialog .v2-client-quick-search input {
+html[data-theme] body[data-lg-admin="true"] .v2-client-quick-search.v2-search > input[type="text"] {
   padding-left: 38px !important;
 }
