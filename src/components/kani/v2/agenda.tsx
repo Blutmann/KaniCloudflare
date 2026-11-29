@@ -1143,25 +1143,6 @@ export function V2Appointments({
                       </button>,
                     );
                   }
-                  if (
-                    a.isManual &&
-                    ["PENDING", "CONFIRMED"].includes(a.statusCode) &&
-                    (isStaffOperator(staff.profile.role) || a.barberId === staff.profile.barber_id)
-                  ) {
-                    actionNodes.push(
-                      <button
-                        key="edit"
-                        type="button"
-                        className="v2-secondary v2-action-btn"
-                        disabled={busy}
-                        onClick={() =>
-                          setManualDialog({ open: true, mode: "EDIT", appointment: a })
-                        }
-                      >
-                        Editar
-                      </button>,
-                    );
-                  }
                   actionNodes.push(
                     <button
                       key="whatsapp"
@@ -1193,6 +1174,25 @@ export function V2Appointments({
                       <span>Mail</span>
                     </button>,
                   );
+                  if (
+                    a.isManual &&
+                    ["PENDING", "CONFIRMED"].includes(a.statusCode) &&
+                    (isStaffOperator(staff.profile.role) || a.barberId === staff.profile.barber_id)
+                  ) {
+                    actionNodes.push(
+                      <button
+                        key="edit"
+                        type="button"
+                        className="v2-secondary v2-action-btn v2-edit-full-btn"
+                        disabled={busy}
+                        onClick={() =>
+                          setManualDialog({ open: true, mode: "EDIT", appointment: a })
+                        }
+                      >
+                        Editar
+                      </button>,
+                    );
+                  }
 
                   return (
                     <div className={`v2-appointment-actions-grid count-${actionNodes.length}`}>
