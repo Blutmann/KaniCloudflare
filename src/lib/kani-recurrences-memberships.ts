@@ -190,11 +190,6 @@ export type KaniMembershipPaymentMethod =
 export const KANI_MEMBERSHIP_PAYMENT_METHODS: KaniMembershipPaymentMethod[] = [
   "Efectivo",
   "Transferencia",
-  "Tarjeta — Payway",
-  "Tarjeta de crédito",
-  "Tarjeta de débito",
-  "Payway",
-  "Mercado Pago",
 ];
 
 export interface MembershipCompositionItemInput {

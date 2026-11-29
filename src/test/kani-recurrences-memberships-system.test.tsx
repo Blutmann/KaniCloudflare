@@ -437,11 +437,6 @@ describe("FASE 15 — Pruebas integrales de Recurrencias, Membresías, Descuento
       expect(KANI_MEMBERSHIP_PAYMENT_METHODS).toEqual([
         "Efectivo",
         "Transferencia",
-        "Tarjeta — Payway",
-        "Tarjeta de crédito",
-        "Tarjeta de débito",
-        "Payway",
-        "Mercado Pago",
       ]);
 
       const mixed = await createClientMembership(
