@@ -331,13 +331,13 @@ export function SalonMembershipVerificationView() {
   return (
     <LiquidGlassShell section="admin">
       <main
-        className="v2-shell w-full min-h-[100dvh] flex flex-col justify-between items-center py-3 sm:py-6 px-3.5 sm:px-6 antialiased"
+        className="v2-shell w-full min-h-[100dvh] flex flex-col justify-between items-center pt-5 pb-4 sm:py-6 px-5 sm:px-6 antialiased"
         style={{ fontFamily: kaniFontStack }}
       >
         {/* Barra superior externa: más arriba en Desktop, compacta en Mobile */}
         <div
           data-testid="qr-top-bar"
-          className="w-full max-w-[440px] md:max-w-[960px] mx-auto flex flex-wrap items-center justify-end sm:justify-between gap-2 px-0.5 mb-2.5 sm:mb-4"
+          className="w-full max-w-[380px] sm:max-w-[440px] md:max-w-[960px] mx-auto flex flex-wrap items-center justify-end sm:justify-between gap-2 px-0.5 mb-3 sm:mb-4"
         >
           <div className="hidden sm:flex items-center gap-2 min-w-0">
             <span
@@ -420,10 +420,10 @@ export function SalonMembershipVerificationView() {
           </div>
         </div>
 
-        <div className="w-full max-w-[440px] md:max-w-[960px] mx-auto my-auto">
+        <div className="w-full max-w-[380px] sm:max-w-[440px] md:max-w-[960px] mx-auto my-auto">
           {/* Card Principal Liquid Glass nativa de KANI (Opción A: Split 2 Columnas en Desktop, stack compacto en Mobile) */}
           <div
-            className="v2-panel !p-4 sm:!p-7 md:!p-10 md:min-h-[440px] flex flex-col justify-center relative overflow-hidden"
+            className="v2-panel !py-5 !px-4 sm:!p-7 md:!p-10 min-h-[540px] sm:min-h-0 md:min-h-[440px] flex flex-col justify-center relative overflow-hidden"
             style={{
               background: "var(--lga-surface-elevated, var(--v2-reading-surface))",
               backdropFilter: "blur(24px) saturate(160%)",
@@ -518,11 +518,11 @@ export function SalonMembershipVerificationView() {
                   />
                 </div>
 
-                {/* Quick Links (ambos secundarios para no competir con Descontar sesión ahora) */}
+                {/* Quick Links: 50% y 50% en mismo renglón en Mobile (sin íconos) y Desktop */}
                 <div
                   className={`pt-0.5 grid gap-2 ${
                     staff && isStaffOperator(staff.profile.role) && staffMembership
-                      ? "grid-cols-1 sm:grid-cols-2"
+                      ? "grid-cols-2"
                       : "grid-cols-1"
                   }`}
                 >
@@ -530,21 +530,22 @@ export function SalonMembershipVerificationView() {
                     <Link
                       to="/panel-administracion/membresias"
                       search={{ membershipId: staffMembership.id } as any}
-                      aria-label="Gestionar membresía en Panel administración"
-                      className="v2-secondary w-full !text-[12.5px] !font-semibold whitespace-nowrap"
+                      aria-label="Gestionar membresía en Panel de administración"
+                      className="v2-secondary w-full !text-[11px] sm:!text-[12.5px] !px-2 sm:!px-4 !font-semibold leading-tight text-center"
                     >
-                      <span>Panel administración</span>
-                      <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                      <span>Panel de administración</span>
+                      <ArrowRight className="hidden sm:inline-block w-3.5 h-3.5 shrink-0" />
                     </Link>
                   )}
 
                   <Link
                     to="/membresia/$token"
                     params={{ token }}
-                    className="v2-secondary w-full !text-[12.5px] !font-semibold whitespace-nowrap"
+                    className="v2-secondary w-full !text-[11px] sm:!text-[12.5px] !px-2 sm:!px-4 !font-semibold leading-tight text-center"
                   >
-                    <CreditCard className="w-3.5 h-3.5 shrink-0" />
-                    <span>Ver credencial digital</span>
+                    <CreditCard className="hidden sm:inline-block w-3.5 h-3.5 shrink-0" />
+                    <span className="sm:hidden">Ver credencial</span>
+                    <span className="hidden sm:inline">Ver credencial digital</span>
                   </Link>
                 </div>
               </div>
