@@ -18,6 +18,7 @@ import { buildMembershipCardUrl } from "@/lib/kani-membership-urls";
 import { isStaffOperator } from "@/lib/kani-permissions";
 import { businessDateToday, addCalendarDays } from "@/lib/kani-mobile-appointments";
 import { money, dateLabel, formatServiceName } from "@/lib/kani-model";
+import { formatStoredPhone } from "@/lib/kani-phone";
 import {
   HOMOGENEOUS_MEMBERSHIP_PACKAGES,
   buildHomogeneousMembershipPricing,
@@ -1008,7 +1009,7 @@ export function V2MembershipsAndDiscounts({
                                 }}
                               >
                                 <span className="v2-client-picker-name">{c.name}</span>
-                                {c.phone && <span className="v2-client-picker-phone">{c.phone}</span>}
+                                {c.phone && <span className="v2-client-picker-phone">{formatStoredPhone(c.phone)}</span>}
                                 {isSelected && (
                                   <Check size={14} className="shrink-0 text-gold" aria-hidden="true" />
                                 )}
@@ -1126,7 +1127,7 @@ export function V2MembershipsAndDiscounts({
                           >
                             {selectedCreateClient
                               ? `${selectedCreateClient.name}${
-                                  selectedCreateClient.phone ? ` (${selectedCreateClient.phone})` : ""
+                                  selectedCreateClient.phone ? ` (${formatStoredPhone(selectedCreateClient.phone)})` : ""
                                 }`
                               : "Seleccionar cliente…"}
                           </span>
