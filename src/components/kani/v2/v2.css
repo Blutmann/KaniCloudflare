@@ -982,11 +982,18 @@ html[data-theme="dark"] .v2-loading,
   .v2-cash-summary-toggle {
     width: auto;
     min-height: 0;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 12px;
     cursor: default;
     pointer-events: none;
+  }
+  .v2-cash-summary-eyebrow {
+    white-space: nowrap;
+  }
+  .v2-cash-summary-amount-row {
+    flex-wrap: nowrap;
   }
   .v2-cash-summary-chevron {
     display: none;
@@ -7027,6 +7034,66 @@ html[data-theme="dark"] .kani-v2-toast.is-error .kani-v2-toast-icon,
   justify-content: center !important;
   gap: 4px !important;
   box-sizing: border-box !important;
+}
+
+@media (min-width: 640px) {
+  .v2-channel-status-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    font-size: 13.5px;
+  }
+
+  .v2-channel-status-label {
+    color: var(--muted-foreground);
+    font-weight: 500;
+  }
+
+  .v2-channel-error-detail {
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 10px;
+    font-size: 12.5px;
+    line-height: 1.4;
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid rgba(239, 68, 68, 0.3);
+    color: #dc2626;
+  }
+
+  html[data-theme="dark"] .v2-channel-error-detail,
+  .dark .v2-channel-error-detail {
+    color: #fca5a5;
+  }
+
+  .v2-channel-contact-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--v2-inset, rgba(255, 255, 255, 0.04));
+  }
+
+  .v2-channel-contact-value {
+    font-size: 14px;
+    font-weight: 600;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .v2-channel-copy-btn {
+    min-height: 36px !important;
+    padding: 6px 12px !important;
+    font-size: 12.5px !important;
+    gap: 6px !important;
+    flex: 0 0 auto !important;
+    display: inline-flex !important;
+    align-items: center !important;
+  }
 }
 
 /* Client picker modal inside Nueva membresía (desktop & mobile) */
