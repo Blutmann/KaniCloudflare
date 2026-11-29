@@ -278,6 +278,7 @@ export function V2Appointments({
   }>({ open: false, mode: "CREATE", appointment: null });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [messageTone, setMessageTone] = useState<"success" | "error">("success");
   const [toastState, setToastState] = useState<{
     text: string;
     variant: "success" | "error";
@@ -441,10 +442,12 @@ export function V2Appointments({
         targetStatus === "NO_SHOW"
           ? "Turno marcado como inasistencia."
           : "Turno actualizado.";
+      setMessageTone("success");
       setMessage(msg);
       showToast(msg, "success");
     } catch (e) {
       const errMsg = appointmentErrorMessage(e);
+      setMessageTone("error");
       setMessage(errMsg);
       showToast(errMsg, "error");
     } finally {
@@ -504,10 +507,12 @@ export function V2Appointments({
         notifyWarnings.length > 0
           ? `${baseMsg} Aviso de notificación: ${notifyWarnings[0]}.`
           : baseMsg;
+      setMessageTone("success");
       setMessage(msg);
       showToast(msg, "success");
     } catch (e) {
       const errMsg = appointmentErrorMessage(e);
+      setMessageTone("error");
       setMessage(errMsg);
       showToast(errMsg, "error");
     } finally {
@@ -799,7 +804,7 @@ export function V2Appointments({
         onAction={() => setManualDialog({ open: true, mode: "CREATE", appointment: null })}
       />
       {message && (
-        <p className="v2-alert" role="status">
+        <p className={messageTone === "error" ? "v2-alert" : "v2-success"} role="status">
           {message}
         </p>
       )}
@@ -1222,6 +1227,7 @@ export function V2Appointments({
         }
         onClose={() => setManualDialog((prev) => ({ ...prev, open: false }))}
         onSuccess={(msg) => {
+          setMessageTone("success");
           setMessage(msg);
           showToast(msg, "success");
         }}
