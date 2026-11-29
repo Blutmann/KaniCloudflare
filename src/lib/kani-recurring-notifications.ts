@@ -773,11 +773,31 @@ async function recordRecurringChannelDispatches(
   }
 }
 
+async function authenticateRecurringStaffRequest(token?: string) {
+  const { authenticateStaffRequest } = await import("./kani-staff-request.server");
+  let incomingReq: Request | null = null;
+  try {
+    const { getRequest } = await import("@tanstack/react-start/server");
+    incomingReq = getRequest();
+  } catch {
+    incomingReq = null;
+  }
+  const authRequest = token
+    ? new Request("https://kani.internal/staff-rpc", {
+        headers: { authorization: `Bearer ${token}` },
+      })
+    : incomingReq ?? new Request("https://kani.internal/staff-rpc");
+  const staff = await authenticateStaffRequest(authRequest);
+  if (!staff.ok) {
+    throw new Error(staff.error);
+  }
+  return staff;
+}
+
 export const sendRecurringSeriesCreatedNotificationsServerFn = createServerFn({ method: "POST" })
   .validator((data: RecurringSeriesCreatedNotificationPayload) => data)
   .handler(async ({ data }) => {
-    const { authenticateStaffRequest } = await import("./kani-staff-request.server");
-    const staff = await authenticateStaffRequest(data.token);
+    const staff = await authenticateRecurringStaffRequest(data.token);
     const { isStaffOperator } = await import("./kani-permissions");
     if (!isStaffOperator(staff.profile.role) && staff.profile.barber_id !== data.barberId) {
       throw new Error("FORBIDDEN");
@@ -1034,8 +1054,7 @@ export async function sendRecurringSeriesCancelledNotificationsOnServer(
 export const sendRecurringSeriesCancelledNotificationsServerFn = createServerFn({ method: "POST" })
   .validator((data: RecurringSeriesCancelledNotificationPayload) => data)
   .handler(async ({ data }) => {
-    const { authenticateStaffRequest } = await import("./kani-staff-request.server");
-    const staff = await authenticateStaffRequest(data.token);
+    const staff = await authenticateRecurringStaffRequest(data.token);
     const { isStaffOperator } = await import("./kani-permissions");
     if (!isStaffOperator(staff.profile.role) && !staff.profile.barber_id) {
       throw new Error("FORBIDDEN");
