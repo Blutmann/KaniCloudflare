@@ -24,6 +24,7 @@ import {
   buildHomogeneousMembershipPricing,
   consumeMembershipSession,
   createClientMembership,
+  deleteClientMembership,
   regenerateMembershipPublicToken,
   KANI_MEMBERSHIP_PAYMENT_METHODS,
   modifyRecurringAppointmentSeries,
@@ -36,6 +37,7 @@ import {
   type MembershipConsumptionType,
   type MembershipStatus,
 } from "@/lib/kani-recurrences-memberships";
+import { sendMembershipActivatedNotificationServerFn } from "@/lib/kani-notifications.functions";
 import { BenefitCodesAdminSection } from "@/components/kani/admin-benefit-codes-section";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, KaniModalClose } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
@@ -348,7 +350,7 @@ export function V2MembershipsAndDiscounts({
     setBusy(true);
     try {
       const client = data.clients.find((c) => c.id === clientId);
-      await createClientMembership(
+      const created = await createClientMembership(
         {
           clientId,
           barberId,
@@ -366,6 +368,9 @@ export function V2MembershipsAndDiscounts({
         staff,
         client ? { name: client.name, phone: client.phone, email: client.email } : undefined,
       );
+      if (created?.id) {
+        void sendMembershipActivatedNotificationServerFn({ data: { membershipId: created.id } }).catch(() => {});
+      }
       setCreateOpen(false);
       setClientId("");
       setSelectedPackageId("CORTE_4");
@@ -1326,6 +1331,22 @@ export function V2MembershipsAndDiscounts({
         onRenew={(selected) => {
           setDetailMembershipId(null);
           openRenewalModal(selected);
+        }}
+        canDelete={staff.profile.role === "ADMIN"}
+        onDeleteMembership={async (selected) => {
+          setBusy(true);
+          setErrorNotice("");
+          try {
+            await deleteClientMembership(selected.id, staff);
+            setDetailMembershipId(null);
+            setNotice("Membresía eliminada definitivamente.");
+            await refresh();
+          } catch (err) {
+            setErrorNotice(err instanceof Error ? err.message : "No se pudo eliminar la membresía.");
+            throw err;
+          } finally {
+            setBusy(false);
+          }
         }}
       />
 

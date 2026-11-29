@@ -308,6 +308,8 @@ export interface EditMembershipModalProps {
     notes: string | null;
   }) => Promise<void>;
   onRenew: (membership: ClientMembershipRecord) => void;
+  canDelete?: boolean;
+  onDeleteMembership?: (membership: ClientMembershipRecord) => Promise<void>;
 }
 
 type EditModalSectionId = "consume" | "validity" | "card" | "history" | "activity";
@@ -439,6 +441,8 @@ export function EditMembershipModal({
   onRefundSession,
   onUpdateDetails,
   onRenew,
+  canDelete = false,
+  onDeleteMembership,
 }: EditMembershipModalProps) {
   const today = businessDateToday();
 
@@ -458,6 +462,7 @@ export function EditMembershipModal({
 
   const [refundTarget, setRefundTarget] = useState<ClientMembershipRecord["consumptions"][number] | null>(null);
   const [confirmRegenerate, setConfirmRegenerate] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
     if (!membership) return;
@@ -995,7 +1000,28 @@ export function EditMembershipModal({
                 </MembershipAccordionSection>
               </div>
 
-              <div className="v2-dialog-actions v2-modal-pinned-footer kani-modal-footer">
+              <div
+                className="v2-dialog-actions v2-modal-pinned-footer kani-modal-footer"
+                style={
+                  canDelete && onDeleteMembership
+                    ? {
+                        display: "grid",
+                        gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                        gap: "10px",
+                      }
+                    : undefined
+                }
+              >
+                {canDelete && onDeleteMembership && (
+                  <button
+                    type="button"
+                    className="v2-destructive"
+                    disabled={busy || isRegenerating}
+                    onClick={() => setConfirmDelete(true)}
+                  >
+                    Eliminar membresía
+                  </button>
+                )}
                 <button
                   type="button"
                   className="v2-secondary"
@@ -1007,6 +1033,55 @@ export function EditMembershipModal({
               </div>
             </>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal independiente: Confirmar eliminación de membresía (solo ADMIN) */}
+      <Dialog
+        open={confirmDelete && !!membership && canDelete && !!onDeleteMembership}
+        onOpenChange={(open) => {
+          if (!open && !busy) setConfirmDelete(false);
+        }}
+      >
+        <DialogContent
+          overlayClassName="kani-mconfirm-overlay"
+          className="v2-dialog kani-mconfirm-dialog v2-modal-pinned-shell kani-modal-shell"
+          transitionMode="container-transform"
+          showCloseButton={false}
+        >
+          <div className="v2-modal-pinned-header kani-modal-header">
+            <DialogTitle>Eliminar membresía</DialogTitle>
+            <KaniModalClose label="Cerrar" />
+          </div>
+          <div className="v2-modal-pinned-scroll kani-modal-body">
+            <DialogDescription className="kani-mconfirm-desc">
+              ¿Eliminar definitivamente la membresía de <strong>{clientName}</strong>? Se borrarán la credencial digital y su historial de sesiones. Esta acción no se puede deshacer.
+            </DialogDescription>
+          </div>
+          <div className="v2-dialog-actions v2-modal-pinned-footer kani-modal-footer kani-mconfirm-footer">
+            <button
+              type="button"
+              className="v2-secondary"
+              disabled={busy}
+              onClick={() => setConfirmDelete(false)}
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="v2-destructive"
+              disabled={busy}
+              onClick={() => {
+                if (!membership || !onDeleteMembership || busy) return;
+                void runSafely(async () => {
+                  await onDeleteMembership(membership);
+                  setConfirmDelete(false);
+                });
+              }}
+            >
+              {busy ? "Eliminando…" : "Eliminar"}
+            </button>
+          </div>
         </DialogContent>
       </Dialog>
 
