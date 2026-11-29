@@ -192,17 +192,16 @@ export function dateRangeForSchedulePreset(
     return { start: tomorrow, end: tomorrow };
   }
   if (preset === 'THIS_WEEK') {
-    const start = startOfBusinessWeek(today);
-    return { start, end: addCalendarDays(start, 6) };
+    const weekStart = startOfBusinessWeek(today);
+    return { start: today, end: addCalendarDays(weekStart, 6) };
   }
   if (preset === 'THIS_MONTH') {
     const [yearStr, monthStr] = today.split('-');
     const currentYear = parseInt(yearStr, 10);
     const currentMonth = parseInt(monthStr, 10);
-    const start = `${yearStr}-${monthStr}-01`;
     const lastDayOfMonth = new Date(Date.UTC(currentYear, currentMonth, 0)).getUTCDate();
     const end = `${yearStr}-${monthStr}-${String(lastDayOfMonth).padStart(2, '0')}`;
-    return { start, end };
+    return { start: today, end };
   }
   if (preset === 'NEXT_7_DAYS') {
     return { start: today, end: addCalendarDays(today, 6) };
@@ -214,7 +213,9 @@ export function dateRangeForSchedulePreset(
     return { start: today, end: addCalendarDays(today, 20) };
   }
   if (preset === 'SPECIFIC') {
-    return specificDate ? { start: specificDate, end: specificDate } : null;
+    if (!specificDate) return null;
+    const clamped = specificDate < today ? today : specificDate;
+    return { start: clamped, end: clamped };
   }
   return null;
 }
