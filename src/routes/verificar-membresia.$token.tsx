@@ -23,6 +23,7 @@ import {
 import { isStaffOperator } from "@/lib/kani-permissions";
 import { LiquidGlassShell } from "@/components/kani/experimental/liquid-glass-shell";
 import "@/components/kani/v2/v2.css";
+import "@/components/kani/experimental/liquid-glass-admin.css";
 import {
   consumeMembershipSession,
   fetchMembershipForVerification,
@@ -422,6 +423,12 @@ export function SalonMembershipVerificationView() {
         {/* Card Principal Liquid Glass nativa de KANI (Opción A: Split 2 Columnas en Desktop, stack amplio en Mobile) */}
         <div
           className="v2-panel !p-5 sm:!p-7 md:!p-8 relative overflow-hidden"
+          style={{
+            background: "var(--lga-surface-elevated, var(--v2-reading-surface))",
+            backdropFilter: "blur(24px) saturate(160%)",
+            WebkitBackdropFilter: "blur(24px) saturate(160%)",
+            boxShadow: "var(--lga-shadow-elevated, var(--v2-shadow))",
+          }}
         >
           <div className="grid grid-cols-1 md:grid-cols-[1.05fr_1fr] gap-7 md:gap-9 items-start">
             {/* Columna Izquierda: Credencial y progreso */}
