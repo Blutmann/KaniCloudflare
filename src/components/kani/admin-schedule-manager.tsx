@@ -39,6 +39,7 @@ import {
 } from "@/lib/kani-availability";
 import { readRealAppointments, type RealAppointment } from "@/lib/kani-appointments";
 import { permittedBarberNames } from "@/lib/kani-role-scope";
+import { isStaffOperator } from "@/lib/kani-permissions";
 
 const datePresets: ScheduleDatePreset[] = schedulePresets;
 export type ScheduleStatusFilter = "ALL" | "AVAILABLE" | "UNAVAILABLE" | "RESERVED";
@@ -488,7 +489,7 @@ export function AdminScheduleManager() {
             >
               <SlidersHorizontal size={13} aria-hidden="true" />
               <span>Filtros</span>
-              {((profile.role === "ADMIN" &&
+              {((isStaffOperator(profile.role) &&
                 Boolean(barberFilter) &&
                 barberFilter !== permittedBarbers[0]) ||
                 statusFilter !== "ALL" ||
@@ -532,7 +533,7 @@ export function AdminScheduleManager() {
 
         {/* 3. Barbero */}
         <AdminFilterCell label="Barbero" htmlFor="schedule-barber-filter">
-          {profile.role === "ADMIN" ? (
+          {isStaffOperator(profile.role) ? (
             <select
               id="schedule-barber-filter"
               value={barberFilter}
@@ -731,7 +732,7 @@ export function AdminScheduleManager() {
           </div>
           <div className="kani-modal-body">
             <div className="admin-schedule-manual-fields">
-              {profile.role === "ADMIN" && (
+              {isStaffOperator(profile.role) && (
                 <div>
                   <label htmlFor="schedule-manual-barber">Agenda</label>
                   <select

@@ -26,6 +26,7 @@ import {
 } from "@/lib/kani-appointments";
 import { retryNotificationChannelServerFn } from "@/lib/kani-notifications.functions";
 import { modifyRecurringAppointmentSeries } from "@/lib/kani-recurrences-memberships";
+import { sendRecurringSeriesCancelledNotificationsServerFn } from "@/lib/kani-recurring-notifications";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useV2 } from "./data";
@@ -464,11 +465,45 @@ export function V2Appointments({
         },
         { profile: staff.profile, barbers: staff.barbers },
       );
+
+      let notifyWarnings: string[] = [];
+      if (res.affectedAppointmentIds.length > 0) {
+        try {
+          let token: string | undefined;
+          try {
+            const { data: sessionData } = await supabase.auth.getSession();
+            token = sessionData.session?.access_token;
+          } catch {
+            // fallback
+          }
+          const notifyRes = await sendRecurringSeriesCancelledNotificationsServerFn({
+            data: {
+              ruleId: res.ruleId,
+              appointmentIds: res.affectedAppointmentIds,
+              token,
+            },
+          });
+          if (notifyRes?.warnings?.length) {
+            notifyWarnings = notifyRes.warnings;
+          }
+        } catch (notifyErr) {
+          console.warn(
+            "[KANI recurring cancel notify] Error al despachar aviso de cancelación:",
+            notifyErr,
+          );
+          notifyWarnings = ["No se pudo enviar alguna notificación automática"];
+        }
+      }
+
       setAction(null);
       await data.refresh({ silent: true });
-      const msg = `Serie fija finalizada (${res.affectedCount} ${
+      const baseMsg = `Serie fija finalizada (${res.affectedCount} ${
         res.affectedCount === 1 ? "turno cancelado" : "turnos cancelados"
       }).`;
+      const msg =
+        notifyWarnings.length > 0
+          ? `${baseMsg} Aviso de notificación: ${notifyWarnings[0]}.`
+          : baseMsg;
       setMessage(msg);
       showToast(msg, "success");
     } catch (e) {

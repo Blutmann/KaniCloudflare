@@ -12,6 +12,7 @@ import { useAdminStaff } from '@/lib/kani-admin-context';
 import { appointmentErrorMessage, completeRealAppointment, createManualAppointment, readRealAppointments, recordNoShowException, retryRealAppointmentNotification, shortenFrequencyText, updateRealAppointmentStatus, type ManualFrequency, MANUAL_FREQUENCY_LABELS, type NoShowDecision, type RealAppointment, type RealAppointmentStatus } from '@/lib/kani-appointments';
 import { addCalendarDays, businessDateToday, dateRangeForAppointmentsPreset, filterMobileAppointments, appointmentsPresets, appointmentsPresetLabels, type AppointmentsDatePreset, type MobileStatusFilter } from '@/lib/kani-mobile-appointments';
 import { permittedBarberNames } from '@/lib/kani-role-scope';
+import { isStaffOperator } from '@/lib/kani-permissions';
 import { supabase } from '@/integrations/supabase/client';
 import { getAppointmentDepositAmount } from '@/lib/kani-statistics';
 
@@ -582,7 +583,7 @@ export function AdminMobileAppointments() {
             <label htmlFor="mobile-barber-filter" className="block text-xs font-medium text-muted-foreground mb-1.5">
               Barbero
             </label>
-            {profile.role === 'ADMIN' ? (
+            {isStaffOperator(profile.role) ? (
               <select
                 id="mobile-barber-filter"
                 value={barberFilter}
@@ -1403,7 +1404,7 @@ export function AdminMobileAppointments() {
                 <label htmlFor="manual-barber" className="font-medium text-foreground block mb-1.5 text-xs sm:text-sm truncate" title="Barbero">
                   Barbero <span className="text-destructive font-normal" aria-hidden="true">*</span>
                 </label>
-                {profile.role === 'ADMIN' ? (
+                {isStaffOperator(profile.role) ? (
                   <select
                     id="manual-barber"
                     value={manualBarberId}
