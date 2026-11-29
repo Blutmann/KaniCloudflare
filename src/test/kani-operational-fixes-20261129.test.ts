@@ -12,6 +12,8 @@ const {
   pontiunBarberConfirmMock,
   pontiunClientCancelMock,
   pontiunBarberCancelMock,
+  pontiunClientRecurringCancelMock,
+  pontiunBarberRecurringCancelMock,
   resolveBarberContactMock,
   createPaymentSupabaseClientMock,
 } = vi.hoisted(() => ({
@@ -24,6 +26,8 @@ const {
   pontiunBarberConfirmMock: vi.fn(),
   pontiunClientCancelMock: vi.fn(),
   pontiunBarberCancelMock: vi.fn(),
+  pontiunClientRecurringCancelMock: vi.fn(),
+  pontiunBarberRecurringCancelMock: vi.fn(),
   resolveBarberContactMock: vi.fn(),
   createPaymentSupabaseClientMock: vi.fn(),
 }));
@@ -53,6 +57,8 @@ vi.mock("@/lib/kani-pontiun", async (importOriginal) => {
     sendPontiunBarberAppointmentConfirmation: pontiunBarberConfirmMock,
     sendPontiunClientAppointmentCancellation: pontiunClientCancelMock,
     sendPontiunBarberAppointmentCancellation: pontiunBarberCancelMock,
+    sendPontiunRecurringSeriesClientCancellation: pontiunClientRecurringCancelMock,
+    sendPontiunRecurringSeriesBarberCancellation: pontiunBarberRecurringCancelMock,
   };
 });
 
@@ -403,15 +409,22 @@ describe("Operational fixes (2026-11-29)", () => {
       phone: "5491155550000",
       email: "lautaro@kanibarber.com",
     });
-    pontiunClientCancelMock.mockResolvedValueOnce({
+    pontiunClientRecurringCancelMock.mockResolvedValueOnce({
       success: true,
-      messageId: "wa-cancel-client",
+      messageId: "wa-cancel-series-client",
+      retryable: false,
+      attempts: 1,
+    });
+    pontiunBarberRecurringCancelMock.mockResolvedValueOnce({
+      success: false,
+      templatePendingOrUnapproved: true,
+      error: "TEMPLATE_NOT_APPROVED",
       retryable: false,
       attempts: 1,
     });
     pontiunBarberCancelMock.mockResolvedValueOnce({
       success: true,
-      messageId: "wa-cancel-barber",
+      messageId: "wa-cancel-barber-fallback",
       retryable: false,
       attempts: 1,
     });
