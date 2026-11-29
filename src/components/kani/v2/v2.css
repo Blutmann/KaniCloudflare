@@ -4787,6 +4787,9 @@ input[placeholder="Nombre, celular o email"]::placeholder {
 .v2-appointment-actions-grid.count-4 {
   grid-template-columns: 1fr 1fr;
 }
+.v2-appointment-actions-grid .v2-edit-full-btn {
+  grid-column: 1 / -1;
+}
 
 @media (min-width: 768px) {
   .v2-appointment {
