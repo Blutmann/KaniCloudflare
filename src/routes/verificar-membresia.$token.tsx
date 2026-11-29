@@ -21,6 +21,8 @@ import {
   useMembershipStaffAuth,
 } from "@/components/kani/membership-staff-auth";
 import { isStaffOperator } from "@/lib/kani-permissions";
+import { LiquidGlassShell } from "@/components/kani/experimental/liquid-glass-shell";
+import "@/components/kani/v2/v2.css";
 import {
   consumeMembershipSession,
   fetchMembershipForVerification,
@@ -80,7 +82,7 @@ export function SalonMembershipVerificationView() {
         document.documentElement.classList.toggle("dark", !nextIsLight);
       }
       try {
-        localStorage.setItem("kani_theme", nextTheme);
+        localStorage.setItem("kani-theme", nextTheme);
       } catch {
         // ignore storage errors
       }
@@ -308,108 +310,57 @@ export function SalonMembershipVerificationView() {
 
   const progressPercent = totalSessions > 0 ? Math.max(0, Math.min(100, Math.round((remainingSessions / totalSessions) * 100))) : 0;
 
-  const kaniFontStack = "var(--lg-font-inter, var(--font-sans, 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif))";
-  const glassCardStyle: React.CSSProperties = isLight
-    ? {
-        background: "linear-gradient(150deg, rgba(255, 255, 255, 0.54) 0%, rgba(248, 244, 236, 0.40) 100%)",
-        backdropFilter: "blur(22px) saturate(160%)",
-        WebkitBackdropFilter: "blur(22px) saturate(160%)",
-        borderColor: "rgba(255, 255, 255, 0.72)",
-        boxShadow: "0 20px 48px rgba(24, 20, 14, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.92)",
-      }
-    : {
-        background: "linear-gradient(155deg, rgba(28, 27, 34, 0.52) 0%, rgba(16, 16, 21, 0.44) 100%)",
-        backdropFilter: "blur(22px) saturate(150%)",
-        WebkitBackdropFilter: "blur(22px) saturate(150%)",
-        borderColor: "rgba(255, 255, 255, 0.14)",
-        boxShadow: "0 24px 60px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 248, 232, 0.16)",
-      };
-  const glassPillStyle: React.CSSProperties = isLight
-    ? {
-        background: "rgba(255, 255, 255, 0.58)",
-        backdropFilter: "blur(18px) saturate(150%)",
-        WebkitBackdropFilter: "blur(18px) saturate(150%)",
-        borderColor: "rgba(255, 255, 255, 0.76)",
-        boxShadow: "0 8px 24px rgba(24, 20, 14, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.92)",
-      }
-    : {
-        background: "rgba(24, 24, 30, 0.52)",
-        backdropFilter: "blur(18px) saturate(145%)",
-        WebkitBackdropFilter: "blur(18px) saturate(145%)",
-        borderColor: "rgba(255, 255, 255, 0.15)",
-        boxShadow: "0 8px 24px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.14)",
-      };
-  const glassInsetStyle: React.CSSProperties = isLight
-    ? {
-        background: "rgba(255, 255, 255, 0.42)",
-        borderColor: "rgba(24, 20, 14, 0.08)",
-        boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.75)",
-      }
-    : {
-        background: "rgba(255, 255, 255, 0.04)",
-        borderColor: "rgba(255, 255, 255, 0.10)",
-        boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.06)",
-      };
-  const glassInputStyle: React.CSSProperties = isLight
-    ? {
-        fontFamily: "inherit",
-        background: "rgba(255, 255, 255, 0.62)",
-        borderColor: "rgba(24, 20, 14, 0.12)",
-      }
-    : {
-        fontFamily: "inherit",
-        background: "rgba(255, 255, 255, 0.06)",
-        borderColor: "rgba(255, 255, 255, 0.14)",
-      };
+  const kaniFontStack = "var(--lg-font-inter, var(--font-sans, 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif))";
+  const glassPillStyle: React.CSSProperties = {
+    background: "var(--v2-surface)",
+    backdropFilter: "blur(16px) saturate(150%)",
+    WebkitBackdropFilter: "blur(16px) saturate(150%)",
+    borderColor: "var(--border)",
+    boxShadow: "var(--v2-shadow)",
+  };
+  const glassInsetStyle: React.CSSProperties = {
+    background: "var(--v2-inset)",
+    borderColor: "var(--v2-line)",
+  };
+  const optionStyle: React.CSSProperties = {
+    backgroundColor: isLight ? "#f8f6f2" : "#18181c",
+    color: isLight ? "#191714" : "#f4efe6",
+  };
 
   return (
-    <main
-      className={`min-h-[100dvh] w-full flex flex-col justify-between items-center py-5 sm:py-8 px-3.5 sm:px-6 antialiased transition-colors duration-300 ${
-        isLight ? "text-[#191714]" : "text-[#F2EFEA]"
-      }`}
-      style={{
-        fontFamily: kaniFontStack,
-        backgroundColor: isLight ? "#EFECE6" : "#0B0B0F",
-        backgroundImage: isLight
-          ? `linear-gradient(to bottom, rgba(248, 246, 242, 0.18) 0%, rgba(242, 238, 231, 0.32) 100%), url('/backgrounds/light-mode-desktop-3840x2160-v12-41.webp')`
-          : `linear-gradient(to bottom, rgba(10, 10, 14, 0.24) 0%, rgba(10, 10, 14, 0.44) 100%), url('/backgrounds/dark-mode-desktop-3840x2160-v12-41.webp')`,
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-        backgroundAttachment: "fixed",
-      }}
-    >
-      <div className="w-full max-w-[440px] md:max-w-[900px] mx-auto my-auto space-y-3.5 sm:space-y-4">
-        {/* Barra superior externa: Control Salón + Sesión Staff + Conmutador Modo Claro/Oscuro */}
-        <div
-          data-testid="qr-top-bar"
-          className="flex flex-wrap items-center justify-between gap-2 px-0.5"
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            <span
-              className={`text-[11px] font-semibold tracking-[0.14em] uppercase ${
-                isLight ? "text-[#7A6136]" : "text-[#D4B475]"
-              }`}
-            >
-              KANI · Control Salón
-            </span>
-            <span
-              className={`text-[11px] font-medium tracking-wider ${
-                isLight ? "text-[#7A7265]" : "text-[#9A948A]"
-              }`}
-            >
-              #{token.slice(0, 8).toUpperCase()}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2 ml-auto max-w-full">
-            {staff && (
-              <div
-                data-testid="qr-staff-session"
-                style={glassPillStyle}
-                className={`inline-flex items-center gap-1.5 sm:gap-2 min-h-[44px] pl-3 pr-1.5 py-0.5 rounded-full border text-xs min-w-0 ${
-                  isLight ? "text-[#191714]" : "text-[#F2EFEA]"
-                }`}
+    <LiquidGlassShell section="admin">
+      <main
+        className="v2-shell w-full min-h-[100dvh] flex flex-col justify-between items-center py-4 sm:py-8 px-3.5 sm:px-6 antialiased"
+        style={{ fontFamily: kaniFontStack }}
+      >
+        <div className="w-full max-w-[440px] md:max-w-[900px] mx-auto my-auto space-y-3 sm:space-y-4">
+          {/* Barra superior externa: Control Salón (solo Desktop) + Sesión Staff + Conmutador Modo Claro/Oscuro */}
+          <div
+            data-testid="qr-top-bar"
+            className="flex flex-wrap items-center justify-end sm:justify-between gap-2 px-0.5"
+          >
+            <div className="hidden sm:flex items-center gap-2 min-w-0">
+              <span
+                className="text-[11px] font-semibold tracking-[0.14em] uppercase"
+                style={{ color: "var(--gold)" }}
               >
+                KANI · Control Salón
+              </span>
+              <span
+                className="text-[11px] font-medium tracking-wider"
+                style={{ color: "var(--muted-foreground)" }}
+              >
+                #{token.slice(0, 8).toUpperCase()}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 ml-auto max-w-full">
+              {staff && (
+                <div
+                  data-testid="qr-staff-session"
+                  style={glassPillStyle}
+                  className="inline-flex items-center gap-1.5 sm:gap-2 min-h-[44px] pl-3 pr-1.5 py-0.5 rounded-full border text-xs min-w-0"
+                >
                 <span className="inline-flex items-center gap-1.5 min-w-0">
                   <UserCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
                   <span className="truncate max-w-[96px] sm:max-w-[160px] font-medium">
@@ -468,10 +419,9 @@ export function SalonMembershipVerificationView() {
           </div>
         </div>
 
-        {/* Card Principal Liquid Glass (Opción A: Split 2 Columnas en Desktop, stack amplio en Mobile) */}
+        {/* Card Principal Liquid Glass nativa de KANI (Opción A: Split 2 Columnas en Desktop, stack amplio en Mobile) */}
         <div
-          style={glassCardStyle}
-          className="rounded-[24px] md:rounded-[28px] border p-5 sm:p-7 md:p-8 relative overflow-hidden transition-all duration-300"
+          className="v2-panel !p-5 sm:!p-7 md:!p-8 relative overflow-hidden"
         >
           <div className="grid grid-cols-1 md:grid-cols-[1.05fr_1fr] gap-7 md:gap-9 items-start">
             {/* Columna Izquierda: Credencial y progreso */}
@@ -493,9 +443,8 @@ export function SalonMembershipVerificationView() {
                   <span>{statusConfig.badgeText}</span>
                 </div>
                 <span
-                  className={`text-xs font-medium whitespace-nowrap ${
-                    isLight ? "text-[#5C5549]" : "text-[#B6AFA4]"
-                  }`}
+                  className="text-xs font-medium whitespace-nowrap"
+                  style={{ color: "var(--muted-foreground)" }}
                 >
                   {totalSessions} ses. · {expiresLabel}
                 </span>
@@ -503,17 +452,14 @@ export function SalonMembershipVerificationView() {
 
               <div>
                 <span
-                  className={`text-[11px] font-semibold tracking-[0.10em] uppercase block mb-1 ${
-                    isLight ? "text-[#8A6D3B]" : "text-[#D4B475]"
-                  }`}
+                  className="text-[11px] font-semibold tracking-[0.10em] uppercase block mb-1"
+                  style={{ color: "var(--gold)" }}
                 >
                   Titular
                 </span>
                 <h1
-                  style={{ fontFamily: "inherit" }}
-                  className={`text-2xl sm:text-[26px] font-bold tracking-tight leading-snug ${
-                    isLight ? "text-[#161411]" : "text-white"
-                  }`}
+                  style={{ fontFamily: kaniFontStack }}
+                  className="text-2xl sm:text-[26px] font-bold tracking-tight leading-snug"
                 >
                   {clientName}
                 </h1>
@@ -525,17 +471,12 @@ export function SalonMembershipVerificationView() {
                   className="rounded-2xl border px-4 py-3.5 flex flex-col justify-between"
                 >
                   <span
-                    className={`text-[11px] font-semibold tracking-wide uppercase block mb-1.5 ${
-                      isLight ? "text-[#6E6659]" : "text-[#A39D93]"
-                    }`}
+                    className="text-[11px] font-semibold tracking-wide uppercase block mb-1.5"
+                    style={{ color: "var(--muted-foreground)" }}
                   >
                     Profesional
                   </span>
-                  <span
-                    className={`text-base sm:text-lg font-semibold block truncate ${
-                      isLight ? "text-[#1A1815]" : "text-[#F5F3EE]"
-                    }`}
-                  >
+                  <span className="text-base sm:text-lg font-semibold block truncate">
                     {barberName}
                   </span>
                 </div>
@@ -544,16 +485,14 @@ export function SalonMembershipVerificationView() {
                   className="rounded-2xl border px-4 py-3.5 flex flex-col justify-between"
                 >
                   <span
-                    className={`text-[11px] font-semibold tracking-wide uppercase block mb-1.5 ${
-                      isLight ? "text-[#6E6659]" : "text-[#A39D93]"
-                    }`}
+                    className="text-[11px] font-semibold tracking-wide uppercase block mb-1.5"
+                    style={{ color: "var(--muted-foreground)" }}
                   >
                     Sesiones restantes
                   </span>
                   <span
-                    className={`text-base sm:text-lg font-bold block ${
-                      isLight ? "text-[#9B7532]" : "text-[#E4C98F]"
-                    }`}
+                    className="text-base sm:text-lg font-bold block"
+                    style={{ color: "var(--gold)" }}
                   >
                     {remainingSessions} de {totalSessions}
                   </span>
@@ -562,9 +501,8 @@ export function SalonMembershipVerificationView() {
 
               {/* Barra de progreso */}
               <div
-                className={`h-2 rounded-full overflow-hidden ${
-                  isLight ? "bg-black/[0.08]" : "bg-white/10"
-                }`}
+                className="h-2 rounded-full overflow-hidden"
+                style={{ background: "var(--v2-inset)" }}
               >
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-[#C6A46C] to-[#E4C98F] transition-all duration-300"
@@ -585,15 +523,7 @@ export function SalonMembershipVerificationView() {
                     to="/panel-administracion/membresias"
                     search={{ membershipId: staffMembership.id } as any}
                     aria-label="Gestionar membresía en Panel Admin"
-                    style={{
-                      background: isLight
-                        ? "linear-gradient(135deg, rgba(226, 198, 142, 0.56), rgba(198, 164, 108, 0.34))"
-                        : "linear-gradient(135deg, rgba(212, 180, 117, 0.24), rgba(198, 164, 108, 0.12))",
-                      borderColor: isLight ? "rgba(182, 145, 78, 0.45)" : "rgba(212, 180, 117, 0.42)",
-                    }}
-                    className={`min-h-[46px] py-2.5 px-4 rounded-xl border text-[13px] font-semibold flex items-center justify-center gap-1.5 transition-all whitespace-nowrap ${
-                      isLight ? "text-[#3B2E17]" : "text-[#F0D9A3]"
-                    }`}
+                    className="v2-primary w-full !text-[13px] !font-semibold whitespace-nowrap"
                   >
                     <span>Panel Admin</span>
                     <ArrowRight className="w-4 h-4 shrink-0" />
@@ -603,10 +533,7 @@ export function SalonMembershipVerificationView() {
                 <Link
                   to="/membresia/$token"
                   params={{ token }}
-                  style={glassInsetStyle}
-                  className={`min-h-[46px] py-2.5 px-4 rounded-xl border text-[13px] font-semibold flex items-center justify-center gap-1.5 transition-all whitespace-nowrap ${
-                    isLight ? "text-[#26221B] hover:bg-white/60" : "text-[#F2EFEA] hover:bg-white/[0.08]"
-                  }`}
+                  className="v2-secondary w-full !text-[13px] !font-semibold whitespace-nowrap"
                 >
                   <CreditCard className="w-4 h-4 shrink-0" />
                   <span>Ver credencial digital</span>
@@ -616,22 +543,20 @@ export function SalonMembershipVerificationView() {
 
             {/* Columna Derecha: Consola de Descuento o Login */}
             <div
-              className={`md:border-l md:pl-9 pt-6 md:pt-0 border-t md:border-t-0 space-y-4 ${
-                isLight ? "border-black/10" : "border-white/12"
-              }`}
+              className="md:border-l md:pl-9 pt-6 md:pt-0 border-t md:border-t-0 space-y-4"
+              style={{ borderColor: "var(--v2-line)" }}
             >
               {staff ? (
                 <>
                   <span
-                    className={`text-[11px] font-semibold tracking-[0.10em] uppercase block ${
-                      isLight ? "text-[#8A6D3B]" : "text-[#D4B475]"
-                    }`}
+                    className="text-[11px] font-semibold tracking-[0.10em] uppercase block"
+                    style={{ color: "var(--gold)" }}
                   >
                     Registrar consumo
                   </span>
 
                   {loadingStaffMembership && (
-                    <div className="flex items-center justify-center gap-2 py-3 text-xs text-[#8C7A58]">
+                    <div className="flex items-center justify-center gap-2 py-3 text-xs" style={{ color: "var(--muted-foreground)" }}>
                       <Loader2 className="w-4 h-4 animate-spin text-[#C8A96B]" />
                       <span>Cargando permisos de membresía...</span>
                     </div>
@@ -657,14 +582,9 @@ export function SalonMembershipVerificationView() {
                   )}
 
                   {canDeduct && staffMembership ? (
-                    <div className="space-y-4">
-                      <div>
-                        <label
-                          htmlFor="qr-service-select"
-                          className={`block text-xs font-semibold mb-1.5 ${
-                            isLight ? "text-[#4D463B]" : "text-[#B6AFA4]"
-                          }`}
-                        >
+                    <div className="space-y-3.5">
+                      <div className="v2-field">
+                        <label htmlFor="qr-service-select" className="!text-xs !font-semibold">
                           Servicio a descontar
                         </label>
                         <select
@@ -673,26 +593,18 @@ export function SalonMembershipVerificationView() {
                           value={selectedServiceName}
                           onChange={(e) => setSelectedServiceName(e.target.value)}
                           disabled={isDeducting}
-                          style={glassInputStyle}
-                          className={`w-full min-h-[46px] rounded-xl border px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:border-[#C8A96B] ${
-                            isLight ? "text-[#191714]" : "text-white"
-                          }`}
+                          className="!min-h-[46px] !text-sm !font-medium"
                         >
                           {availableItems.map((item) => (
-                            <option key={item.id || item.serviceName} value={item.serviceName}>
+                            <option key={item.id || item.serviceName} value={item.serviceName} style={optionStyle}>
                               {item.serviceName} ({item.remainingQuantity} disp.)
                             </option>
                           ))}
                         </select>
                       </div>
 
-                      <div>
-                        <label
-                          htmlFor="qr-reason-select"
-                          className={`block text-xs font-semibold mb-1.5 ${
-                            isLight ? "text-[#4D463B]" : "text-[#B6AFA4]"
-                          }`}
-                        >
+                      <div className="v2-field">
+                        <label htmlFor="qr-reason-select" className="!text-xs !font-semibold">
                           Motivo
                         </label>
                         <select
@@ -701,23 +613,15 @@ export function SalonMembershipVerificationView() {
                           value={consumptionType}
                           onChange={(e) => setConsumptionType(e.target.value as any)}
                           disabled={isDeducting}
-                          style={glassInputStyle}
-                          className={`w-full min-h-[46px] rounded-xl border px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:border-[#C8A96B] ${
-                            isLight ? "text-[#191714]" : "text-white"
-                          }`}
+                          className="!min-h-[46px] !text-sm !font-medium"
                         >
-                          <option value="SERVICE_COMPLETED">Servicio realizado</option>
-                          <option value="NO_SHOW_DEDUCTION">Inasistencia</option>
+                          <option value="SERVICE_COMPLETED" style={optionStyle}>Servicio realizado</option>
+                          <option value="NO_SHOW_DEDUCTION" style={optionStyle}>Inasistencia</option>
                         </select>
                       </div>
 
-                      <div>
-                        <label
-                          htmlFor="qr-notes-input"
-                          className={`block text-xs font-semibold mb-1.5 ${
-                            isLight ? "text-[#4D463B]" : "text-[#B6AFA4]"
-                          }`}
-                        >
+                      <div className="v2-field">
+                        <label htmlFor="qr-notes-input" className="!text-xs !font-semibold">
                           Nota breve (opcional)
                         </label>
                         <input
@@ -727,10 +631,7 @@ export function SalonMembershipVerificationView() {
                           onChange={(e) => setNotes(e.target.value)}
                           disabled={isDeducting}
                           placeholder="Ej: Degradé con navaja"
-                          style={glassInputStyle}
-                          className={`w-full min-h-[46px] rounded-xl border px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#C8A96B] ${
-                            isLight ? "text-[#191714] placeholder-[#8E8678]" : "text-white placeholder-[#7C756A]"
-                          }`}
+                          className="!min-h-[46px] !text-sm"
                         />
                       </div>
 
@@ -738,18 +639,7 @@ export function SalonMembershipVerificationView() {
                         type="button"
                         onClick={handleDeductSession}
                         disabled={isDeducting}
-                        style={{
-                          background: isLight
-                            ? "linear-gradient(135deg, rgba(226, 198, 142, 0.78), rgba(198, 164, 108, 0.54))"
-                            : "linear-gradient(135deg, rgba(212, 180, 117, 0.34), rgba(198, 164, 108, 0.18))",
-                          borderColor: isLight ? "rgba(182, 145, 78, 0.55)" : "rgba(212, 180, 117, 0.55)",
-                          boxShadow: isLight
-                            ? "0 10px 24px rgba(182, 145, 78, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.65)"
-                            : "0 12px 28px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 248, 232, 0.22)",
-                        }}
-                        className={`w-full min-h-[50px] py-3 px-4 rounded-xl border text-sm font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 ${
-                          isLight ? "text-[#221A0D]" : "text-[#F8EBD0]"
-                        }`}
+                        className="v2-primary w-full !min-h-[50px] !text-sm !font-semibold"
                       >
                         {isDeducting ? (
                           <Loader2 className="w-4 h-4 animate-spin" />
@@ -762,39 +652,27 @@ export function SalonMembershipVerificationView() {
                   ) : !loadingStaffMembership && staffMembership ? (
                     <div
                       style={glassInsetStyle}
-                      className={`rounded-2xl border p-4 text-xs leading-relaxed ${
-                        isLight ? "text-[#5C5549]" : "text-[#A39E93]"
-                      }`}
+                      className="rounded-2xl border p-4 text-xs leading-relaxed"
                     >
-                      Esta membresía no tiene sesiones disponibles para descontar en este momento ({statusConfig.label}).
+                      <span style={{ color: "var(--muted-foreground)" }}>
+                        Esta membresía no tiene sesiones disponibles para descontar en este momento ({statusConfig.label}).
+                      </span>
                     </div>
                   ) : null}
                 </>
               ) : (
                 <div className="text-center md:text-left space-y-4 py-2">
-                  <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#9E9587]">
-                    <Lock className="w-4 h-4 text-[#C8A96B]" />
+                  <div className="inline-flex items-center gap-2 text-xs font-semibold" style={{ color: "var(--muted-foreground)" }}>
+                    <Lock className="w-4 h-4" style={{ color: "var(--gold)" }} />
                     <span>Vista pública de verificación</span>
                   </div>
-                  <p
-                    className={`text-sm leading-relaxed ${
-                      isLight ? "text-[#5C5549]" : "text-[#A8A196]"
-                    }`}
-                  >
+                  <p className="text-sm leading-relaxed" style={{ color: "var(--muted-foreground)" }}>
                     Para descontar sesiones desde este escáner, iniciá sesión con tu cuenta interna.
                   </p>
                   <button
                     type="button"
                     onClick={staffAuth.openLoginModal}
-                    style={{
-                      background: isLight
-                        ? "linear-gradient(135deg, rgba(226, 198, 142, 0.72), rgba(198, 164, 108, 0.48))"
-                        : "linear-gradient(135deg, rgba(212, 180, 117, 0.30), rgba(198, 164, 108, 0.16))",
-                      borderColor: isLight ? "rgba(182, 145, 78, 0.50)" : "rgba(212, 180, 117, 0.50)",
-                    }}
-                    className={`w-full min-h-[48px] py-3 px-4 rounded-xl border text-sm font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg ${
-                      isLight ? "text-[#221A0D]" : "text-[#F8EBD0]"
-                    }`}
+                    className="v2-primary w-full !min-h-[48px] !text-sm !font-semibold"
                   >
                     <LogIn className="w-4 h-4 shrink-0" />
                     <span>Iniciar sesión</span>
@@ -807,9 +685,8 @@ export function SalonMembershipVerificationView() {
       </div>
 
       <footer
-        className={`text-center text-[11px] tracking-[0.14em] uppercase pt-4 pb-1 font-medium ${
-          isLight ? "text-[#6E6659]" : "text-[#7A7367]"
-        }`}
+        className="text-center text-[11px] tracking-[0.14em] uppercase pt-4 pb-1 font-medium"
+        style={{ color: "var(--muted-foreground)" }}
       >
         <p>© 2026 KANI Barber Studio</p>
       </footer>
@@ -821,6 +698,7 @@ export function SalonMembershipVerificationView() {
         authError={staffAuth.authError}
         subtitle="Iniciá sesión como ADMIN, JEFE o BARBER para verificar y operar esta membresía."
       />
-    </main>
+      </main>
+    </LiquidGlassShell>
   );
 }
