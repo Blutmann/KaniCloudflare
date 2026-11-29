@@ -16,10 +16,13 @@ import {
   sendPontiunBarberAppointmentCancellation,
   sendPontiunBarberAppointmentConfirmation,
   sendPontiunClientAppointmentCancellation,
+  sendPontiunRecurringSeriesBarberCancellation,
   sendPontiunRecurringSeriesBarberConfirmation,
+  sendPontiunRecurringSeriesClientCancellation,
   sendPontiunRecurringSeriesClientConfirmation,
 } from "./kani-pontiun";
 import { resolveBarberContact } from "./kani-barber-contacts";
+import { formatStoredPhone } from "./kani-phone";
 
 export interface GroupedSeriesAppointmentItem {
   id: string;
@@ -867,6 +870,9 @@ export async function sendRecurringSeriesCancelledNotificationsOnServer(
   const firstStartTime = String(first.start_time || "").slice(0, 5);
   const cancelSuffix = `series-cancel-${payload.ruleId || first.id}`;
 
+  const bookedDates = sorted.map((a) => String(a.booking_date));
+  const cancelRuleId = payload.ruleId || first.id;
+
   let clientWhatsappSent = false;
   let clientWhatsappStatus = "SKIPPED";
   let clientWhatsappMessageId: string | null = null;
@@ -874,15 +880,27 @@ export async function sendRecurringSeriesCancelledNotificationsOnServer(
 
   if (clientPhone) {
     try {
-      const waRes = await sendPontiunClientAppointmentCancellation({
-        appointmentId: first.id,
+      let waRes = await sendPontiunRecurringSeriesClientCancellation({
+        ruleId: cancelRuleId,
         clientName,
         clientPhone,
         barberName,
-        bookingDate: first.booking_date,
+        serviceName,
         startTime: firstStartTime,
+        bookedDates,
         idempotencySuffix: cancelSuffix,
       });
+      if (!waRes.success && waRes.templatePendingOrUnapproved) {
+        waRes = await sendPontiunClientAppointmentCancellation({
+          appointmentId: first.id,
+          clientName,
+          clientPhone,
+          barberName,
+          bookingDate: first.booking_date,
+          startTime: firstStartTime,
+          idempotencySuffix: cancelSuffix,
+        });
+      }
       clientWhatsappSent = waRes.success;
       clientWhatsappMessageId = waRes.messageId ?? null;
       if (waRes.success) {
@@ -908,17 +926,30 @@ export async function sendRecurringSeriesCancelledNotificationsOnServer(
 
   if (barberPhone) {
     try {
-      const waRes = await sendPontiunBarberAppointmentCancellation({
-        appointmentId: first.id,
+      let waRes = await sendPontiunRecurringSeriesBarberCancellation({
+        ruleId: cancelRuleId,
         barberName,
         barberPhone,
         clientName,
-        clientPhone,
-        bookingDate: first.booking_date,
-        startTime: firstStartTime,
+        clientPhone: clientPhone ? formatStoredPhone(clientPhone) : null,
         serviceName,
+        startTime: firstStartTime,
+        bookedDates,
         idempotencySuffix: cancelSuffix,
       });
+      if (!waRes.success && waRes.templatePendingOrUnapproved) {
+        waRes = await sendPontiunBarberAppointmentCancellation({
+          appointmentId: first.id,
+          barberName,
+          barberPhone,
+          clientName,
+          clientPhone,
+          bookingDate: first.booking_date,
+          startTime: firstStartTime,
+          serviceName,
+          idempotencySuffix: cancelSuffix,
+        });
+      }
       barberWhatsappSent = waRes.success;
       barberWhatsappMessageId = waRes.messageId ?? null;
       if (waRes.success) {

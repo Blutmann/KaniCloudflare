@@ -7,6 +7,8 @@ export const DEFAULT_PONTIUN_CLIENT_CANCELLED_TEMPLATE_NAME = "kani_cliente_turn
 export const DEFAULT_PONTIUN_BARBER_CANCELLED_TEMPLATE_NAME = "kani_barbero_turno_cancelado";
 export const DEFAULT_PONTIUN_CLIENT_RECURRING_CREATED_TEMPLATE_NAME = "kani_cliente_turno_fijo_creado";
 export const DEFAULT_PONTIUN_BARBER_RECURRING_CREATED_TEMPLATE_NAME = "kani_barbero_turno_fijo_creado";
+export const DEFAULT_PONTIUN_CLIENT_RECURRING_CANCELLED_TEMPLATE_NAME = "kani_cliente_turno_fijo_cancelado";
+export const DEFAULT_PONTIUN_BARBER_RECURRING_CANCELLED_TEMPLATE_NAME = "kani_barbero_turno_fijo_cancelado";
 export const DEFAULT_PONTIUN_CLIENT_REMINDER_TEMPLATE_NAME = "kani_cliente_recordatorio_turno";
 export const DEFAULT_PONTIUN_TEMPLATE_LANGUAGE = "es_AR";
 
@@ -1351,5 +1353,109 @@ export async function sendPontiunAppointmentReminder(
       params.idempotencySuffix,
     ),
     logContext: "recordatorio 24h al cliente",
+  });
+}
+
+export type PontiunRecurringSeriesCancelledClientPayload = {
+  ruleId: string;
+  clientName: string;
+  clientPhone?: string | null;
+  barberName?: string | null;
+  serviceName?: string | null;
+  startTime: string;
+  bookedDates: string[];
+  idempotencySuffix?: string | null;
+};
+
+export type PontiunRecurringSeriesCancelledBarberPayload = {
+  ruleId: string;
+  barberName?: string | null;
+  barberPhone?: string | null;
+  clientName: string;
+  clientPhone?: string | null;
+  serviceName?: string | null;
+  startTime: string;
+  bookedDates: string[];
+  idempotencySuffix?: string | null;
+};
+
+/**
+ * Envía el WhatsApp de cancelación de serie fija al CLIENTE (5 parámetros).
+ * Plantilla: kani_cliente_turno_fijo_cancelado (es_AR)
+ */
+export async function sendPontiunRecurringSeriesClientCancellation(
+  params: PontiunRecurringSeriesCancelledClientPayload,
+): Promise<PontiunSendResult> {
+  const barberName = params.barberName?.trim();
+  if (!barberName) {
+    return {
+      success: false,
+      error: "BARBER_MISSING",
+      retryable: false,
+      attempts: 0,
+    };
+  }
+
+  const templateName =
+    getPontiunRuntimeEnv("PONTIUN_CLIENT_RECURRING_CANCELLED_TEMPLATE_NAME") ??
+    DEFAULT_PONTIUN_CLIENT_RECURRING_CANCELLED_TEMPLATE_NAME;
+
+  return sendPontiunTemplateMessage({
+    appointmentId: `series-${params.ruleId}`,
+    recipientPhone: params.clientPhone,
+    templateName,
+    parameters: [
+      params.clientName?.trim() || "Cliente",
+      barberName,
+      normalizePontiunServiceName(params.serviceName),
+      formatPontiunRecurringDatesLine(params.bookedDates),
+      formatPontiunStartTime(params.startTime),
+    ],
+    idempotencyKey: buildPontiunIdempotencyKey(
+      `kani-recurring-series-${params.ruleId}-cancel-client`,
+      params.idempotencySuffix,
+    ),
+    logContext: "cancelación de serie fija al cliente",
+  });
+}
+
+/**
+ * Envía el WhatsApp de cancelación de serie fija al BARBERO (6 parámetros).
+ * Plantilla: kani_barbero_turno_fijo_cancelado (es_AR)
+ */
+export async function sendPontiunRecurringSeriesBarberCancellation(
+  params: PontiunRecurringSeriesCancelledBarberPayload,
+): Promise<PontiunSendResult> {
+  const barberName = params.barberName?.trim();
+  if (!barberName) {
+    return {
+      success: false,
+      error: "BARBER_MISSING",
+      retryable: false,
+      attempts: 0,
+    };
+  }
+
+  const templateName =
+    getPontiunRuntimeEnv("PONTIUN_BARBER_RECURRING_CANCELLED_TEMPLATE_NAME") ??
+    DEFAULT_PONTIUN_BARBER_RECURRING_CANCELLED_TEMPLATE_NAME;
+
+  return sendPontiunTemplateMessage({
+    appointmentId: `series-${params.ruleId}`,
+    recipientPhone: params.barberPhone,
+    templateName,
+    parameters: [
+      barberName,
+      params.clientName?.trim() || "Cliente",
+      params.clientPhone?.trim() || "No informado",
+      normalizePontiunServiceName(params.serviceName),
+      formatPontiunStartTime(params.startTime),
+      formatPontiunRecurringDatesLine(params.bookedDates),
+    ],
+    idempotencyKey: buildPontiunIdempotencyKey(
+      `kani-recurring-series-${params.ruleId}-cancel-barber`,
+      params.idempotencySuffix,
+    ),
+    logContext: "cancelación de serie fija al barbero",
   });
 }
