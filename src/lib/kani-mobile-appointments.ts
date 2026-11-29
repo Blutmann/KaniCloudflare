@@ -192,8 +192,7 @@ export function dateRangeForSchedulePreset(
     return { start: tomorrow, end: tomorrow };
   }
   if (preset === 'THIS_WEEK') {
-    const weekStart = startOfBusinessWeek(today);
-    return { start: today, end: addCalendarDays(weekStart, 6) };
+    return { start: today, end: addCalendarDays(today, 6) };
   }
   if (preset === 'THIS_MONTH') {
     const [yearStr, monthStr] = today.split('-');
