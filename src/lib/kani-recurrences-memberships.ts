@@ -2002,3 +2002,32 @@ export async function regenerateMembershipPublicToken(
   return { success: true, publicToken: newToken };
 }
 
+export async function deleteClientMembership(
+  membershipId: string,
+  staff: StaffContext,
+): Promise<{ success: boolean }> {
+  if (staff.profile.role !== "ADMIN") {
+    throw new Error("Solo un administrador puede eliminar membresías.");
+  }
+  const cleanId = membershipId.trim();
+  if (!cleanId) {
+    throw new Error("ID de membresía inválido.");
+  }
+
+  if (isSupabaseConfigured()) {
+    const supabase = getSupabaseClient();
+    const { error } = await supabase
+      .from("client_memberships")
+      .delete()
+      .eq("id", cleanId);
+    if (error) {
+      throw new Error(error.message || "No se pudo eliminar la membresía.");
+    }
+    notifyActivityChanged();
+    return { success: true };
+  }
+
+  fallbackMembershipsStore.delete(cleanId);
+  notifyActivityChanged();
+  return { success: true };
+}

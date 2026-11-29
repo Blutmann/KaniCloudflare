@@ -205,8 +205,11 @@ export function normalizePhoneForPontiun(phone?: string | null): string | null {
     return `549${rest}`;
   }
 
-  // Caso 4: Número móvil de 10 dígitos nacional sin código de país (ej: 1155616438)
+  // Caso 4: Número móvil de 10 dígitos nacional sin código de país (ej: 1155616438 o 1555616438)
   if (rawDigits.length === 10 && /^[1-9]/.test(rawDigits)) {
+    if (rawDigits.startsWith("15")) {
+      return `54911${rawDigits.slice(2)}`;
+    }
     return `549${rawDigits}`;
   }
 
@@ -1459,3 +1462,48 @@ export async function sendPontiunRecurringSeriesBarberCancellation(
     logContext: "cancelación de serie fija al barbero",
   });
 }
+
+export const DEFAULT_PONTIUN_MEMBERSHIP_ACTIVATED_TEMPLATE_NAME =
+  "kani_membresia_activada";
+
+export interface PontiunMembershipActivatedPayload {
+  membershipId: string;
+  clientName: string;
+  clientPhone: string;
+  packageLabel: string;
+  barberName: string;
+  expiresAtLabel: string;
+  cardUrl: string;
+  idempotencySuffix?: string;
+}
+
+/**
+ * Envía el WhatsApp de bienvenida/activación de membresía Black Card al CLIENTE (5 parámetros).
+ * Plantilla: kani_membresia_activada (es_AR)
+ */
+export async function sendPontiunMembershipActivatedWhatsApp(
+  params: PontiunMembershipActivatedPayload,
+): Promise<PontiunSendResult> {
+  const templateName =
+    getPontiunRuntimeEnv("PONTIUN_MEMBERSHIP_ACTIVATED_TEMPLATE_NAME") ??
+    DEFAULT_PONTIUN_MEMBERSHIP_ACTIVATED_TEMPLATE_NAME;
+
+  return sendPontiunTemplateMessage({
+    appointmentId: `membership-${params.membershipId}`,
+    recipientPhone: params.clientPhone,
+    templateName,
+    parameters: [
+      params.clientName?.trim() || "Cliente",
+      params.packageLabel?.trim() || "Black Card",
+      params.barberName?.trim() || "KANI Barber Studio",
+      params.expiresAtLabel?.trim() || "Sin vencimiento",
+      params.cardUrl.trim(),
+    ],
+    idempotencyKey: buildPontiunIdempotencyKey(
+      `kani-membership-activated-${params.membershipId}`,
+      params.idempotencySuffix,
+    ),
+    logContext: "activación de membresía al cliente",
+  });
+}
+

@@ -3253,3 +3253,83 @@ export async function recoverPendingNotificationEvents(options: { limit?: number
 
   return { processed: events.length, recovered, skipped, failed };
 }
+
+export const sendMembershipActivatedNotificationServerFn = createServerFn({ method: "POST" })
+  .validator((data: { membershipId: string; token?: string }) => {
+    if (!data?.membershipId) throw new Error("MEMBERSHIP_ID_REQUIRED");
+    return data;
+  })
+  .handler(async ({ data }): Promise<{ sent: boolean; error?: string }> => {
+    let token = data.token?.trim();
+    if (!token) {
+      try {
+        const { getRequestAuthToken } = await import("./kani-notifications.server");
+        token = getRequestAuthToken();
+      } catch { /* ignored */ }
+    }
+    if (!token) {
+      return { sent: false, error: "AUTH_REQUIRED" };
+    }
+
+    const supabase = await createRequestSupabaseClient(token);
+    const { data: { user }, error: userError } = await supabase.auth.getUser(token);
+    if (userError || !user) {
+      return { sent: false, error: "AUTH_INVALID" };
+    }
+
+    const { data: row, error: fetchErr } = await supabase
+      .from("client_memberships")
+      .select(
+        "id, public_token, expires_at, total_sessions, clients(name, phone), barbers(name), client_membership_items(service_name, total_quantity)",
+      )
+      .eq("id", data.membershipId)
+      .maybeSingle();
+
+    if (fetchErr || !row) {
+      return { sent: false, error: fetchErr?.message || "MEMBERSHIP_NOT_FOUND" };
+    }
+
+    const clientObj = Array.isArray((row as any).clients) ? (row as any).clients[0] : (row as any).clients;
+    const barberObj = Array.isArray((row as any).barbers) ? (row as any).barbers[0] : (row as any).barbers;
+    const items = Array.isArray((row as any).client_membership_items) ? (row as any).client_membership_items : [];
+    const clientPhone = typeof clientObj?.phone === "string" ? clientObj.phone.trim() : "";
+    const publicToken = typeof (row as any).public_token === "string" ? (row as any).public_token.trim() : "";
+
+    if (!clientPhone || !publicToken) {
+      return { sent: false, error: !clientPhone ? "CLIENT_PHONE_MISSING" : "PUBLIC_TOKEN_MISSING" };
+    }
+
+    const packageLabel =
+      items.length > 0
+        ? items.map((it: any) => `${it.total_quantity}× ${it.service_name}`).join(" + ")
+        : `${(row as any).total_sessions ?? 4} sesiones`;
+
+    let expiresAtLabel = "Sin vencimiento";
+    const rawExp = (row as any).expires_at;
+    if (typeof rawExp === "string" && rawExp.trim()) {
+      const [datePart] = rawExp.replace("Z", "").split("T");
+      const [y, m, d] = (datePart || "").split("-");
+      if (y && m && d) {
+        expiresAtLabel = `${d}/${m}/${y}`;
+      }
+    }
+
+    const { buildMembershipCardUrl } = await import("./kani-membership-urls");
+    const { sendPontiunMembershipActivatedWhatsApp } = await import("./kani-pontiun");
+    const result = await sendPontiunMembershipActivatedWhatsApp({
+      membershipId: data.membershipId,
+      clientName: typeof clientObj?.name === "string" ? clientObj.name : "Cliente",
+      clientPhone,
+      packageLabel,
+      barberName: typeof barberObj?.name === "string" ? barberObj.name : "KANI Barber Studio",
+      expiresAtLabel,
+      cardUrl: buildMembershipCardUrl(publicToken),
+    });
+
+    if (!result.success) {
+      console.warn("[Pontiun Membership] No se pudo enviar kani_membresia_activada:", result.error);
+      return { sent: false, error: result.error };
+    }
+    return { sent: true };
+  });
+
