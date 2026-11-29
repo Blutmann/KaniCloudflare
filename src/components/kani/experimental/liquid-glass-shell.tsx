@@ -32,6 +32,7 @@ const LIQUID_GLASS_ADMIN_PREFIXES = [
   '/panel-descuentos',
   '/panel-turnos',
   '/panel-horarios',
+  '/verificar-membresia',
 ] as const;
 
 export function isLiquidGlassPath(pathname: string): boolean {
