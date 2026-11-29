@@ -331,37 +331,36 @@ export function SalonMembershipVerificationView() {
   return (
     <LiquidGlassShell section="admin">
       <main
-        className="v2-shell w-full min-h-[100dvh] flex flex-col justify-between items-center py-4 sm:py-8 px-3.5 sm:px-6 antialiased"
+        className="v2-shell w-full min-h-[100dvh] flex flex-col justify-between items-center py-3 sm:py-6 px-3.5 sm:px-6 antialiased"
         style={{ fontFamily: kaniFontStack }}
       >
-        <div className="w-full max-w-[440px] md:max-w-[900px] mx-auto my-auto space-y-3 sm:space-y-4">
-          {/* Barra superior externa: Control Salón (solo Desktop) + Sesión Staff + Conmutador Modo Claro/Oscuro */}
-          <div
-            data-testid="qr-top-bar"
-            className="flex flex-wrap items-center justify-end sm:justify-between gap-2 px-0.5"
-          >
-            <div className="hidden sm:flex items-center gap-2 min-w-0">
-              <span
-                className="text-[11px] font-semibold tracking-[0.14em] uppercase"
-                style={{ color: "var(--gold)" }}
-              >
-                KANI · Control Salón
-              </span>
-              <span
-                className="text-[11px] font-medium tracking-wider"
-                style={{ color: "var(--muted-foreground)" }}
-              >
-                #{token.slice(0, 8).toUpperCase()}
-              </span>
-            </div>
+        {/* Barra superior externa: más arriba en Desktop, compacta en Mobile */}
+        <div
+          data-testid="qr-top-bar"
+          className="w-full max-w-[440px] md:max-w-[960px] mx-auto flex flex-wrap items-center justify-end sm:justify-between gap-2 px-0.5 mb-2.5 sm:mb-4"
+        >
+          <div className="hidden sm:flex items-center gap-2 min-w-0">
+            <span
+              className="text-[11px] font-semibold tracking-[0.14em] uppercase"
+              style={{ color: "var(--gold)" }}
+            >
+              KANI · Control Salón
+            </span>
+            <span
+              className="text-[11px] font-medium tracking-wider"
+              style={{ color: "var(--muted-foreground)" }}
+            >
+              #{token.slice(0, 8).toUpperCase()}
+            </span>
+          </div>
 
-            <div className="flex items-center gap-2 ml-auto max-w-full">
-              {staff && (
-                <div
-                  data-testid="qr-staff-session"
-                  style={glassPillStyle}
-                  className="inline-flex items-center gap-1.5 sm:gap-2 min-h-[44px] pl-3 pr-1.5 py-0.5 rounded-full border text-xs min-w-0"
-                >
+          <div className="flex items-center gap-2 ml-auto max-w-full">
+            {staff && (
+              <div
+                data-testid="qr-staff-session"
+                style={glassPillStyle}
+                className="inline-flex items-center gap-1.5 sm:gap-2 min-h-[44px] pl-3 pr-1.5 py-0.5 rounded-full border text-xs min-w-0"
+              >
                 <span className="inline-flex items-center gap-1.5 min-w-0">
                   <UserCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
                   <span className="truncate max-w-[96px] sm:max-w-[160px] font-medium">
@@ -382,11 +381,12 @@ export function SalonMembershipVerificationView() {
                   type="button"
                   onClick={() => void staffAuth.handleSignOut()}
                   disabled={staffAuth.signingOut}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border text-[11px] font-semibold transition-colors cursor-pointer min-h-[36px] sm:min-h-[44px] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4B475] disabled:opacity-50 ${
-                    isLight
-                      ? "border-black/10 bg-black/[0.04] hover:bg-black/[0.08] text-[#3D362B]"
-                      : "border-white/12 bg-white/[0.06] hover:bg-white/[0.12] text-[#F2EFEA]"
-                  }`}
+                  style={{
+                    backgroundColor: isLight ? "rgba(220, 38, 38, 0.10)" : "rgba(239, 68, 68, 0.16)",
+                    borderColor: isLight ? "rgba(220, 38, 38, 0.34)" : "rgba(248, 113, 113, 0.38)",
+                    color: isLight ? "#b91c1c" : "#fca5a5",
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border text-[11px] font-semibold transition-all hover:brightness-110 cursor-pointer min-h-[36px] sm:min-h-[44px] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 disabled:opacity-50"
                 >
                   <LogOut className="w-3.5 h-3.5 shrink-0" />
                   <span>Cerrar sesión</span>
@@ -420,234 +420,235 @@ export function SalonMembershipVerificationView() {
           </div>
         </div>
 
-        {/* Card Principal Liquid Glass nativa de KANI (Opción A: Split 2 Columnas en Desktop, stack amplio en Mobile) */}
-        <div
-          className="v2-panel !p-5 sm:!p-7 md:!p-8 relative overflow-hidden"
-          style={{
-            background: "var(--lga-surface-elevated, var(--v2-reading-surface))",
-            backdropFilter: "blur(24px) saturate(160%)",
-            WebkitBackdropFilter: "blur(24px) saturate(160%)",
-            boxShadow: "var(--lga-shadow-elevated, var(--v2-shadow))",
-          }}
-        >
-          <div className="grid grid-cols-1 md:grid-cols-[1.05fr_1fr] gap-7 md:gap-9 items-start">
-            {/* Columna Izquierda: Credencial y progreso */}
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase border whitespace-nowrap"
-                  style={{
-                    backgroundColor: statusConfig.bg,
-                    color: statusConfig.text,
-                    borderColor: statusConfig.border,
-                  }}
-                >
-                  {statusConfig.validNow ? (
-                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                  ) : (
-                    <TriangleAlert className="w-3.5 h-3.5 shrink-0" />
-                  )}
-                  <span>{statusConfig.badgeText}</span>
-                </div>
-                <span
-                  className="text-xs font-medium whitespace-nowrap"
-                  style={{ color: "var(--muted-foreground)" }}
-                >
-                  {totalSessions} ses. · {expiresLabel}
-                </span>
-              </div>
-
-              <div>
-                <span
-                  className="text-[11px] font-semibold tracking-[0.10em] uppercase block mb-1"
-                  style={{ color: "var(--gold)" }}
-                >
-                  Titular
-                </span>
-                <h1
-                  style={{ fontFamily: kaniFontStack }}
-                  className="text-2xl sm:text-[26px] font-bold tracking-tight leading-snug"
-                >
-                  {clientName}
-                </h1>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div
-                  style={glassInsetStyle}
-                  className="rounded-2xl border px-4 py-3.5 flex flex-col justify-between"
-                >
+        <div className="w-full max-w-[440px] md:max-w-[960px] mx-auto my-auto">
+          {/* Card Principal Liquid Glass nativa de KANI (Opción A: Split 2 Columnas en Desktop, stack compacto en Mobile) */}
+          <div
+            className="v2-panel !p-4 sm:!p-7 md:!p-10 md:min-h-[440px] flex flex-col justify-center relative overflow-hidden"
+            style={{
+              background: "var(--lga-surface-elevated, var(--v2-reading-surface))",
+              backdropFilter: "blur(24px) saturate(160%)",
+              WebkitBackdropFilter: "blur(24px) saturate(160%)",
+              boxShadow: "var(--lga-shadow-elevated, var(--v2-shadow))",
+            }}
+          >
+            <div className="grid grid-cols-1 md:grid-cols-[1.05fr_1fr] gap-4 md:gap-10 items-start md:items-center">
+              {/* Columna Izquierda: Credencial y progreso */}
+              <div className="space-y-3.5 sm:space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wide uppercase border whitespace-nowrap"
+                    style={{
+                      backgroundColor: statusConfig.bg,
+                      color: statusConfig.text,
+                      borderColor: statusConfig.border,
+                    }}
+                  >
+                    {statusConfig.validNow ? (
+                      <ShieldCheck className="w-3 h-3 shrink-0" />
+                    ) : (
+                      <TriangleAlert className="w-3 h-3 shrink-0" />
+                    )}
+                    <span>{statusConfig.badgeText}</span>
+                  </div>
                   <span
-                    className="text-[11px] font-semibold tracking-wide uppercase block mb-1.5"
+                    className="text-[11px] font-medium whitespace-nowrap"
                     style={{ color: "var(--muted-foreground)" }}
                   >
-                    Profesional
-                  </span>
-                  <span className="text-base sm:text-lg font-semibold block truncate">
-                    {barberName}
+                    {totalSessions} ses. · {expiresLabel}
                   </span>
                 </div>
-                <div
-                  style={glassInsetStyle}
-                  className="rounded-2xl border px-4 py-3.5 flex flex-col justify-between"
-                >
+
+                <div>
                   <span
-                    className="text-[11px] font-semibold tracking-wide uppercase block mb-1.5"
-                    style={{ color: "var(--muted-foreground)" }}
-                  >
-                    Sesiones restantes
-                  </span>
-                  <span
-                    className="text-base sm:text-lg font-bold block"
+                    className="text-[10px] font-semibold tracking-[0.10em] uppercase block mb-0.5"
                     style={{ color: "var(--gold)" }}
                   >
-                    {remainingSessions} de {totalSessions}
+                    Titular
                   </span>
+                  <h1
+                    style={{ fontFamily: kaniFontStack }}
+                    className="text-[22px] sm:text-[24px] font-bold tracking-tight leading-snug"
+                  >
+                    {clientName}
+                  </h1>
                 </div>
-              </div>
 
-              {/* Barra de progreso */}
-              <div
-                className="h-2 rounded-full overflow-hidden"
-                style={{ background: "var(--v2-inset)" }}
-              >
+                <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                  <div
+                    style={glassInsetStyle}
+                    className="rounded-xl border px-3 py-2.5 flex flex-col justify-center"
+                  >
+                    <span
+                      className="text-[10px] font-semibold tracking-wide uppercase block mb-0.5 whitespace-nowrap"
+                      style={{ color: "var(--muted-foreground)" }}
+                    >
+                      Profesional
+                    </span>
+                    <span className="text-[15px] sm:text-base font-semibold block truncate">
+                      {barberName}
+                    </span>
+                  </div>
+                  <div
+                    style={glassInsetStyle}
+                    className="rounded-xl border px-3 py-2.5 flex flex-col justify-center"
+                  >
+                    <span
+                      className="text-[10px] font-semibold tracking-wide uppercase block mb-0.5 whitespace-nowrap"
+                      style={{ color: "var(--muted-foreground)" }}
+                    >
+                      Sesiones restantes
+                    </span>
+                    <span
+                      className="text-[15px] sm:text-base font-bold block whitespace-nowrap"
+                      style={{ color: "var(--gold)" }}
+                    >
+                      {remainingSessions} de {totalSessions}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Barra de progreso */}
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#C6A46C] to-[#E4C98F] transition-all duration-300"
-                  style={{ width: `${progressPercent}%` }}
-                />
-              </div>
+                  className="h-1.5 rounded-full overflow-hidden"
+                  style={{ background: "var(--v2-inset)" }}
+                >
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-[#C6A46C] to-[#E4C98F] transition-all duration-300"
+                    style={{ width: `${progressPercent}%` }}
+                  />
+                </div>
 
-              {/* Quick Links */}
-              <div
-                className={`pt-1 grid gap-2.5 ${
-                  staff && isStaffOperator(staff.profile.role) && staffMembership
-                    ? "grid-cols-1 sm:grid-cols-2"
-                    : "grid-cols-1"
-                }`}
-              >
-                {staff && isStaffOperator(staff.profile.role) && staffMembership && (
+                {/* Quick Links (ambos secundarios para no competir con Descontar sesión ahora) */}
+                <div
+                  className={`pt-0.5 grid gap-2 ${
+                    staff && isStaffOperator(staff.profile.role) && staffMembership
+                      ? "grid-cols-1 sm:grid-cols-2"
+                      : "grid-cols-1"
+                  }`}
+                >
+                  {staff && isStaffOperator(staff.profile.role) && staffMembership && (
+                    <Link
+                      to="/panel-administracion/membresias"
+                      search={{ membershipId: staffMembership.id } as any}
+                      aria-label="Gestionar membresía en Panel administración"
+                      className="v2-secondary w-full !text-[12.5px] !font-semibold whitespace-nowrap"
+                    >
+                      <span>Panel administración</span>
+                      <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                    </Link>
+                  )}
+
                   <Link
-                    to="/panel-administracion/membresias"
-                    search={{ membershipId: staffMembership.id } as any}
-                    aria-label="Gestionar membresía en Panel Admin"
-                    className="v2-primary w-full !text-[13px] !font-semibold whitespace-nowrap"
+                    to="/membresia/$token"
+                    params={{ token }}
+                    className="v2-secondary w-full !text-[12.5px] !font-semibold whitespace-nowrap"
                   >
-                    <span>Panel Admin</span>
-                    <ArrowRight className="w-4 h-4 shrink-0" />
+                    <CreditCard className="w-3.5 h-3.5 shrink-0" />
+                    <span>Ver credencial digital</span>
                   </Link>
-                )}
-
-                <Link
-                  to="/membresia/$token"
-                  params={{ token }}
-                  className="v2-secondary w-full !text-[13px] !font-semibold whitespace-nowrap"
-                >
-                  <CreditCard className="w-4 h-4 shrink-0" />
-                  <span>Ver credencial digital</span>
-                </Link>
+                </div>
               </div>
-            </div>
 
-            {/* Columna Derecha: Consola de Descuento o Login */}
-            <div
-              className="md:border-l md:pl-9 pt-6 md:pt-0 border-t md:border-t-0 space-y-4"
-              style={{ borderColor: "var(--v2-line)" }}
-            >
-              {staff ? (
-                <>
-                  <span
-                    className="text-[11px] font-semibold tracking-[0.10em] uppercase block"
-                    style={{ color: "var(--gold)" }}
-                  >
-                    Registrar consumo
-                  </span>
+              {/* Columna Derecha: Consola de Descuento o Login */}
+              <div
+                className="md:border-l md:pl-10 pt-4 md:pt-0 border-t md:border-t-0 flex flex-col gap-3"
+                style={{ borderColor: "var(--v2-line)" }}
+              >
+                {staff ? (
+                  <>
+                    <span
+                      className="text-[11px] font-semibold tracking-[0.10em] uppercase block"
+                      style={{ color: "var(--gold)" }}
+                    >
+                      Registrar consumo
+                    </span>
 
-                  {loadingStaffMembership && (
-                    <div className="flex items-center justify-center gap-2 py-3 text-xs" style={{ color: "var(--muted-foreground)" }}>
-                      <Loader2 className="w-4 h-4 animate-spin text-[#C8A96B]" />
-                      <span>Cargando permisos de membresía...</span>
-                    </div>
-                  )}
+                    {loadingStaffMembership && (
+                      <div className="flex items-center justify-center gap-2 py-3 text-xs" style={{ color: "var(--muted-foreground)" }}>
+                        <Loader2 className="w-4 h-4 animate-spin text-[#C8A96B]" />
+                        <span>Cargando permisos de membresía...</span>
+                      </div>
+                    )}
 
-                  {!loadingStaffMembership && !staffMembership && (
-                    <div className="rounded-xl bg-amber-500/12 border border-amber-500/30 px-3.5 py-3 text-xs text-amber-700 dark:text-amber-200 leading-relaxed">
-                      Tu cuenta <strong>{formatMembershipStaffRole(staff.profile.role)}</strong> no tiene permisos para operar esta membresía (pertenece a otro profesional o requiere rol operador).
-                    </div>
-                  )}
+                    {!loadingStaffMembership && !staffMembership && (
+                      <div className="rounded-xl bg-amber-500/12 border border-amber-500/30 px-3.5 py-3 text-xs text-amber-700 dark:text-amber-200 leading-relaxed">
+                        Tu cuenta <strong>{formatMembershipStaffRole(staff.profile.role)}</strong> no tiene permisos para operar esta membresía (pertenece a otro profesional o requiere rol operador).
+                      </div>
+                    )}
 
-                  {actionSuccess && (
-                    <div className="flex items-center gap-2 rounded-xl bg-emerald-500/14 border border-emerald-500/35 px-3.5 py-3 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                      <CircleCheck className="w-4 h-4 shrink-0 text-emerald-500" />
-                      <span>¡Sesión descontada correctamente! Restan {remainingSessions}.</span>
-                    </div>
-                  )}
+                    {actionSuccess && (
+                      <div className="flex items-center gap-2 rounded-xl bg-emerald-500/14 border border-emerald-500/35 px-3.5 py-3 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                        <CircleCheck className="w-4 h-4 shrink-0 text-emerald-500" />
+                        <span>¡Sesión descontada correctamente! Restan {remainingSessions}.</span>
+                      </div>
+                    )}
 
-                  {actionError && (
-                    <div className="rounded-xl bg-rose-500/14 border border-rose-500/35 px-3.5 py-3 text-xs font-medium text-rose-700 dark:text-rose-300">
-                      {actionError}
-                    </div>
-                  )}
+                    {actionError && (
+                      <div className="rounded-xl bg-rose-500/14 border border-rose-500/35 px-3.5 py-3 text-xs font-medium text-rose-700 dark:text-rose-300">
+                        {actionError}
+                      </div>
+                    )}
 
-                  {canDeduct && staffMembership ? (
-                    <div className="space-y-3.5">
-                      <div className="v2-field">
-                        <label htmlFor="qr-service-select" className="!text-xs !font-semibold">
-                          Servicio a descontar
-                        </label>
-                        <select
-                          id="qr-service-select"
-                          aria-label="Servicio a descontar"
-                          value={selectedServiceName}
-                          onChange={(e) => setSelectedServiceName(e.target.value)}
+                    {canDeduct && staffMembership ? (
+                      <div className="flex flex-col gap-3">
+                        <div className="v2-field flex flex-col gap-1.5">
+                          <label htmlFor="qr-service-select" className="!text-xs !font-semibold">
+                            Servicio a descontar
+                          </label>
+                          <select
+                            id="qr-service-select"
+                            aria-label="Servicio a descontar"
+                            value={selectedServiceName}
+                            onChange={(e) => setSelectedServiceName(e.target.value)}
+                            disabled={isDeducting}
+                            className="!min-h-[46px] !text-sm !font-medium"
+                          >
+                            {availableItems.map((item) => (
+                              <option key={item.id || item.serviceName} value={item.serviceName} style={optionStyle}>
+                                {item.serviceName} ({item.remainingQuantity} disp.)
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="v2-field flex flex-col gap-1.5">
+                          <label htmlFor="qr-reason-select" className="!text-xs !font-semibold">
+                            Motivo
+                          </label>
+                          <select
+                            id="qr-reason-select"
+                            aria-label="Motivo de consumo"
+                            value={consumptionType}
+                            onChange={(e) => setConsumptionType(e.target.value as any)}
+                            disabled={isDeducting}
+                            className="!min-h-[46px] !text-sm !font-medium"
+                          >
+                            <option value="SERVICE_COMPLETED" style={optionStyle}>Servicio realizado</option>
+                            <option value="NO_SHOW_DEDUCTION" style={optionStyle}>Inasistencia</option>
+                          </select>
+                        </div>
+
+                        <div className="v2-field flex flex-col gap-1.5">
+                          <label htmlFor="qr-notes-input" className="!text-xs !font-semibold">
+                            Nota breve (opcional)
+                          </label>
+                          <input
+                            id="qr-notes-input"
+                            type="text"
+                            value={notes}
+                            onChange={(e) => setNotes(e.target.value)}
+                            disabled={isDeducting}
+                            placeholder="Ej: Degradé con navaja"
+                            className="!min-h-[46px] !text-sm"
+                          />
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={handleDeductSession}
                           disabled={isDeducting}
-                          className="!min-h-[46px] !text-sm !font-medium"
+                          className="v2-primary w-full !min-h-[50px] !text-sm !font-semibold mt-1"
                         >
-                          {availableItems.map((item) => (
-                            <option key={item.id || item.serviceName} value={item.serviceName} style={optionStyle}>
-                              {item.serviceName} ({item.remainingQuantity} disp.)
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div className="v2-field">
-                        <label htmlFor="qr-reason-select" className="!text-xs !font-semibold">
-                          Motivo
-                        </label>
-                        <select
-                          id="qr-reason-select"
-                          aria-label="Motivo de consumo"
-                          value={consumptionType}
-                          onChange={(e) => setConsumptionType(e.target.value as any)}
-                          disabled={isDeducting}
-                          className="!min-h-[46px] !text-sm !font-medium"
-                        >
-                          <option value="SERVICE_COMPLETED" style={optionStyle}>Servicio realizado</option>
-                          <option value="NO_SHOW_DEDUCTION" style={optionStyle}>Inasistencia</option>
-                        </select>
-                      </div>
-
-                      <div className="v2-field">
-                        <label htmlFor="qr-notes-input" className="!text-xs !font-semibold">
-                          Nota breve (opcional)
-                        </label>
-                        <input
-                          id="qr-notes-input"
-                          type="text"
-                          value={notes}
-                          onChange={(e) => setNotes(e.target.value)}
-                          disabled={isDeducting}
-                          placeholder="Ej: Degradé con navaja"
-                          className="!min-h-[46px] !text-sm"
-                        />
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={handleDeductSession}
-                        disabled={isDeducting}
-                        className="v2-primary w-full !min-h-[50px] !text-sm !font-semibold"
-                      >
                         {isDeducting ? (
                           <Loader2 className="w-4 h-4 animate-spin" />
                         ) : (
