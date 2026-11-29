@@ -217,7 +217,7 @@ export function ContactoContent({
               suppressHydrationWarning
             >
               <span className="kani-contacto-status-dot" aria-hidden="true" />
-              <span>{studioStatus.label}</span>
+              <span>Lunes a sábados · 10:00 a 20:00 - {studioStatus.label}</span>
             </span>
           </div>
 
@@ -330,7 +330,6 @@ export function ContactoContent({
                 <div className="kani-contacto-location-copy">
                   <h2 className="studio-map-title">{KANI_STUDIO_NAME}</h2>
                   <p className="studio-map-address">{KANI_STUDIO_ADDRESS}</p>
-                  <p className="kani-contacto-hours">Lunes a sábados · 10:00 a 20:00</p>
                   <div className="kani-contacto-location-actions">
                     <a
                       href={mapsUrl}
