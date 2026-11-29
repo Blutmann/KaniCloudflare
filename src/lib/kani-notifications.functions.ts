@@ -3280,7 +3280,7 @@ export const sendMembershipActivatedNotificationServerFn = createServerFn({ meth
     const { data: row, error: fetchErr } = await supabase
       .from("client_memberships")
       .select(
-        "id, public_token, expires_at, total_sessions, clients(name, phone), barbers(name), client_membership_items(service_name, total_quantity)",
+        "id, public_token, expires_at, total_sessions, clients(name, phone, email), barbers(name), client_membership_items(service_name, total_quantity)",
       )
       .eq("id", data.membershipId)
       .maybeSingle();
@@ -3292,11 +3292,13 @@ export const sendMembershipActivatedNotificationServerFn = createServerFn({ meth
     const clientObj = Array.isArray((row as any).clients) ? (row as any).clients[0] : (row as any).clients;
     const barberObj = Array.isArray((row as any).barbers) ? (row as any).barbers[0] : (row as any).barbers;
     const items = Array.isArray((row as any).client_membership_items) ? (row as any).client_membership_items : [];
+    const clientName = typeof clientObj?.name === "string" && clientObj.name.trim() ? clientObj.name.trim() : "Cliente";
     const clientPhone = typeof clientObj?.phone === "string" ? clientObj.phone.trim() : "";
+    const clientEmail = typeof clientObj?.email === "string" ? clientObj.email.trim() : "";
     const publicToken = typeof (row as any).public_token === "string" ? (row as any).public_token.trim() : "";
 
-    if (!clientPhone || !publicToken) {
-      return { sent: false, error: !clientPhone ? "CLIENT_PHONE_MISSING" : "PUBLIC_TOKEN_MISSING" };
+    if (!publicToken) {
+      return { sent: false, error: "PUBLIC_TOKEN_MISSING" };
     }
 
     const packageLabel =
@@ -3314,22 +3316,119 @@ export const sendMembershipActivatedNotificationServerFn = createServerFn({ meth
       }
     }
 
+    const barberName = typeof barberObj?.name === "string" && barberObj.name.trim() ? barberObj.name.trim() : "KANI Barber Studio";
     const { buildMembershipCardUrl } = await import("./kani-membership-urls");
-    const { sendPontiunMembershipActivatedWhatsApp } = await import("./kani-pontiun");
-    const result = await sendPontiunMembershipActivatedWhatsApp({
-      membershipId: data.membershipId,
-      clientName: typeof clientObj?.name === "string" ? clientObj.name : "Cliente",
-      clientPhone,
-      packageLabel,
-      barberName: typeof barberObj?.name === "string" ? barberObj.name : "KANI Barber Studio",
-      expiresAtLabel,
-      cardUrl: buildMembershipCardUrl(publicToken),
-    });
+    const cardUrl = buildMembershipCardUrl(publicToken);
 
-    if (!result.success) {
-      console.warn("[Pontiun Membership] No se pudo enviar kani_membresia_activada:", result.error);
-      return { sent: false, error: result.error };
+    let whatsappSent = false;
+    let lastError: string | undefined;
+
+    if (clientPhone) {
+      const { sendPontiunMembershipActivatedWhatsApp } = await import("./kani-pontiun");
+      const result = await sendPontiunMembershipActivatedWhatsApp({
+        membershipId: data.membershipId,
+        clientName,
+        clientPhone,
+        packageLabel,
+        barberName,
+        expiresAtLabel,
+        cardUrl,
+      });
+      if (result.success) {
+        whatsappSent = true;
+      } else {
+        lastError = result.error;
+        console.warn("[Pontiun Membership] No se pudo enviar kani_membresia_activada:", result.error);
+      }
     }
-    return { sent: true };
+
+    let emailSent = false;
+    if (clientEmail && clientEmail.includes("@")) {
+      const resendApiKey = getRuntimeEnv("RESEND_API_KEY");
+      const fromEmail = getRuntimeEnv("RESEND_FROM_EMAIL") || "KANI Barber Studio <turnos@kanibarber.com>";
+      if (resendApiKey && fromEmail) {
+        try {
+          const safeName = escapeHtml(clientName);
+          const safePkg = escapeHtml(packageLabel);
+          const safeBarber = escapeHtml(barberName);
+          const safeExp = escapeHtml(expiresAtLabel);
+          const safeUrl = escapeHtml(cardUrl);
+          const subject = notificationSubject(
+            "Tu Black Card de KANI Barber Studio",
+            getRuntimeEnv("KANI_ENVIRONMENT"),
+            getRuntimeEnv("SUPABASE_URL") ?? getRuntimeEnv("VITE_SUPABASE_URL"),
+          );
+          const html = `<!DOCTYPE html>
+<html lang="es">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"></head>
+<body style="margin:0;padding:0;background-color:#0B0B0D;color:#F5F5F5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#0B0B0D;padding:28px 14px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background-color:#131317;border:1px solid #2A251D;border-radius:16px;overflow:hidden;">
+          <tr>
+            <td style="padding:28px 28px 20px;border-bottom:1px solid #23201A;">
+              <p style="margin:0 0 8px;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#C8A96B;font-weight:700;">KANI · BLACK CARD</p>
+              <h1 style="margin:0;font-size:22px;line-height:1.3;color:#F5F5F5;font-weight:600;">¡Hola ${safeName}! Ya está lista tu credencial</h1>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:22px 28px;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#1A1A20;border:1px solid #2A251D;border-radius:12px;">
+                <tr><td style="padding:14px 18px;border-bottom:1px solid #25221C;font-size:13px;color:#A1A1AA;">Paquete<br><strong style="color:#F5F5F5;font-size:15px;">${safePkg}</strong></td></tr>
+                <tr><td style="padding:14px 18px;border-bottom:1px solid #25221C;font-size:13px;color:#A1A1AA;">Profesional<br><strong style="color:#F5F5F5;font-size:15px;">${safeBarber}</strong></td></tr>
+                <tr><td style="padding:14px 18px;font-size:13px;color:#A1A1AA;">Vencimiento<br><strong style="color:#C8A96B;font-size:15px;">${safeExp}</strong></td></tr>
+              </table>
+              <div style="margin-top:24px;text-align:center;">
+                <a href="${safeUrl}" style="display:inline-block;padding:13px 26px;background-color:#C8A96B;color:#121212;text-decoration:none;border-radius:10px;font-size:14px;font-weight:700;">Ver mi credencial digital</a>
+              </div>
+              <p style="margin:18px 0 0;font-size:12px;line-height:1.5;color:#8E8E93;text-align:center;word-break:break-all;">
+                Si el botón no abre, copiá este enlace:<br><a href="${safeUrl}" style="color:#C8A96B;">${safeUrl}</a>
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:16px 28px 22px;border-top:1px solid #23201A;text-align:center;font-size:11px;color:#71717A;">
+              KANI Barber Studio · San Isidro Labrador 7, Martínez
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+          const text = `¡Hola ${clientName}! Ya está lista tu Black Card de KANI Barber Studio.\n\nPaquete: ${packageLabel}\nProfesional: ${barberName}\nVencimiento: ${expiresAtLabel}\n\nMirá tu credencial digital y tus sesiones disponibles acá:\n${cardUrl}`;
+          const res = await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${resendApiKey}`,
+              "Content-Type": "application/json",
+              "Idempotency-Key": `kani-membership-activated-email-${data.membershipId}`,
+            },
+            body: JSON.stringify({
+              from: fromEmail,
+              to: [clientEmail],
+              subject,
+              html,
+              text,
+            }),
+          });
+          if (res.ok) {
+            emailSent = true;
+          } else {
+            const errBody = await res.text().catch(() => "");
+            console.warn("[Resend Membership] Error enviando email de membresía:", res.status, errBody);
+          }
+        } catch (emailErr) {
+          console.warn("[Resend Membership] Excepción enviando email de membresía:", emailErr);
+        }
+      }
+    }
+
+    return {
+      sent: whatsappSent || emailSent,
+      ...(lastError && !whatsappSent && !emailSent ? { error: lastError } : {}),
+    };
   });
 
