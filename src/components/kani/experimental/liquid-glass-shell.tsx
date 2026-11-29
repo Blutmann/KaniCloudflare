@@ -17,6 +17,7 @@ const LIQUID_GLASS_PREFIXES = [
   '/panel-turnos',
   '/panel-horarios',
   '/pago',
+  '/verificar-membresia',
   '/politica-de-privacidad',
   '/terminos-y-condiciones',
 ] as const;

@@ -120,7 +120,7 @@ const ROOT_PREPAINT_SCRIPT = [
   "else if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches){d.dataset.theme='dark';}",
   "else{d.dataset.theme='light';}",
   "var p=(window.location.pathname||'').replace(/\\/+$/,'')||'/';",
-  "var lgP=['/','/reservar','/contacto','/cancelar-turno','/panel-administracion','/panel-membresias','/panel-descuentos','/panel-turnos','/panel-horarios','/pago','/politica-de-privacidad','/terminos-y-condiciones'];",
+  "var lgP=['/','/reservar','/contacto','/cancelar-turno','/panel-administracion','/panel-membresias','/panel-descuentos','/panel-turnos','/panel-horarios','/pago','/verificar-membresia','/politica-de-privacidad','/terminos-y-condiciones'];",
   "var lgA=['/panel-administracion','/panel-membresias','/panel-descuentos','/panel-turnos','/panel-horarios'];",
   "var m=function(list){for(var i=0;i<list.length;i++){var x=list[i];if(x==='/'?p==='/':p===x||p.indexOf(x+'/')===0)return true;}return false;};",
   "var isLg=m(lgP);",
