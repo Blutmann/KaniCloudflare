@@ -421,7 +421,7 @@ export function V2Payments() {
               <strong>{money(cashTotal)}</strong>
             </div>
             <div className="v2-cash-metric transfer">
-              <span>Transf.</span>
+              <span>Transferencia</span>
               <strong>{money(transferTotal)}</strong>
             </div>
             <div className="v2-cash-metric payway">
@@ -930,7 +930,7 @@ export function V2Payments() {
               [
                 { value: "ALL", label: "Todos", ariaLabel: "Todos" },
                 { value: "Efectivo", label: "Efectivo", ariaLabel: "Efectivo" },
-                { value: "Transferencia", label: "Transf.", ariaLabel: "Transferencia" },
+                { value: "Transferencia", label: "Transferencia", ariaLabel: "Transferencia" },
                 { value: "Payway", label: "Payway", ariaLabel: "Payway" },
                 { value: "Mercado Pago", label: "Mercado Pago", ariaLabel: "Mercado Pago" },
               ] as const
