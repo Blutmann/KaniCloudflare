@@ -250,7 +250,7 @@ describe("Turno fijo (se repite) — UI & Pontiun", () => {
     await waitFor(() => expect(mockModifyRecurringAppointmentSeries).toHaveBeenCalledTimes(1));
     expect(mockModifyRecurringAppointmentSeries.mock.calls[0]![0]).toEqual({
       appointmentId: "apt-rec-1",
-      scope: "THIS_AND_FOLLOWING",
+      scope: "ALL_FUTURE",
       action: "CANCEL",
     });
   });

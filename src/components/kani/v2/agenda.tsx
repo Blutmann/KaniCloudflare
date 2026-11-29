@@ -463,7 +463,7 @@ export function V2Appointments({
       const res = await modifyRecurringAppointmentSeries(
         {
           appointmentId: action.appointment.id,
-          scope: "THIS_AND_FOLLOWING",
+          scope: "ALL_FUTURE",
           action: "CANCEL",
         },
         { profile: staff.profile, barbers: staff.barbers },
@@ -1162,48 +1162,37 @@ export function V2Appointments({
                       </button>,
                     );
                   }
-                  if (waDirectUrl) {
-                    actionNodes.push(
-                      <a
-                        key="whatsapp"
-                        className="v2-secondary v2-whatsapp v2-action-btn"
-                        href={waDirectUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title="Abrir conversación de WhatsApp con el cliente"
-                      >
-                        <WhatsAppLabel />
-                      </a>,
-                    );
-                  } else {
-                    actionNodes.push(
-                      <button
-                        key="whatsapp"
-                        type="button"
-                        className="v2-secondary v2-whatsapp v2-action-btn"
-                        onClick={() => handleWhatsAppInvalid(a)}
-                        title={
-                          !a.phone || !a.phone.trim()
-                            ? "El cliente no tiene un teléfono registrado"
-                            : "Número de teléfono inválido o ambiguo para WhatsApp"
-                        }
-                      >
-                        <WhatsAppLabel />
-                      </button>,
-                    );
-                  }
-                  if (a.email) {
-                    actionNodes.push(
-                      <a
-                        key="mail"
-                        className="v2-secondary v2-mail-btn v2-action-btn"
-                        href={`mailto:${a.email}`}
-                      >
-                        <Mail size={16} />
-                        <span>Mail</span>
-                      </a>,
-                    );
-                  }
+                  actionNodes.push(
+                    <button
+                      key="whatsapp"
+                      type="button"
+                      className="v2-secondary v2-whatsapp v2-action-btn"
+                      onClick={() => {
+                        setCopiedContact(false);
+                        setRetryFeedback(null);
+                        setChannelModal({ appointment: a, channel: "WhatsApp" });
+                      }}
+                      title="Opciones, copiar teléfono y reenviar WhatsApp"
+                    >
+                      <WhatsAppLabel />
+                    </button>,
+                  );
+                  actionNodes.push(
+                    <button
+                      key="mail"
+                      type="button"
+                      className="v2-secondary v2-mail-btn v2-action-btn"
+                      onClick={() => {
+                        setCopiedContact(false);
+                        setRetryFeedback(null);
+                        setChannelModal({ appointment: a, channel: "Email" });
+                      }}
+                      title="Opciones, copiar email y reenviar Email"
+                    >
+                      <Mail size={16} />
+                      <span>Mail</span>
+                    </button>,
+                  );
 
                   return (
                     <div className={`v2-appointment-actions-grid count-${actionNodes.length}`}>
