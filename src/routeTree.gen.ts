@@ -29,12 +29,14 @@ import { Route as PagoExitoRouteImport } from './routes/pago.exito'
 import { Route as PagoPendienteRouteImport } from './routes/pago.pendiente'
 import { Route as PanelAdministracionIndexRouteImport } from './routes/panel-administracion.index'
 import { Route as PanelAdministracionClientesRouteImport } from './routes/panel-administracion.clientes'
+import { Route as PanelAdministracionCodigosRouteImport } from './routes/panel-administracion.codigos'
 import { Route as PanelAdministracionDatosRouteImport } from './routes/panel-administracion.datos'
 import { Route as PanelAdministracionDescuentosRouteImport } from './routes/panel-administracion.descuentos'
 import { Route as PanelAdministracionHorariosRouteImport } from './routes/panel-administracion.horarios'
 import { Route as PanelAdministracionInicioRouteImport } from './routes/panel-administracion.inicio'
 import { Route as PanelAdministracionMantenimientoRouteImport } from './routes/panel-administracion.mantenimiento'
 import { Route as PanelAdministracionMembresiasRouteImport } from './routes/panel-administracion.membresias'
+import { Route as PanelAdministracionMiembrosRouteImport } from './routes/panel-administracion.miembros'
 import { Route as PanelAdministracionPagosRouteImport } from './routes/panel-administracion.pagos'
 import { Route as PanelAdministracionTurnosRouteImport } from './routes/panel-administracion.turnos'
 import { Route as VerificarMembresiaTokenRouteImport } from './routes/verificar-membresia.$token'
@@ -141,6 +143,12 @@ const PanelAdministracionClientesRoute =
     path: '/clientes',
     getParentRoute: () => PanelAdministracionRoute,
   } as any)
+const PanelAdministracionCodigosRoute =
+  PanelAdministracionCodigosRouteImport.update({
+    id: '/codigos',
+    path: '/codigos',
+    getParentRoute: () => PanelAdministracionRoute,
+  } as any)
 const PanelAdministracionDatosRoute =
   PanelAdministracionDatosRouteImport.update({
     id: '/datos',
@@ -175,6 +183,12 @@ const PanelAdministracionMembresiasRoute =
   PanelAdministracionMembresiasRouteImport.update({
     id: '/membresias',
     path: '/membresias',
+    getParentRoute: () => PanelAdministracionRoute,
+  } as any)
+const PanelAdministracionMiembrosRoute =
+  PanelAdministracionMiembrosRouteImport.update({
+    id: '/miembros',
+    path: '/miembros',
     getParentRoute: () => PanelAdministracionRoute,
   } as any)
 const PanelAdministracionPagosRoute =
@@ -215,12 +229,14 @@ export interface FileRoutesByFullPath {
   '/pago/exito': typeof PagoExitoRoute
   '/pago/pendiente': typeof PagoPendienteRoute
   '/panel-administracion/clientes': typeof PanelAdministracionClientesRoute
+  '/panel-administracion/codigos': typeof PanelAdministracionCodigosRoute
   '/panel-administracion/datos': typeof PanelAdministracionDatosRoute
   '/panel-administracion/descuentos': typeof PanelAdministracionDescuentosRoute
   '/panel-administracion/horarios': typeof PanelAdministracionHorariosRoute
   '/panel-administracion/inicio': typeof PanelAdministracionInicioRoute
   '/panel-administracion/mantenimiento': typeof PanelAdministracionMantenimientoRoute
   '/panel-administracion/membresias': typeof PanelAdministracionMembresiasRoute
+  '/panel-administracion/miembros': typeof PanelAdministracionMiembrosRoute
   '/panel-administracion/pagos': typeof PanelAdministracionPagosRoute
   '/panel-administracion/turnos': typeof PanelAdministracionTurnosRoute
   '/verificar-membresia/$token': typeof VerificarMembresiaTokenRoute
@@ -245,12 +261,14 @@ export interface FileRoutesByTo {
   '/pago/exito': typeof PagoExitoRoute
   '/pago/pendiente': typeof PagoPendienteRoute
   '/panel-administracion/clientes': typeof PanelAdministracionClientesRoute
+  '/panel-administracion/codigos': typeof PanelAdministracionCodigosRoute
   '/panel-administracion/datos': typeof PanelAdministracionDatosRoute
   '/panel-administracion/descuentos': typeof PanelAdministracionDescuentosRoute
   '/panel-administracion/horarios': typeof PanelAdministracionHorariosRoute
   '/panel-administracion/inicio': typeof PanelAdministracionInicioRoute
   '/panel-administracion/mantenimiento': typeof PanelAdministracionMantenimientoRoute
   '/panel-administracion/membresias': typeof PanelAdministracionMembresiasRoute
+  '/panel-administracion/miembros': typeof PanelAdministracionMiembrosRoute
   '/panel-administracion/pagos': typeof PanelAdministracionPagosRoute
   '/panel-administracion/turnos': typeof PanelAdministracionTurnosRoute
   '/verificar-membresia/$token': typeof VerificarMembresiaTokenRoute
@@ -277,12 +295,14 @@ export interface FileRoutesById {
   '/pago/exito': typeof PagoExitoRoute
   '/pago/pendiente': typeof PagoPendienteRoute
   '/panel-administracion/clientes': typeof PanelAdministracionClientesRoute
+  '/panel-administracion/codigos': typeof PanelAdministracionCodigosRoute
   '/panel-administracion/datos': typeof PanelAdministracionDatosRoute
   '/panel-administracion/descuentos': typeof PanelAdministracionDescuentosRoute
   '/panel-administracion/horarios': typeof PanelAdministracionHorariosRoute
   '/panel-administracion/inicio': typeof PanelAdministracionInicioRoute
   '/panel-administracion/mantenimiento': typeof PanelAdministracionMantenimientoRoute
   '/panel-administracion/membresias': typeof PanelAdministracionMembresiasRoute
+  '/panel-administracion/miembros': typeof PanelAdministracionMiembrosRoute
   '/panel-administracion/pagos': typeof PanelAdministracionPagosRoute
   '/panel-administracion/turnos': typeof PanelAdministracionTurnosRoute
   '/verificar-membresia/$token': typeof VerificarMembresiaTokenRoute
@@ -310,12 +330,14 @@ export interface FileRouteTypes {
     | '/pago/exito'
     | '/pago/pendiente'
     | '/panel-administracion/clientes'
+    | '/panel-administracion/codigos'
     | '/panel-administracion/datos'
     | '/panel-administracion/descuentos'
     | '/panel-administracion/horarios'
     | '/panel-administracion/inicio'
     | '/panel-administracion/mantenimiento'
     | '/panel-administracion/membresias'
+    | '/panel-administracion/miembros'
     | '/panel-administracion/pagos'
     | '/panel-administracion/turnos'
     | '/verificar-membresia/$token'
@@ -340,12 +362,14 @@ export interface FileRouteTypes {
     | '/pago/exito'
     | '/pago/pendiente'
     | '/panel-administracion/clientes'
+    | '/panel-administracion/codigos'
     | '/panel-administracion/datos'
     | '/panel-administracion/descuentos'
     | '/panel-administracion/horarios'
     | '/panel-administracion/inicio'
     | '/panel-administracion/mantenimiento'
     | '/panel-administracion/membresias'
+    | '/panel-administracion/miembros'
     | '/panel-administracion/pagos'
     | '/panel-administracion/turnos'
     | '/verificar-membresia/$token'
@@ -371,12 +395,14 @@ export interface FileRouteTypes {
     | '/pago/exito'
     | '/pago/pendiente'
     | '/panel-administracion/clientes'
+    | '/panel-administracion/codigos'
     | '/panel-administracion/datos'
     | '/panel-administracion/descuentos'
     | '/panel-administracion/horarios'
     | '/panel-administracion/inicio'
     | '/panel-administracion/mantenimiento'
     | '/panel-administracion/membresias'
+    | '/panel-administracion/miembros'
     | '/panel-administracion/pagos'
     | '/panel-administracion/turnos'
     | '/verificar-membresia/$token'
@@ -547,6 +573,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PanelAdministracionClientesRouteImport
       parentRoute: typeof PanelAdministracionRoute
     }
+    '/panel-administracion/codigos': {
+      id: '/panel-administracion/codigos'
+      path: '/codigos'
+      fullPath: '/panel-administracion/codigos'
+      preLoaderRoute: typeof PanelAdministracionCodigosRouteImport
+      parentRoute: typeof PanelAdministracionRoute
+    }
     '/panel-administracion/datos': {
       id: '/panel-administracion/datos'
       path: '/datos'
@@ -589,6 +622,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PanelAdministracionMembresiasRouteImport
       parentRoute: typeof PanelAdministracionRoute
     }
+    '/panel-administracion/miembros': {
+      id: '/panel-administracion/miembros'
+      path: '/miembros'
+      fullPath: '/panel-administracion/miembros'
+      preLoaderRoute: typeof PanelAdministracionMiembrosRouteImport
+      parentRoute: typeof PanelAdministracionRoute
+    }
     '/panel-administracion/pagos': {
       id: '/panel-administracion/pagos'
       path: '/pagos'
@@ -615,12 +655,14 @@ declare module '@tanstack/react-router' {
 
 interface PanelAdministracionRouteChildren {
   PanelAdministracionClientesRoute: typeof PanelAdministracionClientesRoute
+  PanelAdministracionCodigosRoute: typeof PanelAdministracionCodigosRoute
   PanelAdministracionDatosRoute: typeof PanelAdministracionDatosRoute
   PanelAdministracionDescuentosRoute: typeof PanelAdministracionDescuentosRoute
   PanelAdministracionHorariosRoute: typeof PanelAdministracionHorariosRoute
   PanelAdministracionInicioRoute: typeof PanelAdministracionInicioRoute
   PanelAdministracionMantenimientoRoute: typeof PanelAdministracionMantenimientoRoute
   PanelAdministracionMembresiasRoute: typeof PanelAdministracionMembresiasRoute
+  PanelAdministracionMiembrosRoute: typeof PanelAdministracionMiembrosRoute
   PanelAdministracionPagosRoute: typeof PanelAdministracionPagosRoute
   PanelAdministracionTurnosRoute: typeof PanelAdministracionTurnosRoute
   PanelAdministracionIndexRoute: typeof PanelAdministracionIndexRoute
@@ -628,12 +670,14 @@ interface PanelAdministracionRouteChildren {
 
 const PanelAdministracionRouteChildren: PanelAdministracionRouteChildren = {
   PanelAdministracionClientesRoute: PanelAdministracionClientesRoute,
+  PanelAdministracionCodigosRoute: PanelAdministracionCodigosRoute,
   PanelAdministracionDatosRoute: PanelAdministracionDatosRoute,
   PanelAdministracionDescuentosRoute: PanelAdministracionDescuentosRoute,
   PanelAdministracionHorariosRoute: PanelAdministracionHorariosRoute,
   PanelAdministracionInicioRoute: PanelAdministracionInicioRoute,
   PanelAdministracionMantenimientoRoute: PanelAdministracionMantenimientoRoute,
   PanelAdministracionMembresiasRoute: PanelAdministracionMembresiasRoute,
+  PanelAdministracionMiembrosRoute: PanelAdministracionMiembrosRoute,
   PanelAdministracionPagosRoute: PanelAdministracionPagosRoute,
   PanelAdministracionTurnosRoute: PanelAdministracionTurnosRoute,
   PanelAdministracionIndexRoute: PanelAdministracionIndexRoute,

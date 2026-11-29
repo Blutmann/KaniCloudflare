@@ -106,7 +106,7 @@ import { V2MembershipsAndDiscounts } from '@/components/kani/v2/memberships-disc
 describe('KANI — Regresión de navegación en panel original y hamburguesa', () => {
   const rootDir = path.resolve(__dirname, '..');
 
-  it('1. La barra de navegación de /panel-administracion/* contiene exactamente 6 enlaces (Liquid Glass) y /panel-administracion-old/* conserva Actualizar', async () => {
+  it('1. La barra de navegación de /panel-administracion/* contiene los 8 enlaces (Liquid Glass) y /panel-administracion-old/* conserva Actualizar', async () => {
     state.role = 'ADMIN';
     state.path = '/panel-administracion/inicio';
     const { container, unmount } = render(<V2Layout />);
@@ -116,9 +116,9 @@ describe('KANI — Regresión de navegación en panel original y hamburguesa', (
     expect(nav).not.toBeNull();
 
     const links = nav!.querySelectorAll('.admin-section-nav-link');
-    expect(links).toHaveLength(7);
+    expect(links).toHaveLength(8);
 
-    const expectedSections = ['Inicio', 'Turnos', 'Horarios', 'Pagos', 'Clientes', 'Miembros', 'Códigos'];
+    const expectedSections = ['Inicio', 'Turnos', 'Horarios', 'Pagos', 'Clientes', 'Miembros', 'Códigos', 'Datos'];
     links.forEach((link, idx) => {
       expect(link.textContent).toContain(expectedSections[idx]);
     });
@@ -132,7 +132,7 @@ describe('KANI — Regresión de navegación en panel original y hamburguesa', (
     expect(oldNav!.querySelector('.admin-section-nav-refresh-btn')).not.toBeNull();
   });
 
-  it('2. La barra principal incluye Inicio, Miembros y Códigos y excluye Datos y Mantenimiento', async () => {
+  it('2. La barra principal incluye Inicio, Miembros, Códigos y Datos y excluye Mantenimiento', async () => {
     state.role = 'ADMIN';
     state.path = '/panel-administracion/turnos';
     const { container } = render(<V2Layout />);
@@ -145,7 +145,7 @@ describe('KANI — Regresión de navegación en panel original y hamburguesa', (
     expect(linkTexts).toContain('Inicio');
     expect(linkTexts).toContain('Miembros');
     expect(linkTexts).toContain('Códigos');
-    expect(linkTexts).not.toContain('Datos');
+    expect(linkTexts).toContain('Datos');
     expect(linkTexts).not.toContain('Mantenimiento');
     expect(linkTexts).not.toContain('Negocio');
     expect(linkTexts).not.toContain('Operación');
@@ -161,7 +161,7 @@ describe('KANI — Regresión de navegación en panel original y hamburguesa', (
     expect(v2Css).toMatch(/\.v2-nav \.admin-section-nav-link\s*\{[^}]*flex-direction:\s*column;/);
   });
 
-  it('4. Menú desplegable (hamburguesa) recupera «Miembros» y «Códigos» para ADMIN, MANAGER y BARBER', async () => {
+  it('4. Menú desplegable (hamburguesa) recupera «Miembros», «Códigos» y «Datos» para ADMIN, MANAGER y BARBER', async () => {
     state.role = 'ADMIN';
     state.path = '/panel-administracion/inicio';
     state.menuOpen = true;
@@ -170,10 +170,12 @@ describe('KANI — Regresión de navegación en panel original y hamburguesa', (
 
     const linkAdminMiembros = screen.getByRole('link', { name: 'Miembros' });
     expect(linkAdminMiembros).toBeInTheDocument();
-    expect(linkAdminMiembros).toHaveAttribute('href', '/panel-membresias');
+    expect(linkAdminMiembros).toHaveAttribute('href', '/panel-administracion/miembros');
     const linkAdminCodigos = screen.getByRole('link', { name: 'Códigos' });
     expect(linkAdminCodigos).toBeInTheDocument();
-    expect(linkAdminCodigos).toHaveAttribute('href', '/panel-descuentos');
+    expect(linkAdminCodigos).toHaveAttribute('href', '/panel-administracion/codigos');
+    const linkAdminDatos = screen.getByRole('link', { name: 'Datos' });
+    expect(linkAdminDatos).toHaveAttribute('href', '/panel-administracion/datos');
     unmount();
 
     state.role = 'MANAGER';
@@ -181,20 +183,24 @@ describe('KANI — Regresión de navegación en panel original y hamburguesa', (
     await screen.findByText('Panel de administración');
     const linkManagerMiembros = screen.getByRole('link', { name: 'Miembros' });
     expect(linkManagerMiembros).toBeInTheDocument();
-    expect(linkManagerMiembros).toHaveAttribute('href', '/panel-membresias');
+    expect(linkManagerMiembros).toHaveAttribute('href', '/panel-administracion/miembros');
     const linkManagerCodigos = screen.getByRole('link', { name: 'Códigos' });
     expect(linkManagerCodigos).toBeInTheDocument();
-    expect(linkManagerCodigos).toHaveAttribute('href', '/panel-descuentos');
+    expect(linkManagerCodigos).toHaveAttribute('href', '/panel-administracion/codigos');
+    const linkManagerDatos = screen.getByRole('link', { name: 'Datos' });
+    expect(linkManagerDatos).toHaveAttribute('href', '/panel-administracion/datos');
     resManager.unmount();
 
     state.role = 'BARBER';
     render(<SiteHeader />);
     const linkBarberMembresias = await screen.findByRole('link', { name: 'Miembros' });
     expect(linkBarberMembresias).toBeInTheDocument();
-    expect(linkBarberMembresias).toHaveAttribute('href', '/panel-membresias');
+    expect(linkBarberMembresias).toHaveAttribute('href', '/panel-administracion/miembros');
     const linkBarberDescuentos = screen.getByRole('link', { name: 'Códigos' });
     expect(linkBarberDescuentos).toBeInTheDocument();
-    expect(linkBarberDescuentos).toHaveAttribute('href', '/panel-descuentos');
+    expect(linkBarberDescuentos).toHaveAttribute('href', '/panel-administracion/codigos');
+    const linkBarberDatos = screen.getByRole('link', { name: 'Datos' });
+    expect(linkBarberDatos).toHaveAttribute('href', '/panel-administracion/datos');
     expect(screen.queryByText('Panel de administración')).toBeNull();
   });
 
@@ -351,16 +357,16 @@ describe('KANI — Regresión de navegación en panel original y hamburguesa', (
     }
   });
 
-  it('12. /panel-membresias usa la barra única de 7 ítems para ADMIN sin segunda barra apilada + Resumen colapsable', async () => {
+  it('12. /panel-administracion/miembros usa la barra única de 8 ítems para ADMIN y 7 para BARBER sin segunda barra apilada + Resumen colapsable', async () => {
     state.role = 'ADMIN';
-    state.path = '/panel-membresias';
+    state.path = '/panel-administracion/miembros';
     const { container, unmount } = render(<V2Layout />);
     await screen.findByTestId('private-child');
 
     const mainNav = container.querySelector('nav.admin-section-nav');
     expect(mainNav).not.toBeNull();
     const links = mainNav!.querySelectorAll('.admin-section-nav-link');
-    expect(links).toHaveLength(7);
+    expect(links).toHaveLength(8);
     expect(Array.from(links).map((l) => l.textContent?.trim())).toEqual([
       'Inicio',
       'Turnos',
@@ -369,6 +375,7 @@ describe('KANI — Regresión de navegación en panel original y hamburguesa', (
       'Clientes',
       'Miembros',
       'Códigos',
+      'Datos',
     ]);
     expect(container.querySelector('.v2-memberships-subswitch')).toBeNull();
     unmount();
@@ -381,7 +388,7 @@ describe('KANI — Regresión de navegación en panel original y hamburguesa', (
     expect(barberNav).not.toBeNull();
     expect(barberNav).toHaveAttribute('data-nav-scrollable', 'true');
     const barberLinks = barberNav!.querySelectorAll('.admin-section-nav-link');
-    expect(barberLinks).toHaveLength(6);
+    expect(barberLinks).toHaveLength(7);
     expect(Array.from(barberLinks).map((l) => l.textContent?.trim())).toEqual([
       'Turnos',
       'Horarios',
@@ -389,6 +396,7 @@ describe('KANI — Regresión de navegación en panel original y hamburguesa', (
       'Clientes',
       'Miembros',
       'Códigos',
+      'Datos',
     ]);
     barberView.unmount();
 

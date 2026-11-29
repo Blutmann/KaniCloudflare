@@ -126,11 +126,11 @@ describe('Kani — Navegación y permisos BARBER', () => {
     cleanup();
   });
 
-  it('renders 6-section BARBER top navigation in exact order without Inicio or Datos', async () => {
+  it('renders 7-section BARBER top navigation in exact order with Datos and without Inicio', async () => {
     render(<V2Layout basePath="/panel-administracion" liquidGlass />);
 
     const nav = await screen.findByRole('navigation', { name: 'Administración' });
-    expect(nav.getAttribute('data-nav-count')).toBe('6');
+    expect(nav.getAttribute('data-nav-count')).toBe('7');
     expect(nav.getAttribute('data-nav-scrollable')).toBe('true');
 
     const links = Array.from(nav.querySelectorAll('a'));
@@ -141,20 +141,22 @@ describe('Kani — Navegación y permisos BARBER', () => {
       'Clientes',
       'Miembros',
       'Códigos',
+      'Datos',
     ]);
     expect(links.map((l) => l.getAttribute('href'))).toEqual([
       '/panel-administracion/turnos',
       '/panel-administracion/horarios',
       '/panel-administracion/pagos',
       '/panel-administracion/clientes',
-      '/panel-membresias',
-      '/panel-descuentos',
+      '/panel-administracion/miembros',
+      '/panel-administracion/codigos',
+      '/panel-administracion/datos',
     ]);
     expect(nav.textContent).not.toContain('Inicio');
   });
 
-  it('keeps unified 6-section BARBER navigation even on Miembros and Códigos routes', async () => {
-    mockStaffState.path = '/panel-descuentos';
+  it('keeps unified 7-section BARBER navigation even on Miembros and Códigos routes', async () => {
+    mockStaffState.path = '/panel-administracion/codigos';
     render(<V2Layout basePath="/panel-administracion" liquidGlass forcedSectionSlug="descuentos" />);
 
     const nav = await screen.findByRole('navigation', { name: 'Administración' });
@@ -166,6 +168,7 @@ describe('Kani — Navegación y permisos BARBER', () => {
       'Clientes',
       'Miembros',
       'Códigos',
+      'Datos',
     ]);
   });
 
