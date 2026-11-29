@@ -308,16 +308,71 @@ export function SalonMembershipVerificationView() {
 
   const progressPercent = totalSessions > 0 ? Math.max(0, Math.min(100, Math.round((remainingSessions / totalSessions) * 100))) : 0;
 
+  const kaniFontStack = "var(--lg-font-inter, var(--font-sans, 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif))";
+  const glassCardStyle: React.CSSProperties = isLight
+    ? {
+        background: "linear-gradient(150deg, rgba(255, 255, 255, 0.54) 0%, rgba(248, 244, 236, 0.40) 100%)",
+        backdropFilter: "blur(22px) saturate(160%)",
+        WebkitBackdropFilter: "blur(22px) saturate(160%)",
+        borderColor: "rgba(255, 255, 255, 0.72)",
+        boxShadow: "0 20px 48px rgba(24, 20, 14, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.92)",
+      }
+    : {
+        background: "linear-gradient(155deg, rgba(28, 27, 34, 0.52) 0%, rgba(16, 16, 21, 0.44) 100%)",
+        backdropFilter: "blur(22px) saturate(150%)",
+        WebkitBackdropFilter: "blur(22px) saturate(150%)",
+        borderColor: "rgba(255, 255, 255, 0.14)",
+        boxShadow: "0 24px 60px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 248, 232, 0.16)",
+      };
+  const glassPillStyle: React.CSSProperties = isLight
+    ? {
+        background: "rgba(255, 255, 255, 0.58)",
+        backdropFilter: "blur(18px) saturate(150%)",
+        WebkitBackdropFilter: "blur(18px) saturate(150%)",
+        borderColor: "rgba(255, 255, 255, 0.76)",
+        boxShadow: "0 8px 24px rgba(24, 20, 14, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.92)",
+      }
+    : {
+        background: "rgba(24, 24, 30, 0.52)",
+        backdropFilter: "blur(18px) saturate(145%)",
+        WebkitBackdropFilter: "blur(18px) saturate(145%)",
+        borderColor: "rgba(255, 255, 255, 0.15)",
+        boxShadow: "0 8px 24px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.14)",
+      };
+  const glassInsetStyle: React.CSSProperties = isLight
+    ? {
+        background: "rgba(255, 255, 255, 0.42)",
+        borderColor: "rgba(24, 20, 14, 0.08)",
+        boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.75)",
+      }
+    : {
+        background: "rgba(255, 255, 255, 0.04)",
+        borderColor: "rgba(255, 255, 255, 0.10)",
+        boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.06)",
+      };
+  const glassInputStyle: React.CSSProperties = isLight
+    ? {
+        fontFamily: "inherit",
+        background: "rgba(255, 255, 255, 0.62)",
+        borderColor: "rgba(24, 20, 14, 0.12)",
+      }
+    : {
+        fontFamily: "inherit",
+        background: "rgba(255, 255, 255, 0.06)",
+        borderColor: "rgba(255, 255, 255, 0.14)",
+      };
+
   return (
     <main
-      className={`min-h-[100dvh] w-full flex flex-col justify-between items-center py-5 sm:py-8 px-3.5 sm:px-6 font-sans antialiased transition-colors duration-300 ${
+      className={`min-h-[100dvh] w-full flex flex-col justify-between items-center py-5 sm:py-8 px-3.5 sm:px-6 antialiased transition-colors duration-300 ${
         isLight ? "text-[#191714]" : "text-[#F2EFEA]"
       }`}
       style={{
+        fontFamily: kaniFontStack,
         backgroundColor: isLight ? "#EFECE6" : "#0B0B0F",
         backgroundImage: isLight
-          ? `linear-gradient(to bottom, rgba(248, 246, 242, 0.28) 0%, rgba(242, 238, 231, 0.42) 100%), url('/backgrounds/light-mode-desktop-3840x2160-v12-41.webp')`
-          : `linear-gradient(to bottom, rgba(10, 10, 14, 0.36) 0%, rgba(10, 10, 14, 0.54) 100%), url('/backgrounds/dark-mode-desktop-3840x2160-v12-41.webp')`,
+          ? `linear-gradient(to bottom, rgba(248, 246, 242, 0.18) 0%, rgba(242, 238, 231, 0.32) 100%), url('/backgrounds/light-mode-desktop-3840x2160-v12-41.webp')`
+          : `linear-gradient(to bottom, rgba(10, 10, 14, 0.24) 0%, rgba(10, 10, 14, 0.44) 100%), url('/backgrounds/dark-mode-desktop-3840x2160-v12-41.webp')`,
         backgroundSize: "cover",
         backgroundPosition: "center",
         backgroundAttachment: "fixed",
@@ -350,10 +405,9 @@ export function SalonMembershipVerificationView() {
             {staff && (
               <div
                 data-testid="qr-staff-session"
-                className={`inline-flex items-center gap-1.5 sm:gap-2 min-h-[44px] pl-3 pr-1.5 py-0.5 rounded-full border backdrop-blur-2xl text-xs shadow-lg min-w-0 ${
-                  isLight
-                    ? "bg-white/65 border-white/75 text-[#191714] shadow-[0_8px_24px_rgba(24,20,14,0.08),inset_0_1px_0_rgba(255,255,255,0.9)]"
-                    : "bg-[rgba(24,24,30,0.62)] border-white/15 text-[#F2EFEA] shadow-[0_8px_24px_rgba(0,0,0,0.38),inset_0_1px_0_rgba(255,255,255,0.14)]"
+                style={glassPillStyle}
+                className={`inline-flex items-center gap-1.5 sm:gap-2 min-h-[44px] pl-3 pr-1.5 py-0.5 rounded-full border text-xs min-w-0 ${
+                  isLight ? "text-[#191714]" : "text-[#F2EFEA]"
                 }`}
               >
                 <span className="inline-flex items-center gap-1.5 min-w-0">
@@ -391,13 +445,12 @@ export function SalonMembershipVerificationView() {
             <button
               type="button"
               onClick={toggleTheme}
+              style={glassPillStyle}
               aria-label={isLight ? "Cambiar a modo oscuro" : "Cambiar a modo claro"}
               aria-pressed={isLight}
               title={isLight ? "Modo oscuro" : "Modo claro"}
-              className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 rounded-full border backdrop-blur-2xl text-xs font-semibold transition-all cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4B475] ${
-                isLight
-                  ? "bg-white/65 hover:bg-white/85 border-white/75 text-[#26221B] shadow-[0_8px_24px_rgba(24,20,14,0.08),inset_0_1px_0_rgba(255,255,255,0.9)]"
-                  : "bg-[rgba(24,24,30,0.62)] hover:bg-[rgba(34,34,42,0.78)] border-white/15 text-[#E8D4A2] shadow-[0_8px_24px_rgba(0,0,0,0.38),inset_0_1px_0_rgba(255,255,255,0.14)]"
+              className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 rounded-full border text-xs font-semibold transition-all cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4B475] ${
+                isLight ? "text-[#26221B]" : "text-[#E8D4A2]"
               }`}
             >
               {isLight ? (
@@ -417,18 +470,15 @@ export function SalonMembershipVerificationView() {
 
         {/* Card Principal Liquid Glass (Opción A: Split 2 Columnas en Desktop, stack amplio en Mobile) */}
         <div
-          className={`rounded-[26px] md:rounded-[30px] border p-6 sm:p-8 relative overflow-hidden backdrop-blur-[26px] backdrop-saturate-[155%] transition-all duration-300 ${
-            isLight
-              ? "bg-white/62 border-white/75 shadow-[0_22px_54px_rgba(24,20,14,0.10),inset_0_1px_0_rgba(255,255,255,0.92)]"
-              : "bg-[linear-gradient(155deg,rgba(32,31,40,0.64)_0%,rgba(16,16,22,0.56)_100%)] border-white/15 shadow-[0_26px_64px_rgba(0,0,0,0.50),inset_0_1px_0_rgba(255,248,232,0.16)]"
-          }`}
+          style={glassCardStyle}
+          className="rounded-[24px] md:rounded-[28px] border p-5 sm:p-7 md:p-8 relative overflow-hidden transition-all duration-300"
         >
           <div className="grid grid-cols-1 md:grid-cols-[1.05fr_1fr] gap-7 md:gap-9 items-start">
             {/* Columna Izquierda: Credencial y progreso */}
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold tracking-wide uppercase border whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase border whitespace-nowrap"
                   style={{
                     backgroundColor: statusConfig.bg,
                     color: statusConfig.text,
@@ -443,8 +493,8 @@ export function SalonMembershipVerificationView() {
                   <span>{statusConfig.badgeText}</span>
                 </div>
                 <span
-                  className={`text-xs font-semibold tracking-wide whitespace-nowrap ${
-                    isLight ? "text-[#625A4D]" : "text-[#B6AFA4]"
+                  className={`text-xs font-medium whitespace-nowrap ${
+                    isLight ? "text-[#5C5549]" : "text-[#B6AFA4]"
                   }`}
                 >
                   {totalSessions} ses. · {expiresLabel}
@@ -453,14 +503,15 @@ export function SalonMembershipVerificationView() {
 
               <div>
                 <span
-                  className={`text-[11px] font-bold tracking-[0.12em] uppercase block mb-1 ${
+                  className={`text-[11px] font-semibold tracking-[0.10em] uppercase block mb-1 ${
                     isLight ? "text-[#8A6D3B]" : "text-[#D4B475]"
                   }`}
                 >
                   Titular
                 </span>
                 <h1
-                  className={`text-2xl sm:text-[28px] font-bold tracking-tight leading-snug ${
+                  style={{ fontFamily: "inherit" }}
+                  className={`text-2xl sm:text-[26px] font-bold tracking-tight leading-snug ${
                     isLight ? "text-[#161411]" : "text-white"
                   }`}
                 >
@@ -470,14 +521,11 @@ export function SalonMembershipVerificationView() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div
-                  className={`rounded-2xl border px-4 py-3.5 flex flex-col justify-between ${
-                    isLight
-                      ? "bg-white/55 border-black/[0.08]"
-                      : "bg-white/[0.05] border-white/10"
-                  }`}
+                  style={glassInsetStyle}
+                  className="rounded-2xl border px-4 py-3.5 flex flex-col justify-between"
                 >
                   <span
-                    className={`text-[10.5px] font-semibold tracking-wider uppercase block mb-1.5 ${
+                    className={`text-[11px] font-semibold tracking-wide uppercase block mb-1.5 ${
                       isLight ? "text-[#6E6659]" : "text-[#A39D93]"
                     }`}
                   >
@@ -492,14 +540,11 @@ export function SalonMembershipVerificationView() {
                   </span>
                 </div>
                 <div
-                  className={`rounded-2xl border px-4 py-3.5 flex flex-col justify-between ${
-                    isLight
-                      ? "bg-white/55 border-black/[0.08]"
-                      : "bg-white/[0.05] border-white/10"
-                  }`}
+                  style={glassInsetStyle}
+                  className="rounded-2xl border px-4 py-3.5 flex flex-col justify-between"
                 >
                   <span
-                    className={`text-[10.5px] font-semibold tracking-wider uppercase block mb-1.5 ${
+                    className={`text-[11px] font-semibold tracking-wide uppercase block mb-1.5 ${
                       isLight ? "text-[#6E6659]" : "text-[#A39D93]"
                     }`}
                   >
@@ -540,27 +585,30 @@ export function SalonMembershipVerificationView() {
                     to="/panel-administracion/membresias"
                     search={{ membershipId: staffMembership.id } as any}
                     aria-label="Gestionar membresía en Panel Admin"
-                    className={`min-h-[46px] py-2.5 px-4 rounded-xl border text-xs font-semibold tracking-wide flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
-                      isLight
-                        ? "bg-[#C6A46C]/18 hover:bg-[#C6A46C]/28 border-[#C6A46C]/45 text-[#6D5224]"
-                        : "bg-[#C6A46C]/12 hover:bg-[#C6A46C]/22 border-[#C8A96B]/45 text-[#E8D4A2]"
+                    style={{
+                      background: isLight
+                        ? "linear-gradient(135deg, rgba(226, 198, 142, 0.56), rgba(198, 164, 108, 0.34))"
+                        : "linear-gradient(135deg, rgba(212, 180, 117, 0.24), rgba(198, 164, 108, 0.12))",
+                      borderColor: isLight ? "rgba(182, 145, 78, 0.45)" : "rgba(212, 180, 117, 0.42)",
+                    }}
+                    className={`min-h-[46px] py-2.5 px-4 rounded-xl border text-[13px] font-semibold flex items-center justify-center gap-1.5 transition-all whitespace-nowrap ${
+                      isLight ? "text-[#3B2E17]" : "text-[#F0D9A3]"
                     }`}
                   >
                     <span>Panel Admin</span>
-                    <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                    <ArrowRight className="w-4 h-4 shrink-0" />
                   </Link>
                 )}
 
                 <Link
                   to="/membresia/$token"
                   params={{ token }}
-                  className={`min-h-[46px] py-2.5 px-4 rounded-xl border text-xs font-semibold tracking-wide flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
-                    isLight
-                      ? "bg-white/60 hover:bg-white/85 border-black/10 text-[#26221B]"
-                      : "bg-white/[0.05] hover:bg-white/[0.10] border-white/14 text-[#F2EFEA]"
+                  style={glassInsetStyle}
+                  className={`min-h-[46px] py-2.5 px-4 rounded-xl border text-[13px] font-semibold flex items-center justify-center gap-1.5 transition-all whitespace-nowrap ${
+                    isLight ? "text-[#26221B] hover:bg-white/60" : "text-[#F2EFEA] hover:bg-white/[0.08]"
                   }`}
                 >
-                  <CreditCard className="w-3.5 h-3.5 shrink-0" />
+                  <CreditCard className="w-4 h-4 shrink-0" />
                   <span>Ver credencial digital</span>
                 </Link>
               </div>
@@ -575,7 +623,7 @@ export function SalonMembershipVerificationView() {
               {staff ? (
                 <>
                   <span
-                    className={`text-[11px] font-bold tracking-[0.12em] uppercase block ${
+                    className={`text-[11px] font-semibold tracking-[0.10em] uppercase block ${
                       isLight ? "text-[#8A6D3B]" : "text-[#D4B475]"
                     }`}
                   >
@@ -625,10 +673,9 @@ export function SalonMembershipVerificationView() {
                           value={selectedServiceName}
                           onChange={(e) => setSelectedServiceName(e.target.value)}
                           disabled={isDeducting}
-                          className={`w-full min-h-[46px] rounded-xl border px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:border-[#C8A96B] backdrop-blur-md ${
-                            isLight
-                              ? "bg-white/75 border-black/12 text-[#191714]"
-                              : "bg-white/[0.06] border-white/15 text-white"
+                          style={glassInputStyle}
+                          className={`w-full min-h-[46px] rounded-xl border px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:border-[#C8A96B] ${
+                            isLight ? "text-[#191714]" : "text-white"
                           }`}
                         >
                           {availableItems.map((item) => (
@@ -654,10 +701,9 @@ export function SalonMembershipVerificationView() {
                           value={consumptionType}
                           onChange={(e) => setConsumptionType(e.target.value as any)}
                           disabled={isDeducting}
-                          className={`w-full min-h-[46px] rounded-xl border px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:border-[#C8A96B] backdrop-blur-md ${
-                            isLight
-                              ? "bg-white/75 border-black/12 text-[#191714]"
-                              : "bg-white/[0.06] border-white/15 text-white"
+                          style={glassInputStyle}
+                          className={`w-full min-h-[46px] rounded-xl border px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:border-[#C8A96B] ${
+                            isLight ? "text-[#191714]" : "text-white"
                           }`}
                         >
                           <option value="SERVICE_COMPLETED">Servicio realizado</option>
@@ -681,10 +727,9 @@ export function SalonMembershipVerificationView() {
                           onChange={(e) => setNotes(e.target.value)}
                           disabled={isDeducting}
                           placeholder="Ej: Degradé con navaja"
-                          className={`w-full min-h-[46px] rounded-xl border px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#C8A96B] backdrop-blur-md ${
-                            isLight
-                              ? "bg-white/75 border-black/12 text-[#191714] placeholder-[#8E8678]"
-                              : "bg-white/[0.06] border-white/15 text-white placeholder-[#7C756A]"
+                          style={glassInputStyle}
+                          className={`w-full min-h-[46px] rounded-xl border px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#C8A96B] ${
+                            isLight ? "text-[#191714] placeholder-[#8E8678]" : "text-white placeholder-[#7C756A]"
                           }`}
                         />
                       </div>
@@ -693,22 +738,32 @@ export function SalonMembershipVerificationView() {
                         type="button"
                         onClick={handleDeductSession}
                         disabled={isDeducting}
-                        className="w-full min-h-[50px] py-3 px-4 rounded-2xl bg-gradient-to-br from-[#7A2434] to-[#5C1A27] hover:from-[#8F2C3F] hover:to-[#6E202F] border border-white/15 text-white text-sm font-semibold tracking-wide transition-all flex items-center justify-center gap-2 cursor-pointer shadow-[0_12px_28px_rgba(122,36,52,0.38)] disabled:opacity-50"
+                        style={{
+                          background: isLight
+                            ? "linear-gradient(135deg, rgba(226, 198, 142, 0.78), rgba(198, 164, 108, 0.54))"
+                            : "linear-gradient(135deg, rgba(212, 180, 117, 0.34), rgba(198, 164, 108, 0.18))",
+                          borderColor: isLight ? "rgba(182, 145, 78, 0.55)" : "rgba(212, 180, 117, 0.55)",
+                          boxShadow: isLight
+                            ? "0 10px 24px rgba(182, 145, 78, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.65)"
+                            : "0 12px 28px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 248, 232, 0.22)",
+                        }}
+                        className={`w-full min-h-[50px] py-3 px-4 rounded-xl border text-sm font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 ${
+                          isLight ? "text-[#221A0D]" : "text-[#F8EBD0]"
+                        }`}
                       >
                         {isDeducting ? (
-                          <Loader2 className="w-4 h-4 animate-spin text-white" />
+                          <Loader2 className="w-4 h-4 animate-spin" />
                         ) : (
-                          <CircleCheck className="w-4 h-4 text-[#E4C98F]" />
+                          <CircleCheck className="w-4 h-4" />
                         )}
                         <span>{isDeducting ? "Registrando..." : "Descontar sesión ahora"}</span>
                       </button>
                     </div>
                   ) : !loadingStaffMembership && staffMembership ? (
                     <div
+                      style={glassInsetStyle}
                       className={`rounded-2xl border p-4 text-xs leading-relaxed ${
-                        isLight
-                          ? "bg-white/50 border-black/10 text-[#5C5549]"
-                          : "bg-white/[0.04] border-white/10 text-[#A39E93]"
+                        isLight ? "text-[#5C5549]" : "text-[#A39E93]"
                       }`}
                     >
                       Esta membresía no tiene sesiones disponibles para descontar en este momento ({statusConfig.label}).
@@ -731,13 +786,17 @@ export function SalonMembershipVerificationView() {
                   <button
                     type="button"
                     onClick={staffAuth.openLoginModal}
-                    className={`w-full min-h-[48px] py-3 px-4 rounded-2xl border text-sm font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg ${
-                      isLight
-                        ? "bg-[#1A1815] hover:bg-[#2B2722] border-[#C6A46C]/50 text-[#F0D9A3]"
-                        : "bg-white/[0.08] hover:bg-white/[0.14] border-[#D4B475]/55 hover:border-[#F0D9A3] text-[#F0D9A3] hover:text-white"
+                    style={{
+                      background: isLight
+                        ? "linear-gradient(135deg, rgba(226, 198, 142, 0.72), rgba(198, 164, 108, 0.48))"
+                        : "linear-gradient(135deg, rgba(212, 180, 117, 0.30), rgba(198, 164, 108, 0.16))",
+                      borderColor: isLight ? "rgba(182, 145, 78, 0.50)" : "rgba(212, 180, 117, 0.50)",
+                    }}
+                    className={`w-full min-h-[48px] py-3 px-4 rounded-xl border text-sm font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg ${
+                      isLight ? "text-[#221A0D]" : "text-[#F8EBD0]"
                     }`}
                   >
-                    <LogIn className="w-4 h-4 text-[#D4B475] shrink-0" />
+                    <LogIn className="w-4 h-4 shrink-0" />
                     <span>Iniciar sesión</span>
                   </button>
                 </div>
