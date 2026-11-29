@@ -364,13 +364,74 @@ export async function assertAdminSession(explicitToken?: string): Promise<{
 }
 
 /**
- * Lists benefit codes for admin maintenance view.
- * Requires ADMIN role checked via Supabase session.
- * Preserves exact RPC signature when called without optional parameters,
- * and falls back seamlessly if the schema cache has not yet reloaded the parameterized signature.
+ * Validates that the request or provided token belongs to an active ADMIN or MANAGER staff member.
+ * Used for listing, creating, and toggling benefit codes (deletion remains ADMIN-only).
+ */
+export async function assertOperatorSession(explicitToken?: string): Promise<{
+  userId: string;
+  token: string;
+  profile: { role: string; display_name: string | null; active: boolean };
+  supabase: any;
+}> {
+  let token = explicitToken?.trim();
+  if (!token) {
+    try {
+      token = getRequestAuthToken();
+    } catch {
+      // ignore
+    }
+  }
+
+  if (!token) {
+    throw new Error('AUTH_REQUIRED: Debe iniciar sesión para gestionar códigos de beneficio.');
+  }
+
+  const supabase = await createRequestSupabaseClient(token);
+  const { data: { user }, error: userError } = await supabase.auth.getUser(token);
+  if (userError || !user) {
+    const isExpired = userError?.message?.toLowerCase().includes('expired') || (userError as any)?.status === 401;
+    throw new Error(
+      isExpired
+        ? 'SESSION_EXPIRED: Su sesión ha expirado. Por favor, vuelva a iniciar sesión.'
+        : 'SESSION_INVALID: Sesión inválida o expirada. Por favor, vuelva a iniciar sesión.'
+    );
+  }
+
+  const { data: profile, error: profileError } = await supabase
+    .from('staff_profiles')
+    .select('role, display_name, active')
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  const isOperator = profile?.role === 'ADMIN' || profile?.role === 'MANAGER';
+  if (profileError || !profile || !profile.active || !isOperator) {
+    throw new Error('UNAUTHORIZED_OPERATOR_ONLY: Acceso denegado. Se requieren permisos de administración o jefatura.');
+  }
+
+  return {
+    userId: user.id,
+    token,
+    profile: profile as { role: string; display_name: string | null; active: boolean },
+    supabase,
+  };
+}
+
+async function getBenefitCodesRpcClient(userSupabase: any): Promise<any> {
+  try {
+    const db = await createPaymentSupabaseClient();
+    if (db && typeof db.rpc === 'function') return db;
+  } catch {
+    // Fallback to user-scoped client (e.g., in unit tests without service_role env)
+  }
+  return userSupabase;
+}
+
+/**
+ * Lists benefit codes for ADMIN / MANAGER management view.
  */
 export async function adminListBenefitCodes(authToken?: string, includeDeleted?: boolean): Promise<BenefitCodeItem[]> {
-  const { supabase } = await assertAdminSession(authToken);
+  const { supabase: userSupabase } = await assertOperatorSession(authToken);
+  const supabase = await getBenefitCodesRpcClient(userSupabase);
   let res = includeDeleted !== undefined
     ? await supabase.rpc('admin_list_benefit_codes', { p_include_deleted: includeDeleted })
     : await supabase.rpc('admin_list_benefit_codes');
@@ -637,7 +698,8 @@ export async function adminCreateBenefitCode(params: {
   durationUnit?: BenefitDurationUnit;
   token?: string;
 }): Promise<BenefitCodeItem> {
-  const { supabase } = await assertAdminSession(params.token);
+  const { supabase: userSupabase } = await assertOperatorSession(params.token);
+  const supabase = await getBenefitCodesRpcClient(userSupabase);
   const generatedCode = params.code ? normalizeBenefitCode(params.code) : generateBenefitCodeString();
 
   if (
@@ -816,7 +878,7 @@ export async function adminCreateBenefitCodesBatch(params: {
   }
 
   // Verify admin session once up-front
-  await assertAdminSession(params.token);
+  await assertOperatorSession(params.token);
 
   // Best-effort preload of existing codes to avoid collisions before hitting DB
   const takenCodes = new Set<string>();
@@ -897,8 +959,8 @@ export async function adminUpdateBenefitCodeValidity(params: {
   durationUnit?: BenefitDurationUnit;
   token?: string;
 }): Promise<BenefitCodeItem> {
-  const admin = await assertAdminSession(params.token);
-  const { supabase } = admin;
+  const { supabase: userSupabase } = await assertOperatorSession(params.token);
+  const supabase = await getBenefitCodesRpcClient(userSupabase);
 
   const dates = calculateValidityDates({
     validityType: params.validityType,
@@ -995,8 +1057,8 @@ export async function adminToggleBenefitCodeStatus(params: {
   active: boolean;
   token?: string;
 }): Promise<boolean> {
-  const admin = await assertAdminSession(params.token);
-  const { supabase } = admin;
+  const { supabase: userSupabase } = await assertOperatorSession(params.token);
+  const supabase = await getBenefitCodesRpcClient(userSupabase);
   let res = await supabase.rpc('admin_toggle_benefit_code_status', {
     p_code_id: params.codeId,
     p_active: params.active,
@@ -1082,7 +1144,8 @@ export async function adminToggleBenefitCodeStatus(params: {
  * Disables an active benefit code from admin panel (calls admin_disable_benefit_code RPC).
  */
 export async function adminDisableBenefitCode(codeId: string, authToken?: string): Promise<boolean> {
-  const { supabase } = await assertAdminSession(authToken);
+  const { supabase: userSupabase } = await assertOperatorSession(authToken);
+  const supabase = await getBenefitCodesRpcClient(userSupabase);
   const { data, error } = await supabase.rpc('admin_disable_benefit_code', {
     p_code_id: codeId,
   });

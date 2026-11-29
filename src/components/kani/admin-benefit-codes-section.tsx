@@ -47,7 +47,7 @@ import { AdminFilterCell, AdminFilterPanel } from '@/components/kani/v2/admin-fi
 import { ExcelExportButton } from '@/components/kani/v2/excel-export-button';
 import { supabase } from '@/integrations/supabase/client';
 import { useAdminStaff } from '@/lib/kani-admin-context';
-import { mayManageDiscounts } from '@/lib/kani-permissions';
+import { mayDeleteDiscounts, mayManageDiscounts } from '@/lib/kani-permissions';
 import {
   BENEFIT_TYPE_DEFINITIONS,
   BENEFIT_USAGE_MODE_DEFINITIONS,
@@ -169,6 +169,7 @@ export function BenefitCodesAdminSection({ hideHeading = false }: { hideHeading?
     staffCtx = null;
   }
   const canManageCodes = staffCtx?.profile ? mayManageDiscounts(staffCtx.profile) : true;
+  const canDeleteCodes = staffCtx?.profile ? mayDeleteDiscounts(staffCtx.profile) : true;
   const [items, setItems] = useState<BenefitCodeItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -1427,7 +1428,7 @@ export function BenefitCodesAdminSection({ hideHeading = false }: { hideHeading?
                           )}
                         </section>
 
-                        {canManageCodes && status !== 'DELETED' && (
+                        {canDeleteCodes && status !== 'DELETED' && (
                           <div className="kani-dcard-details-danger">
                             <button
                               type="button"

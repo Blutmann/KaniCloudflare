@@ -25,6 +25,10 @@ export function mayAccessStaffSection(profile: StaffScope, section: string): boo
 }
 
 export function mayManageDiscounts(profile: StaffScope): boolean {
+  return validStaffScope(profile) && isStaffOperator(profile.role);
+}
+
+export function mayDeleteDiscounts(profile: StaffScope): boolean {
   return validStaffScope(profile) && profile.role === 'ADMIN';
 }
 
