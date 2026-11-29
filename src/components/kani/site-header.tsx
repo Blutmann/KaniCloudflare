@@ -334,8 +334,8 @@ export function SiteHeader() {
   const adminBase = '/panel-administracion';
   const turnosLinkTarget = '/panel-turnos';
   const horariosLinkTarget = '/panel-horarios';
-  const membershipsLinkTarget = '/panel-membresias';
-  const discountsLinkTarget = '/panel-descuentos';
+  const membershipsLinkTarget = '/panel-administracion/miembros';
+  const discountsLinkTarget = '/panel-administracion/codigos';
   const privacyTarget = '/politica-de-privacidad';
   const termsTarget = '/terminos-y-condiciones';
   const logoTarget = '/reservar';
@@ -401,6 +401,11 @@ export function SiteHeader() {
           <Link to={discountsLinkTarget} onClick={closeMenu}>
             <Tag />Códigos
           </Link>
+          {staff.profile.role !== 'BARBER' && (
+            <Link to={`${adminBase}/datos`} onClick={closeMenu}>
+              <ChartNoAxesCombined />Datos
+            </Link>
+          )}
         </div>
       )}
 

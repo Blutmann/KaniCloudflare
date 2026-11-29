@@ -347,22 +347,60 @@ export function V2Insights() {
       .sort((a, b) => b.count - a.count);
   }, [payments]);
 
-  const byMethod = useMemo(() => {
-    const canonical = ["Efectivo", "Transferencia", "Tarjeta — Payway"];
-    const present = new Set(
-      payments
-        .map((p) => (p.paymentMethod === "Payway" ? "Tarjeta — Payway" : p.paymentMethod))
-        .filter(Boolean),
-    );
-    const methods = [...new Set([...canonical, ...present])];
+  const isOperator = isStaffOperator(staff.profile.role);
+  const effectiveBarberId = isOperator ? data.barberId : (staff.profile.barber_id ?? "");
+  const selectedBarberName = useMemo(() => {
+    if (isOperator && effectiveBarberId === "ALL") return "ALL";
+    return staff.barbers.find((b) => b.id === effectiveBarberId)?.name ?? "";
+  }, [isOperator, effectiveBarberId, staff.barbers]);
 
-    return methods.map((name) => ({
-      name,
-      amount: payments
-        .filter((p) => p.paymentMethod === name || (name === "Tarjeta — Payway" && p.paymentMethod === "Payway"))
-        .reduce((sum, p) => sum + p.collectedAmountArs, 0),
-    }));
-  }, [payments]);
+  const byMethod = useMemo(() => {
+    const normalizeMethod = (raw: string) => {
+      if (raw === "Tarjeta — Payway" || raw === "Payway") return "Payway";
+      if (raw === "Mercado Pago" || raw === "MercadoPago") return "Mercado Pago";
+      return raw;
+    };
+    const canonical = ["Efectivo", "Transferencia", "Payway", "Mercado Pago"];
+    const present = new Set(payments.map((p) => normalizeMethod(p.paymentMethod)).filter(Boolean));
+    const methods = [...new Set([...canonical, ...present])];
+    const totalCollected = summary.collected;
+    const normalizedBarber = selectedBarberName
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+
+    return methods.map((name) => {
+      const matching = payments.filter((p) => normalizeMethod(p.paymentMethod) === name);
+      const amount = matching.reduce((sum, p) => sum + p.collectedAmountArs, 0);
+      const count = matching.length;
+      const share = totalCollected > 0 ? Math.round((amount / totalCollected) * 100) : 0;
+
+      let contextHint = "";
+      if (name === "Payway") {
+        if (selectedBarberName === "ALL") {
+          contextHint = "Señas de Lautaro y Valentín · cuenta Lauti";
+        } else if (normalizedBarber === "lautaro" || normalizedBarber === "valentin") {
+          contextHint = "Señas online · cuenta Payway de Lauti";
+        } else {
+          contextHint = "Señas online con tarjeta";
+        }
+      } else if (name === "Mercado Pago") {
+        if (selectedBarberName === "ALL") {
+          contextHint = "Señas de Gonzalo";
+        } else if (normalizedBarber === "gonzalo") {
+          contextHint = "Señas online · cuenta Mercado Pago";
+        } else {
+          contextHint = "Señas online";
+        }
+      }
+
+      const activityHint =
+        count > 0 ? `${formatCountEs(count, "cobro", "cobros")} · ${share}%` : "";
+      const subtitle = [contextHint, activityHint].filter(Boolean).join(" · ");
+
+      return { name, amount, count, share, subtitle };
+    });
+  }, [payments, summary.collected, selectedBarberName]);
 
   return (
     <main className="v2-page v2-insights-page">
@@ -401,12 +439,16 @@ export function V2Insights() {
         <AdminFilterCell label="Barbero" htmlFor="v2-insights-barber">
           <select
             id="v2-insights-barber"
-            value={isStaffOperator(staff.profile.role) ? data.barberId : (staff.profile.barber_id ?? "")}
+            value={effectiveBarberId}
             onChange={(e) => data.setBarberId(e.target.value)}
-            disabled={!isStaffOperator(staff.profile.role)}
+            disabled={!isOperator}
+            aria-label={isOperator ? "Barbero" : "Tu agenda"}
           >
-            {isStaffOperator(staff.profile.role) && <option value="ALL">Todo Kani</option>}
-            {staff.barbers.map((b) => (
+            {isOperator && <option value="ALL">Todo Kani</option>}
+            {(isOperator
+              ? staff.barbers
+              : staff.barbers.filter((b) => b.id === staff.profile.barber_id)
+            ).map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}
               </option>
@@ -452,18 +494,41 @@ export function V2Insights() {
         <Metric
           label="Cobrado"
           value={money(summary.collected)}
+          note={
+            revenueComparison !== null ? (
+              <span className={`v2-trend-badge ${revenueComparison >= 0 ? "positive" : "negative"}`}>
+                {revenueComparison > 0 ? "+" : ""}{revenueComparison}% vs {activeRange.prevLabel}
+              </span>
+            ) : null
+          }
         />
         <Metric
           label="Valor total"
           value={money(summary.value)}
+          note={
+            summary.count > 0 ? (
+              <span className="v2-muted">
+                Promedio {money(Math.round(summary.value / summary.count))} por servicio
+              </span>
+            ) : null
+          }
         />
         <Metric
           label="Cancelaciones"
-          value={appointments.filter((a) => a.statusCode === "CANCELLED").length}
+          value={cancelledCount}
+          note={
+            appointments.length > 0 ? (
+              <span className="v2-muted">
+                {Math.round((cancelledCount / appointments.length) * 100)}% de la agenda
+              </span>
+            ) : null
+          }
         />
       </div>
 
-      <p className="v2-footnote">Cobros anulados: {voidedCount} · No se incluyen en la facturación.</p>
+      <p className="v2-footnote">
+        Cobros anulados: {voidedCount} · No se incluyen en la facturación.
+      </p>
       <div className="v2-chart-grid">
         <section className="v2-panel">
           <div className="v2-section-title">
@@ -472,7 +537,9 @@ export function V2Insights() {
           </div>
           <p className="v2-muted">Cobros registrados en el período</p>
           {!payments.length ? (
-            <Empty>No hay servicios registrados en este período.</Empty>
+            <Empty>
+              Todavía no hay cobros en este período. Cuando registres un cobro en Pagos o se acredite una seña, vas a ver la evolución diaria acá.
+            </Empty>
           ) : (
             <div
               className="v2-bar-chart"
@@ -493,7 +560,9 @@ export function V2Insights() {
         <section className="v2-panel">
           <h2>Qué eligen tus clientes</h2>
           <p className="v2-muted">Distribución de servicios registrados</p>
-          {!byService.length && <Empty>Sin servicios registrados en este período.</Empty>}
+          {!byService.length && (
+            <Empty>Sin servicios cobrados en este período. Probá cambiar el rango de fechas o revisá Pagos.</Empty>
+          )}
           {byService.map((s) => (
             <div className="v2-distribution" key={s.name}>
               <div>
@@ -517,6 +586,11 @@ export function V2Insights() {
       <div className="v2-chart-grid">
         <section className="v2-panel">
           <h2>La agenda en contexto</h2>
+          <p className="v2-muted">
+            {appointments.length > 0
+              ? `${formatCountEs(appointments.length, "turno", "turnos")} en el período`
+              : "Sin turnos registrados en el período"}
+          </p>
           <div className="v2-status-summary">
             {Object.entries(statusLabels).map(([code, label]) => (
               <div key={code}>
@@ -528,9 +602,13 @@ export function V2Insights() {
         </section>
         <section className="v2-panel">
           <h2>Cómo cobrás</h2>
+          <p className="v2-muted">Ingresos por medio de pago en el período</p>
           {byMethod.map((m) => (
             <div className="v2-history-row" key={m.name}>
-              <span>{m.name}</span>
+              <div>
+                <span>{m.name}</span>
+                {m.subtitle && <small style={{ display: "block" }}>{m.subtitle}</small>}
+              </div>
               <strong>{money(m.amount)}</strong>
             </div>
           ))}

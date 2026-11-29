@@ -3,6 +3,7 @@ import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import { MotionConfig, motion, useReducedMotion } from "motion/react";
 import {
   CalendarDays,
+  ChartNoAxesCombined,
   Clock3,
   CreditCard,
   Home,
@@ -30,6 +31,7 @@ const sectionDefs = [
   { slug: "clientes", title: "Clientes", icon: Users },
   { slug: "membresias", title: "Miembros", icon: IdCard },
   { slug: "descuentos", title: "Códigos", icon: Tag },
+  { slug: "datos", title: "Datos", icon: ChartNoAxesCombined },
 ] as const;
 
 const barberSectionDefs = [
@@ -39,6 +41,7 @@ const barberSectionDefs = [
   { slug: "clientes", title: "Clientes", icon: Users },
   { slug: "membresias", title: "Miembros", icon: IdCard },
   { slug: "descuentos", title: "Códigos", icon: Tag },
+  { slug: "datos", title: "Datos", icon: ChartNoAxesCombined },
 ] as const;
 
 export function V2Layout({
@@ -348,12 +351,18 @@ function V2Shell({
   const cleanPath = pathname.replace(/\/+$/, "");
   const rootSlug = cleanBase.split("/").filter(Boolean).at(-1) ?? "panel-administracion";
   const rawSlug = cleanPath.split("/").filter(Boolean).at(-1) ?? "inicio";
-  const standaloneSlug =
+  const rawSection =
     rawSlug.startsWith("panel-") &&
     rawSlug !== "panel-administracion" &&
     rawSlug !== "panel-administracion-old"
       ? rawSlug.replace(/^panel-/, "")
       : rawSlug;
+  const standaloneSlug =
+    rawSection === "miembros"
+      ? "membresias"
+      : rawSection === "codigos"
+        ? "descuentos"
+        : rawSection;
   const section = forcedSectionSlug || standaloneSlug;
   const isRootOfBase = !forcedSectionSlug && (cleanPath === cleanBase || section === rootSlug);
   const allowedSection = forcedSectionSlug
@@ -441,11 +450,11 @@ function V2Shell({
         item.slug === "membresias"
           ? cleanBase.includes("-old")
             ? `${cleanBase}/membresias`
-            : "/panel-membresias"
+            : "/panel-administracion/miembros"
           : item.slug === "descuentos"
             ? cleanBase.includes("-old")
               ? `${cleanBase}/descuentos`
-              : "/panel-descuentos"
+              : "/panel-administracion/codigos"
             : `${cleanBase}/${item.slug}`;
       return { ...item, to };
     });
