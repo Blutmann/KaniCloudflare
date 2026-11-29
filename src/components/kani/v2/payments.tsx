@@ -275,6 +275,19 @@ export function V2Payments() {
         throw new Error(
           "No se recibió confirmación del cobro. Revisá el historial antes de reintentar.",
         );
+      if (appointment?.id && appointment.statusCode !== "CANCELLED") {
+        try {
+          const { error: completeErr } = await (supabase.rpc as any)("complete_appointment", {
+            p_appointment_id: appointment.id,
+            p_balance_paid: true,
+          });
+          if (completeErr) {
+            console.warn("[KANI v2 payments] Error en complete_appointment RPC:", completeErr);
+          }
+        } catch (completeEx) {
+          console.warn("[KANI v2 payments] No se pudo completar el turno en appointments:", completeEx);
+        }
+      }
       setSuccess(true);
       setMessage("Cobro registrado.");
       setAppointmentId("");
