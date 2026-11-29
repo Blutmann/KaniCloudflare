@@ -233,10 +233,7 @@ export function ContactoContent({
                     <span className="studio-card-icon-wrap kani-contacto-ig-icon" aria-hidden="true">
                       <Instagram className="studio-info-icon" size={18} />
                     </span>
-                    <div className="kani-contacto-social-copy">
-                      <h2 className="studio-card-title">Instagram</h2>
-                      <p className="studio-card-desc">@kanibarberstudio</p>
-                    </div>
+                    <h2 className="studio-card-title">Instagram</h2>
                   </div>
                   <a
                     href={instagramUrl}
@@ -245,7 +242,7 @@ export function ContactoContent({
                     className="studio-card-action kani-contacto-ig-profile-link"
                     aria-label="Ver perfil de Kani Barber Studio en Instagram"
                   >
-                    Ver perfil <ExternalLink size={13} aria-hidden="true" />
+                    @kanibarberstudio <ExternalLink size={13} aria-hidden="true" />
                   </a>
                 </div>
 
