@@ -225,6 +225,12 @@ describe("Operational fixes (2026-11-29)", () => {
       "utf8",
     );
     expect(migrationSql).toContain("v_is_operator := coalesce(public.is_operator(), false)");
+
+    const v2PaymentsSrc = readFileSync(
+      resolve(process.cwd(), "src/components/kani/v2/payments.tsx"),
+      "utf8",
+    );
+    expect(v2PaymentsSrc).toContain('"complete_appointment"');
   });
 
   it("3a. sendRecurringSeriesCreatedNotificationsOnServer notifies client + barber (with kani_barbero_turno_confirmado fallback) and records dispatches", async () => {

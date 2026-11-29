@@ -167,8 +167,9 @@ describe('Benefit-aware appointment collection',()=>{
   mocks.rpc.mockResolvedValue({data:{id:'benefit-payment'},error:null});
   render(<V2Payments/>);fireEvent.click(screen.getByRole('button',{name:'Con turno'}));fireEvent.change(screen.getByLabelText('Turno'),{target:{value:'a1'}});
   expect(screen.getByRole('button', { name: 'Cobrar $' + balance.toLocaleString('es-AR') })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button',{name:/Registrar cobro|Cobrar/i}));await waitFor(()=>expect(mocks.rpc).toHaveBeenCalled());
-  expect(mocks.rpc.mock.calls.at(-1)[1]).toMatchObject({p_appointment_id:'a1',p_service_price_ars:25000,p_discount_value:discount});
+  fireEvent.click(screen.getByRole('button',{name:/Registrar cobro|Cobrar/i}));await waitFor(()=>expect(mocks.rpc).toHaveBeenCalledTimes(2));
+  expect(mocks.rpc.mock.calls[0]?.[1]).toMatchObject({p_appointment_id:'a1',p_service_price_ars:25000,p_discount_value:discount});
+  expect(mocks.rpc).toHaveBeenCalledWith('complete_appointment',{p_appointment_id:'a1',p_balance_paid:true});
  });
  it('offers a future appointment and uses the server clock for its receipt',async()=>{
   mocks.benefit={date:'2097-01-10'};mocks.rpc.mockResolvedValue({data:{id:'advance'},error:null});
@@ -351,13 +352,17 @@ describe('Benefit-aware appointment collection',()=>{
   expect(screen.getByRole('button', { name: 'Cobrar $20.000' })).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Cobrar $20.000' }));
-  await waitFor(() => expect(mocks.rpc).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(mocks.rpc).toHaveBeenCalledTimes(2));
   expect(mocks.rpc.mock.calls[0]?.[1]).toMatchObject({
     p_appointment_id: 'a1',
     p_service_price_ars: 25000,
     p_discount_value: 0,
     p_final_amount_ars: null,
   });
+  expect(mocks.rpc.mock.calls[1]).toEqual([
+    'complete_appointment',
+    { p_appointment_id: 'a1', p_balance_paid: true },
+  ]);
 
   // Editing Importe to 18000 formats to 18.000 and sets p_final_amount_ars = 23000 (18000 + 5000 deposit)
   fireEvent.click(screen.getByRole('button', { name: 'Con turno' }));
@@ -367,12 +372,16 @@ describe('Benefit-aware appointment collection',()=>{
   expect(screen.getByRole('button', { name: 'Cobrar $18.000' })).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Cobrar $18.000' }));
-  await waitFor(() => expect(mocks.rpc).toHaveBeenCalledTimes(2));
-  expect(mocks.rpc.mock.calls[1]?.[1]).toMatchObject({
+  await waitFor(() => expect(mocks.rpc).toHaveBeenCalledTimes(4));
+  expect(mocks.rpc.mock.calls[2]?.[1]).toMatchObject({
     p_appointment_id: 'a1',
     p_service_price_ars: 25000,
     p_final_amount_ars: 23000,
   });
+  expect(mocks.rpc.mock.calls[3]).toEqual([
+    'complete_appointment',
+    { p_appointment_id: 'a1', p_balance_paid: true },
+  ]);
  });
 
  it('allows switching service on an appointment with deposit from Corte ($25.000) to Corte y barba ($30.000) and collects $25.000', async () => {
