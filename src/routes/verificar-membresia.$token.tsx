@@ -331,13 +331,13 @@ export function SalonMembershipVerificationView() {
   return (
     <LiquidGlassShell section="admin">
       <main
-        className="v2-shell w-full min-h-[100dvh] flex flex-col justify-between items-center pt-5 pb-4 sm:py-6 px-5 sm:px-6 antialiased"
+        className="v2-shell w-full min-h-[100dvh] flex flex-col justify-between items-center !pt-4 !pb-4 !px-4 sm:!py-6 sm:!px-6 antialiased"
         style={{ fontFamily: kaniFontStack }}
       >
         {/* Barra superior externa: más arriba en Desktop, compacta en Mobile */}
         <div
           data-testid="qr-top-bar"
-          className="w-full max-w-[380px] sm:max-w-[440px] md:max-w-[960px] mx-auto flex flex-wrap items-center justify-end sm:justify-between gap-2 px-0.5 mb-3 sm:mb-4"
+          className="w-full max-w-[520px] md:max-w-[960px] mx-auto flex flex-wrap items-center justify-end sm:justify-between gap-2 px-0.5 mb-3 sm:mb-4"
         >
           <div className="hidden sm:flex items-center gap-2 min-w-0">
             <span
@@ -420,7 +420,7 @@ export function SalonMembershipVerificationView() {
           </div>
         </div>
 
-        <div className="w-full max-w-[380px] sm:max-w-[440px] md:max-w-[960px] mx-auto my-auto">
+        <div className="w-full max-w-[520px] md:max-w-[960px] mx-auto my-auto">
           {/* Card Principal Liquid Glass nativa de KANI (Opción A: Split 2 Columnas en Desktop, stack compacto en Mobile) */}
           <div
             className="v2-panel !py-5 !px-4 sm:!p-7 md:!p-10 min-h-[540px] sm:min-h-0 md:min-h-[440px] flex flex-col justify-center relative overflow-hidden"
@@ -530,10 +530,10 @@ export function SalonMembershipVerificationView() {
                     <Link
                       to="/panel-administracion/membresias"
                       search={{ membershipId: staffMembership.id } as any}
-                      aria-label="Gestionar membresía en Panel de administración"
-                      className="v2-secondary w-full !text-[11px] sm:!text-[12.5px] !px-2 sm:!px-4 !font-semibold leading-tight text-center"
+                      aria-label="Gestionar membresía en Panel Admin"
+                      className="v2-secondary w-full !text-[12px] sm:!text-[12.5px] !px-2 sm:!px-4 !font-semibold leading-tight text-center"
                     >
-                      <span>Panel de administración</span>
+                      <span>Panel Admin</span>
                       <ArrowRight className="hidden sm:inline-block w-3.5 h-3.5 shrink-0" />
                     </Link>
                   )}
@@ -541,7 +541,7 @@ export function SalonMembershipVerificationView() {
                   <Link
                     to="/membresia/$token"
                     params={{ token }}
-                    className="v2-secondary w-full !text-[11px] sm:!text-[12.5px] !px-2 sm:!px-4 !font-semibold leading-tight text-center"
+                    className="v2-secondary w-full !text-[12px] sm:!text-[12.5px] !px-2 sm:!px-4 !font-semibold leading-tight text-center"
                   >
                     <CreditCard className="hidden sm:inline-block w-3.5 h-3.5 shrink-0" />
                     <span className="sm:hidden">Ver credencial</span>

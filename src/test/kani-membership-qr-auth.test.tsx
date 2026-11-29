@@ -291,7 +291,7 @@ describe("KANI — Autenticación integrada en membresías, verificación QR y n
 
       render(<SalonMembershipVerificationView />);
       const deductBtn = await screen.findByRole("button", { name: /Descontar sesión ahora/i });
-      expect(screen.getByRole("link", { name: /Gestionar membresía en Panel de administración/i })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: /Gestionar membresía en Panel Admin/i })).toBeInTheDocument();
 
       // Doble clic rápido: solo debe disparar 1 petición
       fireEvent.click(deductBtn);
