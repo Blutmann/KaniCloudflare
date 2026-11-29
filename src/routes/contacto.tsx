@@ -217,7 +217,7 @@ export function ContactoContent({
               suppressHydrationWarning
             >
               <span className="kani-contacto-status-dot" aria-hidden="true" />
-              <span>Lunes a sábados · 10:00 a 20:00 - {studioStatus.label}</span>
+              <span>Lunes a sábados de 10 a 20 hs</span>
             </span>
           </div>
 
@@ -227,7 +227,14 @@ export function ContactoContent({
             aria-label="Últimas publicaciones de Instagram"
           >
             {instagramState.loading || hasInstagramFeed ? (
-              <div className="studio-info-card kani-contacto-ig-card">
+              <div
+                className="studio-info-card kani-contacto-ig-card"
+                style={{ cursor: "pointer" }}
+                onClick={(e) => {
+                  if ((e.target as HTMLElement).closest("a")) return;
+                  window.open(instagramUrl, "_blank", "noopener,noreferrer");
+                }}
+              >
                 <div className="kani-contacto-ig-header">
                   <div className="kani-contacto-ig-identity">
                     <span className="studio-card-icon-wrap kani-contacto-ig-icon" aria-hidden="true">
