@@ -25,6 +25,7 @@ import {
 } from "@/lib/kani-statistics";
 import { addCalendarDays } from "@/lib/kani-mobile-appointments";
 import { useAdminStaff } from "@/lib/kani-admin-context";
+import { isStaffOperator } from "@/lib/kani-permissions";
 import { readRealAppointments, type RealAppointment } from "@/lib/kani-appointments";
 import {
   businessTimeNow,
@@ -50,7 +51,7 @@ import { Input } from "@/components/ui/input";
 
 export function AdminPayments() {
   const staff = useAdminStaff();
-  const isAdmin = staff.profile.role === "ADMIN";
+  const isAdmin = isStaffOperator(staff.profile.role);
 
   // Almacén de turnos y registros
   const [appointments, setAppointments] = useState<RealAppointment[]>([]);

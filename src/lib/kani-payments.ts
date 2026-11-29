@@ -848,22 +848,6 @@ export async function recordServicePayment(
       );
     }
 
-    // Si hay un turno vinculado, actualizar su estado en appointments
-    if (input.appointmentId) {
-      try {
-        await supabase
-          .from('appointments')
-          .update({
-            balance_paid: true,
-            status: (appointment?.statusCode === 'CONFIRMED' || appointment?.statusCode === 'PENDING') ? 'COMPLETED' : appointment?.statusCode,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', input.appointmentId);
-      } catch (e) {
-        console.warn('[KANI payments] No se pudo actualizar balance_paid en appointments:', e);
-      }
-    }
-
     persistedRecord = {
       id: insertedRow.id,
       barberId: insertedRow.barber_id,
@@ -890,6 +874,21 @@ export async function recordServicePayment(
       createdAt: insertedRow.created_at,
       updatedAt: insertedRow.updated_at,
     };
+  }
+
+  // Si hay un turno vinculado (no cancelado), pasarlo a COMPLETED y marcar balance_paid via RPC SECURITY DEFINER
+  if (input.appointmentId && appointment?.statusCode !== 'CANCELLED') {
+    try {
+      const { error: completeErr } = await supabase.rpc('complete_appointment', {
+        p_appointment_id: input.appointmentId,
+        p_balance_paid: true,
+      });
+      if (completeErr) {
+        console.warn('[KANI payments] Error en complete_appointment RPC:', completeErr);
+      }
+    } catch (e) {
+      console.warn('[KANI payments] No se pudo completar el turno en appointments:', e);
+    }
   }
 
   return persistedRecord;

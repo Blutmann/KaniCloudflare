@@ -695,7 +695,11 @@ export async function updateRealAppointmentStatus(id: string, status: 'CONFIRMED
   if (error) throw error;
   const row = data?.[0];
   if (row?.notification_claim_token) {
-    await dispatchAppointmentNotification(id, row.notification_claim_token);
+    try {
+      await dispatchAppointmentNotification(id, row.notification_claim_token);
+    } catch (notifyErr) {
+      console.warn('[KANI appointments] Error no fatal al despachar notificación tras cambio de estado:', notifyErr);
+    }
   }
   return row?.appointment_status;
 }

@@ -495,6 +495,7 @@ export function ManualAppointmentDialog({
         }
 
         // Enviar 1 única notificación agrupada (WhatsApp cliente + barbero + email) sin abortar si falla
+        let notifyWarnings: string[] = [];
         try {
           const selectedB = barbersList.find((b) => b.id === barberId);
           const resolvedServiceName = isOtro
@@ -507,7 +508,7 @@ export function ManualAppointmentDialog({
           } catch {
             // fallback
           }
-          await sendRecurringSeriesCreatedNotificationsServerFn({
+          const notifyRes = await sendRecurringSeriesCreatedNotificationsServerFn({
             data: {
               ruleId: seriesRes.ruleId,
               barberId,
@@ -531,15 +532,23 @@ export function ManualAppointmentDialog({
               token,
             },
           });
+          if (notifyRes?.warnings?.length) {
+            notifyWarnings = notifyRes.warnings;
+            console.warn(
+              "[KANI recurring notify] Advertencias al despachar aviso de serie fija:",
+              notifyRes.warnings,
+            );
+          }
         } catch (notifyErr) {
           console.warn(
             "[KANI recurring notify] Error al despachar aviso agrupado de serie fija:",
             notifyErr,
           );
+          notifyWarnings = ["No se pudo enviar alguna notificación automática"];
         }
 
         await data.refresh({ silent: true });
-        const msg =
+        const baseMsg =
           seriesRes.omittedCount > 0
             ? `Serie fija creada (${seriesRes.createdCount} ${
                 seriesRes.createdCount === 1 ? "turno" : "turnos"
@@ -549,6 +558,10 @@ export function ManualAppointmentDialog({
             : `Serie fija creada (${seriesRes.createdCount} ${
                 seriesRes.createdCount === 1 ? "turno" : "turnos"
               }).`;
+        const msg =
+          notifyWarnings.length > 0
+            ? `${baseMsg} Aviso de notificación: ${notifyWarnings[0]}.`
+            : baseMsg;
         onSuccess(msg);
         onClose();
       } else {

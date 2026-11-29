@@ -306,7 +306,7 @@ export function AdminStatistics() {
             <label htmlFor="stat-barber-filter" className="block text-xs font-medium text-muted-foreground mb-1.5">
               Barbero
             </label>
-            {profile.role === 'ADMIN' ? (
+            {(profile.role === 'ADMIN' || profile.role === 'MANAGER') ? (
               <select
                 id="stat-barber-filter"
                 value={barberFilter}

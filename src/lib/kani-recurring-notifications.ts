@@ -13,9 +13,13 @@ import { getRuntimeEnv } from "./kani-notifications.server";
 import {
   formatPontiunRecurringFrequencySchedule,
   sendPontiunAppointmentReminder,
+  sendPontiunBarberAppointmentCancellation,
+  sendPontiunBarberAppointmentConfirmation,
+  sendPontiunClientAppointmentCancellation,
   sendPontiunRecurringSeriesBarberConfirmation,
   sendPontiunRecurringSeriesClientConfirmation,
 } from "./kani-pontiun";
+import { resolveBarberContact } from "./kani-barber-contacts";
 
 export interface GroupedSeriesAppointmentItem {
   id: string;
@@ -483,25 +487,41 @@ export async function sendRecurringSeriesCreatedNotificationsOnServer(
     payload.startTime,
   );
 
-  let barberPhone = payload.barberPhone ?? null;
-  if (!barberPhone && payload.barberId) {
+  let db: any = null;
+  try {
+    const { createPaymentSupabaseClient } = await import("./kani-payment-db.server");
+    db = await createPaymentSupabaseClient();
+  } catch {
+    db = null;
+  }
+
+  let dbBarberPhone: string | null = payload.barberPhone ?? null;
+  let dbBarberEmail: string | null = null;
+  if (db && payload.barberId) {
     try {
-      const { createPaymentSupabaseClient } = await import("./kani-payment-db.server");
-      const db = await createPaymentSupabaseClient();
       const { data: barberRow } = await db
         .from("barbers")
-        .select("phone")
+        .select("phone, email")
         .eq("id", payload.barberId)
         .maybeSingle();
-      if (barberRow?.phone) {
-        barberPhone = barberRow.phone;
+      if (!dbBarberPhone && barberRow?.phone) {
+        dbBarberPhone = barberRow.phone;
+      }
+      if (barberRow?.email) {
+        dbBarberEmail = barberRow.email;
       }
     } catch {
       // Non-fatal fallback
     }
   }
+  const resolvedBarberContact = resolveBarberContact(payload.barberName, dbBarberPhone, dbBarberEmail);
+  const barberPhone = resolvedBarberContact.phone ?? dbBarberPhone ?? null;
 
   let clientWhatsappSent = false;
+  let clientWhatsappStatus = "SKIPPED";
+  let clientWhatsappError: string | null = null;
+  let clientWhatsappMessageId: string | null = null;
+
   if (payload.clientPhone?.trim()) {
     try {
       const clientWa = await sendPontiunRecurringSeriesClientConfirmation({
@@ -517,24 +537,37 @@ export async function sendRecurringSeriesCreatedNotificationsOnServer(
         bookedDates,
       });
       clientWhatsappSent = clientWa.success;
-      if (!clientWa.success) {
+      clientWhatsappMessageId = clientWa.messageId ?? null;
+      if (clientWa.success) {
+        clientWhatsappStatus = "SENT";
+      } else {
         const reason = clientWa.templatePendingOrUnapproved
           ? "TEMPLATE_NOT_APPROVED (cliente)"
           : clientWa.error || "CLIENT_WA_FAILED";
+        clientWhatsappStatus = clientWa.skipped ? "SKIPPED" : "FAILED";
+        clientWhatsappError = reason;
         console.warn(`[KANI recurring notify] WhatsApp cliente omitido (${reason})`);
         warnings.push(reason);
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "CLIENT_WA_ERROR";
+      clientWhatsappStatus = "FAILED";
+      clientWhatsappError = msg;
       console.warn(`[KANI recurring notify] Error WhatsApp cliente:`, msg);
       warnings.push(msg);
     }
+  } else {
+    clientWhatsappError = "Cliente sin teléfono registrado";
   }
 
   let barberWhatsappSent = false;
+  let barberWhatsappStatus = "SKIPPED";
+  let barberWhatsappError: string | null = null;
+  let barberWhatsappMessageId: string | null = null;
+
   if (barberPhone?.trim()) {
     try {
-      const barberWa = await sendPontiunRecurringSeriesBarberConfirmation({
+      let barberWa = await sendPontiunRecurringSeriesBarberConfirmation({
         ruleId: payload.ruleId,
         barberName: payload.barberName,
         barberPhone,
@@ -547,22 +580,52 @@ export async function sendRecurringSeriesCreatedNotificationsOnServer(
         serviceName: payload.serviceName,
         bookedDates,
       });
+      // Si kani_barbero_turno_fijo_creado no está aprobada/creada aún en Meta/Pontiun,
+      // usar kani_barbero_turno_confirmado como fallback para no dejar al barbero sin aviso.
+      if (!barberWa.success && barberWa.templatePendingOrUnapproved && sorted[0]) {
+        const firstApt = sorted[0];
+        barberWa = await sendPontiunBarberAppointmentConfirmation({
+          appointmentId: firstApt.id,
+          barberName: payload.barberName,
+          barberPhone,
+          clientName: payload.clientName,
+          clientPhone: payload.clientPhone,
+          bookingDate: firstApt.bookingDate,
+          startTime: firstApt.startTime,
+          serviceName: payload.serviceName,
+          idempotencySuffix: `recurring-${payload.ruleId}`,
+        });
+      }
       barberWhatsappSent = barberWa.success;
-      if (!barberWa.success) {
+      barberWhatsappMessageId = barberWa.messageId ?? null;
+      if (barberWa.success) {
+        barberWhatsappStatus = "SENT";
+      } else {
         const reason = barberWa.templatePendingOrUnapproved
           ? "TEMPLATE_NOT_APPROVED (barbero)"
           : barberWa.error || "BARBER_WA_FAILED";
+        barberWhatsappStatus = barberWa.skipped ? "SKIPPED" : "FAILED";
+        barberWhatsappError = reason;
         console.warn(`[KANI recurring notify] WhatsApp barbero omitido (${reason})`);
         warnings.push(reason);
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "BARBER_WA_ERROR";
+      barberWhatsappStatus = "FAILED";
+      barberWhatsappError = msg;
       console.warn(`[KANI recurring notify] Error WhatsApp barbero:`, msg);
       warnings.push(msg);
     }
+  } else {
+    barberWhatsappError = "Barbero sin teléfono configurado";
+    warnings.push("Barbero sin teléfono configurado");
   }
 
   let emailSent = false;
+  let clientEmailStatus = "SKIPPED";
+  let clientEmailError: string | null = null;
+  let clientEmailMessageId: string | null = null;
+
   const cleanEmail = payload.clientEmail?.trim() || "";
   if (
     cleanEmail &&
@@ -580,12 +643,134 @@ export async function sendRecurringSeriesCreatedNotificationsOnServer(
       appUrl: payload.appUrl,
     });
     emailSent = emailRes.sent;
-    if (!emailRes.sent && emailRes.skippedReason) {
-      warnings.push(emailRes.skippedReason);
+    clientEmailMessageId = emailRes.messageId ?? null;
+    if (emailRes.sent) {
+      clientEmailStatus = "SENT";
+    } else {
+      clientEmailStatus = "FAILED";
+      clientEmailError = emailRes.skippedReason || "EMAIL_SEND_FAILED";
+      if (emailRes.skippedReason) {
+        warnings.push(emailRes.skippedReason);
+      }
+    }
+  } else {
+    clientEmailError = "Cliente sin correo registrado";
+  }
+
+  if (db) {
+    for (const apt of sorted) {
+      await recordRecurringChannelDispatches(db, {
+        appointmentId: apt.id,
+        clientPhone: payload.clientPhone ?? null,
+        clientWhatsappStatus,
+        clientWhatsappMessageId,
+        clientWhatsappError,
+        barberPhone,
+        barberWhatsappStatus,
+        barberWhatsappMessageId,
+        barberWhatsappError,
+        clientEmail: cleanEmail || null,
+        clientEmailStatus,
+        clientEmailMessageId,
+        clientEmailError,
+      });
     }
   }
 
   return { clientWhatsappSent, barberWhatsappSent, emailSent, warnings };
+}
+
+async function recordRecurringChannelDispatches(
+  db: any,
+  params: {
+    appointmentId: string;
+    clientPhone: string | null;
+    clientWhatsappStatus: string;
+    clientWhatsappMessageId: string | null;
+    clientWhatsappError: string | null;
+    barberPhone: string | null;
+    barberWhatsappStatus: string;
+    barberWhatsappMessageId: string | null;
+    barberWhatsappError: string | null;
+    clientEmail: string | null;
+    clientEmailStatus: string;
+    clientEmailMessageId: string | null;
+    clientEmailError: string | null;
+    barberEmail?: string | null;
+    barberEmailStatus?: string;
+    barberEmailMessageId?: string | null;
+    barberEmailError?: string | null;
+  },
+) {
+  const entries: Array<{
+    recipientRole: "CLIENT" | "BARBER";
+    channel: "WHATSAPP" | "EMAIL";
+    provider: "PONTIUN" | "RESEND";
+    recipient: string | null;
+    status: string;
+    providerMessageId: string | null;
+    errorDescription: string | null;
+  }> = [
+    {
+      recipientRole: "CLIENT",
+      channel: "WHATSAPP",
+      provider: "PONTIUN",
+      recipient: params.clientPhone,
+      status: params.clientWhatsappStatus,
+      providerMessageId: params.clientWhatsappMessageId,
+      errorDescription: params.clientWhatsappError,
+    },
+    {
+      recipientRole: "BARBER",
+      channel: "WHATSAPP",
+      provider: "PONTIUN",
+      recipient: params.barberPhone,
+      status: params.barberWhatsappStatus,
+      providerMessageId: params.barberWhatsappMessageId,
+      errorDescription: params.barberWhatsappError,
+    },
+    {
+      recipientRole: "CLIENT",
+      channel: "EMAIL",
+      provider: "RESEND",
+      recipient: params.clientEmail,
+      status: params.clientEmailStatus,
+      providerMessageId: params.clientEmailMessageId,
+      errorDescription: params.clientEmailError,
+    },
+  ];
+
+  if (params.barberEmailStatus) {
+    entries.push({
+      recipientRole: "BARBER",
+      channel: "EMAIL",
+      provider: "RESEND",
+      recipient: params.barberEmail ?? null,
+      status: params.barberEmailStatus,
+      providerMessageId: params.barberEmailMessageId ?? null,
+      errorDescription: params.barberEmailError ?? null,
+    });
+  }
+
+  for (const entry of entries) {
+    try {
+      await db.rpc("record_channel_dispatch_status", {
+        p_appointment_id: params.appointmentId,
+        p_notification_event_id: null,
+        p_channel: entry.channel,
+        p_provider: entry.provider,
+        p_recipient: entry.recipient,
+        p_provider_message_id: entry.providerMessageId,
+        p_status: entry.status,
+        p_error_code: entry.status === "FAILED" ? "RECURRING_NOTIFY_FAILED" : null,
+        p_error_description: entry.errorDescription,
+        p_increment_attempt: entry.status === "SENT" || entry.status === "FAILED",
+        p_recipient_role: entry.recipientRole,
+      });
+    } catch {
+      // Non-fatal dispatch status logging
+    }
+  }
 }
 
 export const sendRecurringSeriesCreatedNotificationsServerFn = createServerFn({ method: "POST" })
@@ -598,6 +783,264 @@ export const sendRecurringSeriesCreatedNotificationsServerFn = createServerFn({ 
       throw new Error("FORBIDDEN");
     }
     return sendRecurringSeriesCreatedNotificationsOnServer(data);
+  });
+
+export interface RecurringSeriesCancelledNotificationPayload {
+  ruleId?: string | null;
+  appointmentIds: string[];
+  token?: string;
+}
+
+export async function sendRecurringSeriesCancelledNotificationsOnServer(
+  payload: RecurringSeriesCancelledNotificationPayload,
+): Promise<{
+  clientWhatsappSent: boolean;
+  barberWhatsappSent: boolean;
+  emailSent: boolean;
+  warnings: string[];
+}> {
+  const warnings: string[] = [];
+  const ids = Array.from(new Set((payload.appointmentIds ?? []).filter(Boolean)));
+  if (ids.length === 0) {
+    return { clientWhatsappSent: false, barberWhatsappSent: false, emailSent: false, warnings };
+  }
+
+  const { createPaymentSupabaseClient } = await import("./kani-payment-db.server");
+  const db = await createPaymentSupabaseClient();
+  const { data: apts, error: aptsError } = await (db as any)
+    .from("appointments")
+    .select(
+      "id, booking_date, start_time, end_time, custom_service_name, booking_client_name, client_id, barber_id, service_id",
+    )
+    .in("id", ids);
+
+  if (aptsError || !Array.isArray(apts) || apts.length === 0) {
+    return { clientWhatsappSent: false, barberWhatsappSent: false, emailSent: false, warnings };
+  }
+
+  const sorted = [...apts].sort((a, b) =>
+    `${a.booking_date}T${a.start_time}`.localeCompare(`${b.booking_date}T${b.start_time}`),
+  );
+  const first = sorted[0];
+
+  const [{ data: client }, { data: barber }, { data: service }] = await Promise.all([
+    db.from("clients").select("name, email, phone").eq("id", first.client_id).maybeSingle(),
+    db.from("barbers").select("name, email, phone").eq("id", first.barber_id).maybeSingle(),
+    first.service_id
+      ? db.from("services").select("name").eq("id", first.service_id).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+
+  const clientName = first.booking_client_name?.trim() || client?.name?.trim() || "Cliente";
+  const clientPhone = client?.phone?.trim() || null;
+  const rawEmail = client?.email?.trim() || null;
+  const clientEmail =
+    rawEmail && rawEmail.includes("@") && !rawEmail.includes("@cliente.kanibarber.internal")
+      ? rawEmail
+      : null;
+
+  const barberName = barber?.name?.trim() || "Kani Barber Studio";
+  const resolvedBarber = resolveBarberContact(barberName, barber?.phone ?? null, barber?.email ?? null);
+  const barberPhone = resolvedBarber.phone ?? null;
+  const barberEmail = resolvedBarber.email ?? null;
+  const serviceName = first.custom_service_name?.trim() || service?.name?.trim() || "Servicio";
+  const firstStartTime = String(first.start_time || "").slice(0, 5);
+  const cancelSuffix = `series-cancel-${payload.ruleId || first.id}`;
+
+  let clientWhatsappSent = false;
+  let clientWhatsappStatus = "SKIPPED";
+  let clientWhatsappMessageId: string | null = null;
+  let clientWhatsappError: string | null = null;
+
+  if (clientPhone) {
+    try {
+      const waRes = await sendPontiunClientAppointmentCancellation({
+        appointmentId: first.id,
+        clientName,
+        clientPhone,
+        barberName,
+        bookingDate: first.booking_date,
+        startTime: firstStartTime,
+        idempotencySuffix: cancelSuffix,
+      });
+      clientWhatsappSent = waRes.success;
+      clientWhatsappMessageId = waRes.messageId ?? null;
+      if (waRes.success) {
+        clientWhatsappStatus = "SENT";
+      } else {
+        clientWhatsappStatus = waRes.skipped ? "SKIPPED" : "FAILED";
+        clientWhatsappError = waRes.error || "CLIENT_WA_CANCEL_FAILED";
+        warnings.push(clientWhatsappError);
+      }
+    } catch (err) {
+      clientWhatsappStatus = "FAILED";
+      clientWhatsappError = err instanceof Error ? err.message : "CLIENT_WA_CANCEL_ERROR";
+      warnings.push(clientWhatsappError);
+    }
+  } else {
+    clientWhatsappError = "Cliente sin teléfono registrado";
+  }
+
+  let barberWhatsappSent = false;
+  let barberWhatsappStatus = "SKIPPED";
+  let barberWhatsappMessageId: string | null = null;
+  let barberWhatsappError: string | null = null;
+
+  if (barberPhone) {
+    try {
+      const waRes = await sendPontiunBarberAppointmentCancellation({
+        appointmentId: first.id,
+        barberName,
+        barberPhone,
+        clientName,
+        clientPhone,
+        bookingDate: first.booking_date,
+        startTime: firstStartTime,
+        serviceName,
+        idempotencySuffix: cancelSuffix,
+      });
+      barberWhatsappSent = waRes.success;
+      barberWhatsappMessageId = waRes.messageId ?? null;
+      if (waRes.success) {
+        barberWhatsappStatus = "SENT";
+      } else {
+        barberWhatsappStatus = waRes.skipped ? "SKIPPED" : "FAILED";
+        barberWhatsappError = waRes.error || "BARBER_WA_CANCEL_FAILED";
+        warnings.push(barberWhatsappError);
+      }
+    } catch (err) {
+      barberWhatsappStatus = "FAILED";
+      barberWhatsappError = err instanceof Error ? err.message : "BARBER_WA_CANCEL_ERROR";
+      warnings.push(barberWhatsappError);
+    }
+  } else {
+    barberWhatsappError = "Barbero sin teléfono configurado";
+  }
+
+  const apiKey = getRuntimeEnv("RESEND_API_KEY")?.trim();
+  const rawFrom = getRuntimeEnv("RESEND_FROM_EMAIL")?.trim();
+  const fromEmail =
+    rawFrom && !rawFrom.includes("noresponder") ? rawFrom : "Kani Barber <turnos@kanibarber.com>";
+
+  const datesListHtml = sorted
+    .map(
+      (a) =>
+        `<li style="padding:4px 0;color:#D6D3CE;">${escapeHtml(formatFriendlyDateEs(a.booking_date))} — ${escapeHtml(String(a.start_time || "").slice(0, 5))} hs</li>`,
+    )
+    .join("");
+  const datesListText = sorted
+    .map((a) => `- ${formatFriendlyDateEs(a.booking_date)} a las ${String(a.start_time || "").slice(0, 5)} hs`)
+    .join("\n");
+
+  let emailSent = false;
+  let clientEmailStatus = "SKIPPED";
+  let clientEmailMessageId: string | null = null;
+  let clientEmailError: string | null = null;
+
+  if (clientEmail && apiKey && fromEmail) {
+    try {
+      const subject = notificationSubject(
+        "KANI Barber Studio — Turno fijo cancelado",
+        getRuntimeEnv("KANI_ENVIRONMENT"),
+        getRuntimeEnv("SUPABASE_URL") ?? getRuntimeEnv("VITE_SUPABASE_URL"),
+      );
+      const html = `<!DOCTYPE html><html lang="es"><body style="margin:0;padding:24px;background:#0F0F10;color:#F5F3EE;font-family:Arial,sans-serif;"><div style="max-width:560px;margin:0 auto;background:#161618;border:1px solid #2A2927;border-radius:14px;padding:24px;"><h2 style="margin:0 0 12px;color:#F5F3EE;">Tu serie de turnos fijos fue cancelada</h2><p style="margin:0 0 12px;color:#D6D3CE;">Hola <strong>${escapeHtml(clientName)}</strong>, se cancelaron los siguientes turnos con <strong>${escapeHtml(barberName)}</strong> (${escapeHtml(formatServiceNameForEmail(serviceName))}):</p><ul style="margin:0 0 16px;padding-left:18px;">${datesListHtml}</ul><p style="margin:0;color:#A19D96;font-size:13px;">Si querés volver a reservar, podés hacerlo desde <a href="https://www.kanibarber.com" style="color:#C8A96A;">kanibarber.com</a>.</p></div></body></html>`;
+      const text = `Hola ${clientName}, se canceló tu serie de turnos fijos con ${barberName} (${serviceName}). Fechas canceladas:\n${datesListText}`;
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ from: fromEmail, to: [clientEmail], subject, html, text }),
+      });
+      const json = (await res.json().catch(() => null)) as { id?: string; message?: string } | null;
+      if (res.ok && json?.id) {
+        emailSent = true;
+        clientEmailStatus = "SENT";
+        clientEmailMessageId = json.id;
+      } else {
+        clientEmailStatus = "FAILED";
+        clientEmailError = json?.message || `HTTP_${res.status}`;
+        warnings.push(clientEmailError);
+      }
+    } catch (err) {
+      clientEmailStatus = "FAILED";
+      clientEmailError = err instanceof Error ? err.message : "EMAIL_CANCEL_ERROR";
+      warnings.push(clientEmailError);
+    }
+  } else if (!clientEmail) {
+    clientEmailError = "Cliente sin correo registrado";
+  } else {
+    clientEmailError = "Resend no configurado";
+  }
+
+  let barberEmailStatus = "SKIPPED";
+  let barberEmailMessageId: string | null = null;
+  let barberEmailError: string | null = null;
+
+  if (barberEmail && apiKey && fromEmail) {
+    try {
+      const subject = notificationSubject(
+        `KANI — Serie fija cancelada (${clientName})`,
+        getRuntimeEnv("KANI_ENVIRONMENT"),
+        getRuntimeEnv("SUPABASE_URL") ?? getRuntimeEnv("VITE_SUPABASE_URL"),
+      );
+      const html = `<!DOCTYPE html><html lang="es"><body style="margin:0;padding:24px;background:#0F0F10;color:#F5F3EE;font-family:Arial,sans-serif;"><div style="max-width:560px;margin:0 auto;background:#161618;border:1px solid #2A2927;border-radius:14px;padding:24px;"><h2 style="margin:0 0 12px;color:#F5F3EE;">Serie fija cancelada</h2><p style="margin:0 0 12px;color:#D6D3CE;">Hola <strong>${escapeHtml(barberName)}</strong>, se canceló la serie de turnos fijos de <strong>${escapeHtml(clientName)}</strong> (${escapeHtml(formatServiceNameForEmail(serviceName))}):</p><ul style="margin:0 0 16px;padding-left:18px;">${datesListHtml}</ul></div></body></html>`;
+      const text = `Hola ${barberName}, se canceló la serie de turnos fijos de ${clientName} (${serviceName}):\n${datesListText}`;
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ from: fromEmail, to: [barberEmail], subject, html, text }),
+      });
+      const json = (await res.json().catch(() => null)) as { id?: string; message?: string } | null;
+      if (res.ok && json?.id) {
+        barberEmailStatus = "SENT";
+        barberEmailMessageId = json.id;
+      } else {
+        barberEmailStatus = "FAILED";
+        barberEmailError = json?.message || `HTTP_${res.status}`;
+      }
+    } catch (err) {
+      barberEmailStatus = "FAILED";
+      barberEmailError = err instanceof Error ? err.message : "BARBER_EMAIL_CANCEL_ERROR";
+    }
+  } else {
+    barberEmailError = barberEmail ? "Resend no configurado" : "Barbero sin correo configurado";
+  }
+
+  for (const apt of sorted) {
+    await recordRecurringChannelDispatches(db, {
+      appointmentId: apt.id,
+      clientPhone,
+      clientWhatsappStatus,
+      clientWhatsappMessageId,
+      clientWhatsappError,
+      barberPhone,
+      barberWhatsappStatus,
+      barberWhatsappMessageId,
+      barberWhatsappError,
+      clientEmail,
+      clientEmailStatus,
+      clientEmailMessageId,
+      clientEmailError,
+      barberEmail,
+      barberEmailStatus,
+      barberEmailMessageId,
+      barberEmailError,
+    });
+  }
+
+  return { clientWhatsappSent, barberWhatsappSent, emailSent, warnings };
+}
+
+export const sendRecurringSeriesCancelledNotificationsServerFn = createServerFn({ method: "POST" })
+  .validator((data: RecurringSeriesCancelledNotificationPayload) => data)
+  .handler(async ({ data }) => {
+    const { authenticateStaffRequest } = await import("./kani-staff-request.server");
+    const staff = await authenticateStaffRequest(data.token);
+    const { isStaffOperator } = await import("./kani-permissions");
+    if (!isStaffOperator(staff.profile.role) && !staff.profile.barber_id) {
+      throw new Error("FORBIDDEN");
+    }
+    return sendRecurringSeriesCancelledNotificationsOnServer(data);
   });
 
 /**
