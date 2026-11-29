@@ -251,7 +251,7 @@ function resolveServicePrice(serviceName: string, configured: ConfiguredService[
     (normalized.includes('corte') && normalized.includes('barba')
       ? configured.find(s => s.id === 'corte-barba') ?? services.find(s => s.id === 'corte-barba')
       : undefined);
-  return match?.price ?? 25000;
+  return match?.price ?? 28000;
 }
 
 export function PaywayBooking({

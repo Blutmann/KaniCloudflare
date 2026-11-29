@@ -208,7 +208,7 @@ export function RefractionPoc() {
               <div className="lg-refraction-poc-title">Corte</div>
               <div className="lg-refraction-poc-sub">45 minutos</div>
             </div>
-            <div className="lg-refraction-poc-price">$25.000</div>
+            <div className="lg-refraction-poc-price">$28.000</div>
           </div>
         </div>
 

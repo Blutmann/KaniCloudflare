@@ -1,6 +1,6 @@
 export const services = [
-  { id: 'corte', name: 'Corte', price: 25000, duration: 45, description: 'Tu estilo, con precisión.', number: '01' },
-  { id: 'corte-barba', name: 'Corte y barba', price: 30000, duration: 60, description: 'Una experiencia completa.', number: '02' },
+  { id: 'corte', name: 'Corte', price: 28000, duration: 45, description: 'Tu estilo, con precisión.', number: '01' },
+  { id: 'corte-barba', name: 'Corte y barba', price: 33000, duration: 60, description: 'Una experiencia completa.', number: '02' },
   { id: 'barba', name: 'Barba', price: 15000, duration: 30, description: 'Los detalles hacen la diferencia.', number: '03' },
 ] as const;
 export const barbers = ['Lautaro', 'Gonzalo', 'Valentín', 'Franco'] as const;
@@ -28,14 +28,14 @@ export const barberInstagramUrls: Record<Barber, string> = {
 };
 
 export const FRANCO_SPECIAL_PRICES: Record<string, number> = {
-  corte: 15000,
-  'corte-barba': 20000,
-  barba: 5000,
-  Corte: 15000,
-  'Corte de cabello': 15000,
-  'Corte y barba': 20000,
-  'Corte + barba': 20000,
-  Barba: 5000,
+  corte: 28000,
+  'corte-barba': 33000,
+  barba: 15000,
+  Corte: 28000,
+  'Corte de cabello': 28000,
+  'Corte y barba': 33000,
+  'Corte + barba': 33000,
+  Barba: 15000,
 };
 
 export type ChannelPresentation = 'web' | 'email' | 'whatsapp' | 'calendar';
@@ -87,7 +87,7 @@ export function formatServiceNameForEmail(name?: string | null): string {
 }
 
 export function getEffectiveServicePrice(serviceIdOrName: ServiceId | string, barber?: Barber | string | null): number {
-  const standard = services.find(s => s.id === serviceIdOrName || s.name === serviceIdOrName || (s.id === 'corte' && (serviceIdOrName === 'Corte' || serviceIdOrName === 'Corte de cabello')))?.price ?? 25000;
+  const standard = services.find(s => s.id === serviceIdOrName || s.name === serviceIdOrName || (s.id === 'corte' && (serviceIdOrName === 'Corte' || serviceIdOrName === 'Corte de cabello')))?.price ?? 28000;
   if (barber === 'Franco') {
     return FRANCO_SPECIAL_PRICES[serviceIdOrName] ?? standard;
   }

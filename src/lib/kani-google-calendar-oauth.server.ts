@@ -666,7 +666,7 @@ export async function handleGoogleCalendarTestCycle(
           notes: '[AUDIT-TEST-CRON-LIFECYCLE]',
           deposit_paid: true,
           deposit_amount_ars: 5000,
-          service_price_ars: 25000,
+          service_price_ars: 28000,
         })
         .select('*')
         .single();

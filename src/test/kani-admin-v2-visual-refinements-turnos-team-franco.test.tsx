@@ -99,15 +99,15 @@ describe('KANI BARBER STUDIO — Ajustes visuales de Admin e interfaz de reserva
       expect(francoCard.querySelector('.booking-barber-promo')).toBeNull();
     });
 
-    it('mantiene intactos los precios promocionales de Franco ($15.000 / $20.000 / $5.000 y seña $5.000)', () => {
-      expect(getEffectiveServicePrice('corte', 'Franco')).toBe(15000);
-      expect(getEffectiveServicePrice('corte-barba', 'Franco')).toBe(20000);
-      expect(getEffectiveServicePrice('barba', 'Franco')).toBe(5000);
+    it('aplica los precios generales unificados para Franco ($28.000 / $33.000 / $15.000 y seña $5.000)', () => {
+      expect(getEffectiveServicePrice('corte', 'Franco')).toBe(28000);
+      expect(getEffectiveServicePrice('corte-barba', 'Franco')).toBe(33000);
+      expect(getEffectiveServicePrice('barba', 'Franco')).toBe(15000);
 
       const deposit = 5000;
-      expect(getEffectiveServicePrice('corte', 'Franco') - deposit).toBe(10000);
-      expect(getEffectiveServicePrice('corte-barba', 'Franco') - deposit).toBe(15000);
-      expect(getEffectiveServicePrice('barba', 'Franco') - deposit).toBe(0);
+      expect(getEffectiveServicePrice('corte', 'Franco') - deposit).toBe(23000);
+      expect(getEffectiveServicePrice('corte-barba', 'Franco') - deposit).toBe(28000);
+      expect(getEffectiveServicePrice('barba', 'Franco') - deposit).toBe(10000);
     });
   });
 });

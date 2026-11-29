@@ -148,7 +148,7 @@ export function MercadoPagoBooking() {
 
         if (res.isConfirmed && res.appointment) {
           const appt = res.appointment;
-          const servicePrice = appt.servicePriceArs ?? 25000;
+          const servicePrice = appt.servicePriceArs ?? 28000;
           const depositArs = appt.depositAmountArs ?? KANI_STANDARD_DEPOSIT_ARS;
 
           const confirmedData: ConfirmedBookingData = {
@@ -225,7 +225,7 @@ export function MercadoPagoBooking() {
     const matchedSvc =
       configuredServices.find((s) => s.name.toLowerCase() === draft.serviceName.toLowerCase()) ||
       services.find((s) => s.name.toLowerCase() === draft.serviceName.toLowerCase());
-    const servicePrice = matchedSvc?.price ?? 25000;
+    const servicePrice = matchedSvc?.price ?? 28000;
 
     let appointmentId: string | undefined;
 

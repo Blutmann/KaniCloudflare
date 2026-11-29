@@ -155,7 +155,7 @@ export async function consumeBenefitCodeForPaymentAttempt(
 
     const { cleanNote, meta } = parseMeta(codeRow.internal_note);
     const usageMode = (codeRow.usage_mode || meta?.usageMode || "SINGLE_USE") as BenefitUsageMode;
-    const servicePrice = Number(appt.service_price_ars ?? 25000);
+    const servicePrice = Number(appt.service_price_ars ?? 28000);
     const depositAmount = Number(appt.deposit_amount_ars ?? 5000);
     const calc = calculateBenefitAmounts(servicePrice, depositAmount, codeRow.type, codeRow.code);
 

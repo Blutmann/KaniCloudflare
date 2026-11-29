@@ -84,7 +84,7 @@ function PagoPendientePage() {
       time: (appt.time ?? '').slice(0, 5),
       clientName: appt.clientName ?? '',
       depositArs: typeof appt.depositAmountArs === 'number' ? appt.depositAmountArs : KANI_STANDARD_DEPOSIT_ARS,
-      servicePriceArs: appt.servicePriceArs ?? 25000,
+      servicePriceArs: appt.servicePriceArs ?? 28000,
       benefitType: appt.benefitType ?? null,
       benefitCode: appt.benefitCode ?? null,
       originalPriceArs: appt.originalPriceArs ?? null,

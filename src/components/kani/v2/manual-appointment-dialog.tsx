@@ -83,7 +83,7 @@ export function ManualAppointmentDialog({
   const [serviceId, setServiceId] = useState<string>("");
   const [customServiceName, setCustomServiceName] = useState<string>("");
   const [customPrice, setCustomPrice] = useState<number | "">("");
-  const [servicePrice, setServicePrice] = useState<number>(25000);
+  const [servicePrice, setServicePrice] = useState<number>(28000);
   const [startTime, setStartTime] = useState<string>("10:00");
   const [customEndTime, setCustomEndTime] = useState<string>("10:45");
   const [date, setDate] = useState<string>(initialDate);
@@ -203,7 +203,7 @@ export function ManualAppointmentDialog({
         setServiceId(appointment.serviceId || "");
         setCustomServiceName("");
         setCustomPrice("");
-        setServicePrice(appointment.servicePrice ?? 25000);
+        setServicePrice(appointment.servicePrice ?? 28000);
         setStartTime(appointment.time);
         setCustomEndTime(
           appointment.endTime ||
@@ -797,7 +797,7 @@ export function ManualAppointmentDialog({
                   required
                   className="v2-manual-amount-input"
                   style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}
-                  placeholder="Ej. 25.000"
+                  placeholder="Ej. 28.000"
                   value={formatArsThousands(servicePrice)}
                   disabled={isBusy}
                   onChange={(e) => {

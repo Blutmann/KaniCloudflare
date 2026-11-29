@@ -99,7 +99,7 @@ export function V2Payments() {
   const [editBarberId, setEditBarberId] = useState("");
   const [editServiceName, setEditServiceName] = useState<ServicePaymentType>("Corte");
   const [editOtherDetail, setEditOtherDetail] = useState("");
-  const [editPrice, setEditPrice] = useState(25000);
+  const [editPrice, setEditPrice] = useState(28000);
   const [editDiscount, setEditDiscount] = useState(0);
   const [editDiscountKind, setEditDiscountKind] = useState<DiscountKind>("FIXED");
   const [editFinal, setEditFinal] = useState<number | null>(null);
@@ -651,7 +651,7 @@ export function V2Payments() {
                         placeholder={
                           ["Otro", "Otros"].includes(serviceName)
                             ? "0"
-                            : formatArsThousands(service?.price ?? 25000)
+                            : formatArsThousands(service?.price ?? 28000)
                         }
                         onChange={(e) => {
                           const parsed = parseArsDigits(e.target.value);
