@@ -6488,7 +6488,16 @@ html[data-theme="dark"] .kani-v2-toast.is-error .kani-v2-toast-icon,
   }
 
   .v2-codes-filter-panel .v2-admin-filter-grid {
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) !important;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) !important;
+    gap: 14px !important;
+  }
+
+  .v2-codes-search-cell .v2-admin-filter-control > .relative {
+    width: 100% !important;
+  }
+
+  .v2-codes-search-cell input {
+    padding-left: 34px !important;
   }
 
   .v2-memberships-unified-card {
