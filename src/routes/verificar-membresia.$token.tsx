@@ -8,8 +8,10 @@ import {
   Lock,
   LogIn,
   LogOut,
+  Moon,
   ShieldAlert,
   ShieldCheck,
+  Sun,
   TriangleAlert,
   UserCheck,
 } from "lucide-react";
@@ -63,7 +65,28 @@ export function SalonMembershipVerificationView() {
   const [selectedServiceName, setSelectedServiceName] = useState("");
   const [consumptionType, setConsumptionType] = useState<"SERVICE_COMPLETED" | "NO_SHOW_DEDUCTION">("SERVICE_COMPLETED");
   const [notes, setNotes] = useState("");
+  const [isLight, setIsLight] = useState<boolean>(() => {
+    if (typeof document === "undefined") return false;
+    return document.documentElement.getAttribute("data-theme") === "light";
+  });
   const [isDeducting, setIsDeducting] = useState(false);
+
+  const toggleTheme = useCallback(() => {
+    setIsLight((prev) => {
+      const nextIsLight = !prev;
+      const nextTheme = nextIsLight ? "light" : "dark";
+      if (typeof document !== "undefined") {
+        document.documentElement.setAttribute("data-theme", nextTheme);
+        document.documentElement.classList.toggle("dark", !nextIsLight);
+      }
+      try {
+        localStorage.setItem("kani_theme", nextTheme);
+      } catch {
+        // ignore storage errors
+      }
+      return nextIsLight;
+    });
+  }, []);
   const [actionSuccess, setActionSuccess] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [lastConsumed, setLastConsumed] = useState<any>(null);
@@ -283,252 +306,462 @@ export function SalonMembershipVerificationView() {
   const canDeduct = !!(isOperatorStaff && staffMembership && staffMembership.status === "ACTIVE" && staffMembership.remainingSessions > 0);
   const availableItems = staffMembership?.items.filter((i) => i.remainingQuantity > 0) || [];
 
+  const progressPercent = totalSessions > 0 ? Math.max(0, Math.min(100, Math.round((remainingSessions / totalSessions) * 100))) : 0;
+
   return (
     <main
-      className="kani-membership-pass min-h-[100dvh] w-full flex flex-col justify-between items-center py-4 px-3.5 text-[#EDECEC] antialiased"
+      className={`kani-membership-pass min-h-[100dvh] w-full flex flex-col justify-between items-center py-5 sm:py-8 px-3.5 sm:px-6 antialiased transition-colors duration-300 ${
+        isLight ? "text-[#1A1815]" : "text-[#EDECEC]"
+      }`}
       style={{
-        backgroundColor: "#050505",
-        backgroundImage: `
-          radial-gradient(ellipse at 50% 15%, rgba(200, 169, 107, 0.08) 0%, transparent 60%),
-          linear-gradient(to bottom, rgba(5, 5, 5, 0.80) 0%, rgba(5, 5, 5, 0.94) 100%),
-          url('/kani-background-desktop.webp')
-        `,
+        backgroundColor: isLight ? "#F3EFE8" : "#09090C",
+        backgroundImage: isLight
+          ? `
+            radial-gradient(circle at 18% 15%, rgba(198, 164, 108, 0.22), transparent 45%),
+            radial-gradient(circle at 82% 80%, rgba(16, 185, 129, 0.12), transparent 45%),
+            linear-gradient(to bottom, rgba(246, 243, 237, 0.80) 0%, rgba(238, 233, 224, 0.90) 100%),
+            url('/kani-background-light.webp')
+          `
+          : `
+            radial-gradient(circle at 18% 15%, rgba(198, 164, 108, 0.16), transparent 42%),
+            radial-gradient(circle at 82% 80%, rgba(16, 185, 129, 0.10), transparent 45%),
+            linear-gradient(to bottom, rgba(9, 9, 12, 0.78) 0%, rgba(9, 9, 12, 0.90) 100%),
+            url('/kani-background-desktop.webp')
+          `,
         backgroundSize: "cover",
         backgroundPosition: "center",
       }}
     >
-      <div className="w-full max-w-[390px] sm:max-w-[420px] mx-auto my-auto space-y-2.5">
-        <div className="flex items-center justify-between gap-2 px-1">
-          <span className="text-[9px] font-mono tracking-[0.25em] text-[#8C7A58] uppercase">
-            KANI · CONTROL SALÓN
-          </span>
-          <span className="text-[9px] font-mono tracking-widest text-[#554D40]">
-            #{token.slice(0, 8).toUpperCase()}
-          </span>
-        </div>
-
+      <div className="w-full max-w-[440px] md:max-w-[880px] mx-auto my-auto space-y-3.5 sm:space-y-4">
+        {/* Barra superior externa: Control Salón + Conmutador Modo Claro/Oscuro + Sesión Staff */}
         <div
-          className="rounded-2xl border p-4 sm:p-5 space-y-3.5 shadow-2xl relative overflow-hidden"
-          style={{
-            backgroundColor: "#0D0B09",
-            borderColor: statusConfig.border,
-          }}
+          data-testid="qr-top-bar"
+          className="flex flex-wrap items-center justify-between gap-2.5 px-1"
         >
-          {/* Status Header */}
-          <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#241E17]">
-            <div
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono font-semibold tracking-wider uppercase border"
-              style={{
-                backgroundColor: statusConfig.bg,
-                color: statusConfig.text,
-                borderColor: statusConfig.border,
-              }}
+          <div className="flex items-center gap-2.5">
+            <span
+              className={`text-[10px] font-mono tracking-[0.22em] uppercase font-semibold ${
+                isLight ? "text-[#7D663D]" : "text-[#C8A96B]"
+              }`}
             >
-              {statusConfig.validNow ? (
-                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-              ) : (
-                <TriangleAlert className="w-3.5 h-3.5 shrink-0" />
-              )}
-              <span>{statusConfig.badgeText}</span>
-            </div>
-            <span className="text-[9px] font-mono tracking-wider text-[#8C7A58] uppercase truncate">
-              {totalSessions} SES. · {expiresLabel}
+              KANI · CONTROL SALÓN
+            </span>
+            <span
+              className={`text-[10px] font-mono tracking-widest ${
+                isLight ? "text-[#7A7265]" : "text-[#8E887D]"
+              }`}
+            >
+              #{token.slice(0, 8).toUpperCase()}
             </span>
           </div>
 
-          {/* Client & Barber Info */}
-          <div className="space-y-2">
-            <div>
-              <span className="text-[8px] font-mono tracking-[0.22em] text-[#6E6352] uppercase block">
-                TITULAR
-              </span>
-              <h1
-                className="text-lg sm:text-xl font-serif font-bold text-white tracking-tight leading-snug"
-                style={{ fontFamily: "'Zen Antique', Georgia, serif" }}
-              >
-                {clientName}
-              </h1>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <div className="rounded-xl bg-[#090807] border border-[#1E1913] px-2.5 py-2">
-                <span className="text-[7.5px] font-mono tracking-[0.18em] text-[#6E6352] uppercase block">
-                  PROFESIONAL
-                </span>
-                <span className="text-xs font-medium text-[#E5DFD5] block mt-0.5 truncate">
-                  {barberName}
-                </span>
-              </div>
-              <div className="rounded-xl bg-[#090807] border border-[#1E1913] px-2.5 py-2">
-                <span className="text-[7.5px] font-mono tracking-[0.18em] text-[#6E6352] uppercase block">
-                  SESIONES RESTANTES
-                </span>
-                <span className="text-sm font-bold text-[#D4B475] block mt-0.5 font-mono">
-                  {remainingSessions} de {totalSessions}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Operator Action Section */}
-          {staff ? (
-            <div className="pt-2 border-t border-[#241E17] space-y-2.5">
+          <div className="flex flex-wrap items-center gap-2 ml-auto">
+            {staff && (
               <div
                 data-testid="qr-staff-session"
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#090807] border border-[#241E17] px-3 py-2 text-[10px] font-mono text-[#A39E93]"
+                className={`inline-flex items-center gap-2 min-h-[44px] pl-3.5 pr-1.5 py-0.5 rounded-full border backdrop-blur-xl text-[11px] font-mono shadow-lg ${
+                  isLight
+                    ? "bg-white/75 border-black/10 text-[#1F1C18]"
+                    : "bg-[#18181E]/65 border-white/15 text-[#EDECEC]"
+                }`}
               >
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <UserCheck className="w-3.5 h-3.5 text-[#10b981] shrink-0" />
-                  <span className="truncate text-[#E5DFD5] font-medium">{staff.profile.display_name}</span>
-                  <span className="uppercase text-[9px] px-1.5 py-0.5 rounded bg-[#C8A96B]/15 border border-[#C8A96B]/30 text-[#E8D4A2] shrink-0">
-                    {formatMembershipStaffRole(staff.profile.role)}
+                <span className="inline-flex items-center gap-1.5 min-w-0">
+                  <UserCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                  <span className="truncate max-w-[130px] sm:max-w-[180px] font-medium">
+                    {staff.profile.display_name}
                   </span>
-                  <span className="hidden sm:inline text-[9px] text-emerald-400/90 uppercase tracking-wider shrink-0">
-                    · Sesión activa
-                  </span>
-                </div>
+                </span>
+                <span
+                  className={`uppercase text-[9.5px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${
+                    isLight
+                      ? "bg-[#C6A46C]/15 border-[#C6A46C]/40 text-[#8A6D3B]"
+                      : "bg-[#C6A46C]/18 border-[#C6A46C]/45 text-[#E8D4A2]"
+                  }`}
+                >
+                  {formatMembershipStaffRole(staff.profile.role)}
+                </span>
+                <span className="sr-only">Sesión activa</span>
                 <button
                   type="button"
                   onClick={() => void staffAuth.handleSignOut()}
                   disabled={staffAuth.signingOut}
-                  className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-[#2C251B] hover:border-[#C8A96B]/45 text-[#9B8A68] hover:text-white transition-colors cursor-pointer uppercase tracking-wider text-[9.5px] min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4B475] focus-visible:ring-offset-2 focus-visible:ring-offset-[#090807] disabled:opacity-50"
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border text-[10.5px] font-semibold uppercase tracking-wider transition-colors cursor-pointer min-h-[44px] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4B475] disabled:opacity-50 ${
+                    isLight
+                      ? "border-black/10 bg-black/[0.04] hover:bg-black/[0.08] text-[#4E4639]"
+                      : "border-white/12 bg-white/[0.06] hover:bg-white/[0.12] text-[#EDECEC]"
+                  }`}
                 >
                   <LogOut className="w-3 h-3 shrink-0" />
                   <span>Cerrar sesión</span>
                 </button>
               </div>
+            )}
 
-              {loadingStaffMembership && (
-                <div className="flex items-center justify-center gap-2 py-2 text-[11px] font-mono text-[#8C7A58]">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C8A96B]" />
-                  <span>Cargando permisos de membresía...</span>
-                </div>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={isLight ? "Cambiar a modo oscuro" : "Cambiar a modo claro"}
+              aria-pressed={isLight}
+              title={isLight ? "Modo oscuro" : "Modo claro"}
+              className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-full border backdrop-blur-xl text-[11px] font-mono font-semibold transition-all cursor-pointer shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4B475] ${
+                isLight
+                  ? "bg-white/75 hover:bg-white/90 border-black/10 text-[#2A251D]"
+                  : "bg-[#18181E]/65 hover:bg-[#22222A]/80 border-white/15 text-[#E8D4A2]"
+              }`}
+            >
+              {isLight ? (
+                <>
+                  <Moon className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden sm:inline">Oscuro</span>
+                </>
+              ) : (
+                <>
+                  <Sun className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden sm:inline">Claro</span>
+                </>
               )}
+            </button>
+          </div>
+        </div>
 
-              {!loadingStaffMembership && !staffMembership && (
-                <div className="rounded-xl bg-amber-500/10 border border-amber-500/25 px-3 py-2 text-[11px] text-amber-200/90 leading-relaxed">
-                  Tu cuenta <strong>{formatMembershipStaffRole(staff.profile.role)}</strong> no tiene permisos para operar esta membresía (pertenece a otro profesional o requiere rol operador).
+        {/* Card Principal Liquid Glass (Opción A: Split 2 Columnas en Desktop, stack amplio en Mobile) */}
+        <div
+          className={`rounded-[24px] md:rounded-[28px] border p-6 sm:p-7 md:p-8 relative overflow-hidden backdrop-blur-2xl transition-all duration-300 ${
+            isLight
+              ? "bg-white/75 border-black/10 shadow-[0_24px_60px_rgba(24,20,14,0.12),inset_0_1px_0_rgba(255,255,255,0.95)]"
+              : "bg-[linear-gradient(155deg,rgba(34,33,42,0.72)_0%,rgba(16,16,22,0.64)_100%)] border-white/14 shadow-[0_26px_64px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,248,232,0.16)]"
+          }`}
+        >
+          <div className="grid grid-cols-1 md:grid-cols-[1.05fr_1fr] gap-6 md:gap-8 items-start">
+            {/* Columna Izquierda: Credencial y progreso */}
+            <div className="space-y-5">
+              <div className="flex items-center justify-between gap-2">
+                <div
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-mono font-bold tracking-wider uppercase border"
+                  style={{
+                    backgroundColor: statusConfig.bg,
+                    color: statusConfig.text,
+                    borderColor: statusConfig.border,
+                  }}
+                >
+                  {statusConfig.validNow ? (
+                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <TriangleAlert className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  <span>{statusConfig.badgeText}</span>
                 </div>
-              )}
+                <span
+                  className={`text-[11px] font-mono font-semibold tracking-wider uppercase truncate ${
+                    isLight ? "text-[#6D6455]" : "text-[#A39E93]"
+                  }`}
+                >
+                  {totalSessions} SES. · {expiresLabel}
+                </span>
+              </div>
 
-              {actionSuccess && (
-                <div className="flex items-center gap-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-3 py-2 text-[11px] text-emerald-300">
-                  <CircleCheck className="w-4 h-4 shrink-0 text-emerald-400" />
-                  <span>¡Sesión descontada correctamente! Restan {remainingSessions}.</span>
+              <div>
+                <span
+                  className={`text-[10.5px] font-mono font-bold tracking-[0.16em] uppercase block mb-1 ${
+                    isLight ? "text-[#8A6D3B]" : "text-[#C8A96B]"
+                  }`}
+                >
+                  TITULAR
+                </span>
+                <h1
+                  className={`text-[24px] sm:text-[26px] font-serif font-bold tracking-tight leading-tight ${
+                    isLight ? "text-[#161411]" : "text-white"
+                  }`}
+                  style={{ fontFamily: "'Zen Antique', Georgia, serif" }}
+                >
+                  {clientName}
+                </h1>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div
+                  className={`rounded-2xl border px-3.5 py-3 ${
+                    isLight
+                      ? "bg-black/[0.03] border-black/10"
+                      : "bg-white/[0.04] border-white/10"
+                  }`}
+                >
+                  <span
+                    className={`text-[10px] font-mono tracking-[0.12em] uppercase block mb-1 ${
+                      isLight ? "text-[#6E6659]" : "text-[#9E9A92]"
+                    }`}
+                  >
+                    PROFESIONAL
+                  </span>
+                  <span
+                    className={`text-base font-semibold block truncate ${
+                      isLight ? "text-[#1A1815]" : "text-[#F5F3EE]"
+                    }`}
+                  >
+                    {barberName}
+                  </span>
                 </div>
-              )}
-
-              {actionError && (
-                <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-[11px] text-rose-300">
-                  {actionError}
+                <div
+                  className={`rounded-2xl border px-3.5 py-3 ${
+                    isLight
+                      ? "bg-black/[0.03] border-black/10"
+                      : "bg-white/[0.04] border-white/10"
+                  }`}
+                >
+                  <span
+                    className={`text-[10px] font-mono tracking-[0.12em] uppercase block mb-1 ${
+                      isLight ? "text-[#6E6659]" : "text-[#9E9A92]"
+                    }`}
+                  >
+                    SESIONES RESTANTES
+                  </span>
+                  <span
+                    className={`text-base font-bold block font-mono ${
+                      isLight ? "text-[#9B7532]" : "text-[#D4B475]"
+                    }`}
+                  >
+                    {remainingSessions} de {totalSessions}
+                  </span>
                 </div>
-              )}
+              </div>
 
-              {canDeduct && staffMembership && (
-                <div className="pt-2 border-t border-[#241E17] space-y-2">
-                  <div className="grid grid-cols-2 gap-2">
-                    <select
-                      aria-label="Servicio a descontar"
-                      value={selectedServiceName}
-                      onChange={(e) => setSelectedServiceName(e.target.value)}
-                      disabled={isDeducting}
-                      className="w-full rounded-xl bg-[#090807] border border-[#2C251B] px-2.5 py-1.5 text-[11px] text-white focus:outline-none focus:border-[#C8A96B]"
+              {/* Barra de progreso */}
+              <div
+                className={`h-2 rounded-full overflow-hidden ${
+                  isLight ? "bg-black/10" : "bg-white/10"
+                }`}
+              >
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#C6A46C] to-[#E4C98F] transition-all duration-300"
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
+
+              {/* Quick Links */}
+              <div
+                className={`pt-1 grid gap-2.5 ${
+                  staff && isStaffOperator(staff.profile.role) && staffMembership
+                    ? "grid-cols-1 sm:grid-cols-2"
+                    : "grid-cols-1"
+                }`}
+              >
+                {staff && isStaffOperator(staff.profile.role) && staffMembership && (
+                  <Link
+                    to="/panel-administracion/membresias"
+                    search={{ membershipId: staffMembership.id } as any}
+                    aria-label="Gestionar membresía en Panel Admin"
+                    className={`min-h-[44px] py-2.5 px-3.5 rounded-xl border font-mono text-[11px] font-semibold tracking-wider uppercase flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+                      isLight
+                        ? "bg-[#C6A46C]/15 hover:bg-[#C6A46C]/25 border-[#C6A46C]/45 text-[#7A5E2B]"
+                        : "bg-white/[0.04] hover:bg-white/[0.08] border-[#C8A96B]/45 text-[#E8D4A2]"
+                    }`}
+                  >
+                    <span>Panel Admin</span>
+                    <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                  </Link>
+                )}
+
+                <Link
+                  to="/membresia/$token"
+                  params={{ token }}
+                  className={`min-h-[44px] py-2.5 px-3.5 rounded-xl border font-mono text-[11px] font-semibold tracking-wider uppercase flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+                    isLight
+                      ? "bg-black/[0.04] hover:bg-black/[0.08] border-black/12 text-[#2E2A23]"
+                      : "bg-white/[0.04] hover:bg-white/[0.08] border-white/14 text-[#EDECEC]"
+                  }`}
+                >
+                  <CreditCard className="w-3.5 h-3.5 shrink-0" />
+                  <span>Ver credencial digital</span>
+                </Link>
+              </div>
+            </div>
+
+            {/* Columna Derecha: Consola de Descuento o Login */}
+            <div
+              className={`md:border-l md:pl-8 pt-6 md:pt-0 border-t md:border-t-0 space-y-4 ${
+                isLight ? "border-black/10" : "border-white/10"
+              }`}
+            >
+              {staff ? (
+                <>
+                  <span
+                    className={`text-[10.5px] font-mono font-bold tracking-[0.16em] uppercase block ${
+                      isLight ? "text-[#8A6D3B]" : "text-[#C8A96B]"
+                    }`}
+                  >
+                    REGISTRAR CONSUMO
+                  </span>
+
+                  {loadingStaffMembership && (
+                    <div className="flex items-center justify-center gap-2 py-3 text-xs font-mono text-[#8C7A58]">
+                      <Loader2 className="w-4 h-4 animate-spin text-[#C8A96B]" />
+                      <span>Cargando permisos de membresía...</span>
+                    </div>
+                  )}
+
+                  {!loadingStaffMembership && !staffMembership && (
+                    <div className="rounded-xl bg-amber-500/12 border border-amber-500/30 px-3.5 py-3 text-xs text-amber-600 dark:text-amber-200 leading-relaxed">
+                      Tu cuenta <strong>{formatMembershipStaffRole(staff.profile.role)}</strong> no tiene permisos para operar esta membresía (pertenece a otro profesional o requiere rol operador).
+                    </div>
+                  )}
+
+                  {actionSuccess && (
+                    <div className="flex items-center gap-2 rounded-xl bg-emerald-500/12 border border-emerald-500/35 px-3.5 py-3 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                      <CircleCheck className="w-4 h-4 shrink-0 text-emerald-500" />
+                      <span>¡Sesión descontada correctamente! Restan {remainingSessions}.</span>
+                    </div>
+                  )}
+
+                  {actionError && (
+                    <div className="rounded-xl bg-rose-500/12 border border-rose-500/35 px-3.5 py-3 text-xs font-medium text-rose-700 dark:text-rose-300">
+                      {actionError}
+                    </div>
+                  )}
+
+                  {canDeduct && staffMembership ? (
+                    <div className="space-y-3.5">
+                      <div>
+                        <label
+                          htmlFor="qr-service-select"
+                          className={`block text-xs font-medium mb-1.5 ${
+                            isLight ? "text-[#5C5549]" : "text-[#A39E93]"
+                          }`}
+                        >
+                          Servicio a descontar
+                        </label>
+                        <select
+                          id="qr-service-select"
+                          aria-label="Servicio a descontar"
+                          value={selectedServiceName}
+                          onChange={(e) => setSelectedServiceName(e.target.value)}
+                          disabled={isDeducting}
+                          className={`w-full min-h-[46px] rounded-xl border px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:border-[#C8A96B] ${
+                            isLight
+                              ? "bg-white/90 border-black/15 text-[#1A1815]"
+                              : "bg-[#0C0C10]/70 border-white/14 text-white"
+                          }`}
+                        >
+                          {availableItems.map((item) => (
+                            <option key={item.id || item.serviceName} value={item.serviceName}>
+                              {item.serviceName} ({item.remainingQuantity} disp.)
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="qr-reason-select"
+                          className={`block text-xs font-medium mb-1.5 ${
+                            isLight ? "text-[#5C5549]" : "text-[#A39E93]"
+                          }`}
+                        >
+                          Motivo
+                        </label>
+                        <select
+                          id="qr-reason-select"
+                          aria-label="Motivo de consumo"
+                          value={consumptionType}
+                          onChange={(e) => setConsumptionType(e.target.value as any)}
+                          disabled={isDeducting}
+                          className={`w-full min-h-[46px] rounded-xl border px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:border-[#C8A96B] ${
+                            isLight
+                              ? "bg-white/90 border-black/15 text-[#1A1815]"
+                              : "bg-[#0C0C10]/70 border-white/14 text-white"
+                          }`}
+                        >
+                          <option value="SERVICE_COMPLETED">Servicio realizado</option>
+                          <option value="NO_SHOW_DEDUCTION">Inasistencia</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="qr-notes-input"
+                          className={`block text-xs font-medium mb-1.5 ${
+                            isLight ? "text-[#5C5549]" : "text-[#A39E93]"
+                          }`}
+                        >
+                          Nota breve (opcional)
+                        </label>
+                        <input
+                          id="qr-notes-input"
+                          type="text"
+                          value={notes}
+                          onChange={(e) => setNotes(e.target.value)}
+                          disabled={isDeducting}
+                          placeholder="Ej: Degradé con navaja"
+                          className={`w-full min-h-[46px] rounded-xl border px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#C8A96B] ${
+                            isLight
+                              ? "bg-white/90 border-black/15 text-[#1A1815] placeholder-[#8E8678]"
+                              : "bg-[#0C0C10]/70 border-white/14 text-white placeholder-[#6D675C]"
+                          }`}
+                        />
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleDeductSession}
+                        disabled={isDeducting}
+                        className="w-full min-h-[50px] py-3 px-4 rounded-2xl bg-gradient-to-br from-[#7A2434] to-[#5C1A27] hover:from-[#8F2C3F] hover:to-[#6E202F] border border-white/15 text-white font-mono text-xs font-bold tracking-wider uppercase transition-all flex items-center justify-center gap-2 cursor-pointer shadow-[0_12px_28px_rgba(122,36,52,0.42)] disabled:opacity-50"
+                      >
+                        {isDeducting ? (
+                          <Loader2 className="w-4 h-4 animate-spin text-white" />
+                        ) : (
+                          <CircleCheck className="w-4 h-4 text-[#E4C98F]" />
+                        )}
+                        <span>{isDeducting ? "Registrando..." : "Descontar sesión ahora"}</span>
+                      </button>
+                    </div>
+                  ) : !loadingStaffMembership && staffMembership ? (
+                    <div
+                      className={`rounded-2xl border p-4 text-xs leading-relaxed ${
+                        isLight
+                          ? "bg-black/[0.03] border-black/10 text-[#5C5549]"
+                          : "bg-white/[0.03] border-white/10 text-[#A39E93]"
+                      }`}
                     >
-                      {availableItems.map((item) => (
-                        <option key={item.id || item.serviceName} value={item.serviceName}>
-                          {item.serviceName} ({item.remainingQuantity} disp.)
-                        </option>
-                      ))}
-                    </select>
-
-                    <select
-                      aria-label="Motivo de consumo"
-                      value={consumptionType}
-                      onChange={(e) => setConsumptionType(e.target.value as any)}
-                      disabled={isDeducting}
-                      className="w-full rounded-xl bg-[#090807] border border-[#2C251B] px-2.5 py-1.5 text-[11px] text-white focus:outline-none focus:border-[#C8A96B]"
-                    >
-                      <option value="SERVICE_COMPLETED">Servicio realizado</option>
-                      <option value="NO_SHOW_DEDUCTION">Inasistencia</option>
-                    </select>
+                      Esta membresía no tiene sesiones disponibles para descontar en este momento ({statusConfig.label}).
+                    </div>
+                  ) : null}
+                </>
+              ) : (
+                <div className="text-center md:text-left space-y-4 py-2">
+                  <div className="inline-flex items-center gap-2 text-xs font-medium text-[#A39E93]">
+                    <Lock className="w-4 h-4 text-[#C8A96B]" />
+                    <span>Vista pública de verificación</span>
                   </div>
-
-                  <input
-                    type="text"
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    disabled={isDeducting}
-                    placeholder="Nota breve (opcional)"
-                    className="w-full rounded-xl bg-[#090807] border border-[#2C251B] px-2.5 py-1.5 text-[11px] text-white placeholder-[#5A5243] focus:outline-none focus:border-[#C8A96B]"
-                  />
-
+                  <p
+                    className={`text-xs leading-relaxed ${
+                      isLight ? "text-[#5C5549]" : "text-[#9E9A92]"
+                    }`}
+                  >
+                    Para descontar sesiones desde este escáner, iniciá sesión con tu cuenta interna.
+                  </p>
                   <button
                     type="button"
-                    onClick={handleDeductSession}
-                    disabled={isDeducting}
-                    className="w-full min-h-[42px] py-2 px-3 rounded-xl bg-[#6B1D2F] hover:bg-[#8B263E] text-white font-mono text-[11px] font-semibold tracking-wider uppercase transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-lg disabled:opacity-50"
+                    onClick={staffAuth.openLoginModal}
+                    className={`w-full min-h-[48px] py-3 px-4 rounded-2xl border font-mono text-xs font-semibold tracking-[0.14em] uppercase transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg ${
+                      isLight
+                        ? "bg-[#1A1815] hover:bg-[#2B2722] border-[#C6A46C]/50 text-[#F0D9A3]"
+                        : "bg-[#18140E]/90 hover:bg-[#241D14] border-[#D4B475]/55 hover:border-[#F0D9A3] text-[#F0D9A3] hover:text-white"
+                    }`}
                   >
-                    {isDeducting ? (
-                      <Loader2 className="w-4 h-4 animate-spin text-white" />
-                    ) : (
-                      <CircleCheck className="w-4 h-4 text-[#D4B475]" />
-                    )}
-                    <span>{isDeducting ? "Registrando..." : "Descontar sesión ahora"}</span>
+                    <LogIn className="w-4 h-4 text-[#D4B475] shrink-0" />
+                    <span>Iniciar sesión</span>
                   </button>
                 </div>
               )}
             </div>
-          ) : (
-            <div className="pt-2.5 border-t border-[#241E17] text-center space-y-2.5">
-              <div className="flex items-center justify-center gap-1.5 text-[11px] text-[#A39E93]">
-                <Lock className="w-3.5 h-3.5 text-[#C8A96B]" />
-                <span>Vista pública de verificación</span>
-              </div>
-              <p className="text-[10.5px] text-[#8C8270] leading-relaxed">
-                Para descontar sesiones desde este escáner, iniciá sesión con tu cuenta interna.
-              </p>
-              <button
-                type="button"
-                onClick={staffAuth.openLoginModal}
-                className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#18140E] hover:bg-[#241D14] border border-[#D4B475]/55 hover:border-[#F0D9A3] text-[#F0D9A3] hover:text-white font-mono text-[11px] font-semibold tracking-[0.16em] uppercase transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg"
-              >
-                <LogIn className="w-4 h-4 text-[#D4B475] shrink-0" />
-                <span>Iniciar sesión</span>
-              </button>
-            </div>
-          )}
-
-          {/* Quick Links */}
-          <div
-            className={`pt-2 border-t border-[#241E17] ${
-              staff && isStaffOperator(staff.profile.role) && staffMembership ? "grid grid-cols-2 gap-2" : "flex"
-            }`}
-          >
-            {staff && isStaffOperator(staff.profile.role) && staffMembership && (
-              <Link
-                to="/panel-administracion/membresias"
-                search={{ membershipId: staffMembership.id } as any}
-                aria-label="Gestionar membresía en Panel Admin"
-                className="py-2 px-2.5 rounded-xl bg-[#18140E] hover:bg-[#231D14] border border-[#C8A96B]/40 text-[#E8D4A2] font-mono text-[9.5px] tracking-wider uppercase flex items-center justify-center gap-1 transition-colors"
-              >
-                <span>Panel Admin</span>
-                <ArrowRight className="w-3 h-3 shrink-0" />
-              </Link>
-            )}
-
-            <Link
-              to="/membresia/$token"
-              params={{ token }}
-              className="w-full py-2 px-2.5 rounded-xl bg-[#0D0B09] hover:bg-[#15120E] border border-[#262018] text-[#9A8E78] hover:text-[#E8D4A2] font-mono text-[9.5px] tracking-wider uppercase flex items-center justify-center gap-1.5 transition-colors"
-            >
-              <CreditCard className="w-3 h-3 shrink-0" />
-              <span>Ver credencial digital</span>
-            </Link>
           </div>
         </div>
       </div>
 
-      <footer className="text-center text-[9.5px] text-[#443E35] tracking-[0.2em] uppercase pt-3 pb-1 font-mono">
+      <footer
+        className={`text-center text-[10px] tracking-[0.2em] uppercase pt-4 pb-1 font-mono ${
+          isLight ? "text-[#7A7265]" : "text-[#635C50]"
+        }`}
+      >
         <p>© 2026 KANI Barber Studio</p>
       </footer>
 
