@@ -991,7 +991,7 @@ export async function sendRecurringSeriesCancelledNotificationsOnServer(
   if (clientEmail && apiKey && fromEmail) {
     try {
       const subject = notificationSubject(
-        "KANI Barber Studio — Turno fijo cancelado",
+        "[KANI] Turno fijo cancelado",
         getRuntimeEnv("KANI_ENVIRONMENT"),
         getRuntimeEnv("SUPABASE_URL") ?? getRuntimeEnv("VITE_SUPABASE_URL"),
       );
@@ -1030,7 +1030,7 @@ export async function sendRecurringSeriesCancelledNotificationsOnServer(
   if (barberEmail && apiKey && fromEmail) {
     try {
       const subject = notificationSubject(
-        `KANI — Serie fija cancelada (${clientName})`,
+        `[KANI] Serie fija cancelada · ${clientName}`,
         getRuntimeEnv("KANI_ENVIRONMENT"),
         getRuntimeEnv("SUPABASE_URL") ?? getRuntimeEnv("VITE_SUPABASE_URL"),
       );
