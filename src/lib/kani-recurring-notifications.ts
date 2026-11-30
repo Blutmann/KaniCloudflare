@@ -101,7 +101,7 @@ export function formatFriendlyDateEs(ymd: string): string {
 
 /**
  * Construye el correo agrupado de confirmación de turnos recurrentes (FASE 10):
- * Asunto oficial: «KANI Barber Studio — Tus próximos turnos»
+ * Asunto oficial: «[KANI] Tus próximos turnos»
  * Incluye la lista de fechas y horarios generados y el link individual de cancelación para cada ocurrencia.
  */
 export function buildRecurringSeriesGroupedEmail(payload: GroupedSeriesEmailPayload): {
@@ -109,7 +109,7 @@ export function buildRecurringSeriesGroupedEmail(payload: GroupedSeriesEmailPayl
   html: string;
   text: string;
 } {
-  const subject = "KANI Barber Studio — Tus próximos turnos";
+  const subject = "[KANI] Tus próximos turnos";
   const logoUrl = confirmationEmailLogo(payload.appUrl);
   const safeClient = escapeHtml(payload.clientName || "Cliente");
   const safeBarber = escapeHtml(payload.barberName || "Kani Barber Studio");
@@ -246,7 +246,7 @@ export function buildAppointmentReminderEmail(payload: ReminderEmailPayload): {
   html: string;
   text: string;
 } {
-  const subject = "KANI Barber Studio — Recordatorio de tu turno de mañana";
+  const subject = "[KANI] Recordatorio de tu turno de mañana";
   const logoUrl = confirmationEmailLogo(payload.appUrl);
   const cancelUrl = buildCancellationUrl(payload.appointmentId, payload.appUrl);
   const safeClient = escapeHtml(payload.clientName || "Cliente");
@@ -991,7 +991,7 @@ export async function sendRecurringSeriesCancelledNotificationsOnServer(
   if (clientEmail && apiKey && fromEmail) {
     try {
       const subject = notificationSubject(
-        "KANI Barber Studio — Turno fijo cancelado",
+        "[KANI] Turno fijo cancelado",
         getRuntimeEnv("KANI_ENVIRONMENT"),
         getRuntimeEnv("SUPABASE_URL") ?? getRuntimeEnv("VITE_SUPABASE_URL"),
       );
@@ -1030,7 +1030,7 @@ export async function sendRecurringSeriesCancelledNotificationsOnServer(
   if (barberEmail && apiKey && fromEmail) {
     try {
       const subject = notificationSubject(
-        `KANI — Serie fija cancelada (${clientName})`,
+        `[KANI] Serie fija cancelada · ${clientName}`,
         getRuntimeEnv("KANI_ENVIRONMENT"),
         getRuntimeEnv("SUPABASE_URL") ?? getRuntimeEnv("VITE_SUPABASE_URL"),
       );

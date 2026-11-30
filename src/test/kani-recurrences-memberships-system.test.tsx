@@ -542,7 +542,7 @@ describe("FASE 15 — Pruebas integrales de Recurrencias, Membresías, Descuento
         appUrl: "https://kanibarber.com",
       });
 
-      expect(mail.subject).toBe("KANI Barber Studio — Tus próximos turnos");
+      expect(mail.subject).toBe("[KANI] Tus próximos turnos");
       expect(mail.html).toContain("apt-101");
       expect(mail.html).toContain("apt-102");
       expect(mail.html).toContain("Cancelar este turno");
