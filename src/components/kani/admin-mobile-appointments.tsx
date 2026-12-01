@@ -244,20 +244,28 @@ export function AdminMobileAppointments() {
     return () => window.removeEventListener('scroll', updateScrollState);
   }, []);
 
+  const canViewIncomplete = profile.role === 'ADMIN';
   const permittedBarberIds = useMemo(() => new Set(permittedRows.map(barber => barber.id)), [permittedRows]);
   const dateRange = useMemo(() => dateRangeForAppointmentsPreset(datePreset, businessToday, specificDate), [businessToday, datePreset, specificDate]);
-  const dayAppointments = useMemo(() => filterMobileAppointments(appointments, {
-    dateRange,
-    statusFilter: 'ALL',
-    barberFilter,
-    role: profile.role,
-    profileBarberId: profile.barber_id,
-    permittedBarberIds,
-  }), [appointments, barberFilter, dateRange, permittedBarberIds, profile.barber_id, profile.role]);
+  const dayAppointments = useMemo(() => {
+    const scoped = filterMobileAppointments(appointments, {
+      dateRange,
+      statusFilter: 'ALL',
+      barberFilter,
+      role: profile.role,
+      profileBarberId: profile.barber_id,
+      permittedBarberIds,
+    });
+    return canViewIncomplete
+      ? scoped
+      : scoped.filter(appointment => !isIncompleteCheckoutAppointment(appointment));
+  }, [appointments, barberFilter, canViewIncomplete, dateRange, permittedBarberIds, profile.barber_id, profile.role]);
   const filteredAppointments = useMemo(() => {
     if (statusFilter === 'ALL') return dayAppointments;
     if (statusFilter === 'INCOMPLETE') {
-      return dayAppointments.filter(appointment => isIncompleteCheckoutAppointment(appointment));
+      return canViewIncomplete
+        ? dayAppointments.filter(appointment => isIncompleteCheckoutAppointment(appointment))
+        : [];
     }
     if (statusFilter === 'CANCELLED') {
       return dayAppointments.filter(
@@ -268,7 +276,7 @@ export function AdminMobileAppointments() {
       return dayAppointments.filter(appointment => appointment.statusCode === 'CONFIRMED' || (appointment.statusCode as string) === 'COMPLETED');
     }
     return dayAppointments.filter(appointment => appointment.statusCode === statusFilter);
-  }, [dayAppointments, statusFilter]);
+  }, [canViewIncomplete, dayAppointments, statusFilter]);
   const counts = useMemo(() => ({
     ALL: dayAppointments.filter(appointment => !isIncompleteCheckoutAppointment(appointment)).length,
     PENDING: dayAppointments.filter(appointment => appointment.statusCode === 'PENDING').length,
@@ -600,9 +608,11 @@ export function AdminMobileAppointments() {
               onChange={event => setStatusFilter(event.target.value as StatusFilter)}
               className="select-control w-full h-9 px-3 text-xs bg-background border border-border rounded-lg text-foreground focus:outline-none focus:ring-1 focus:ring-foreground/20 min-w-0 max-w-full"
             >
-              {statusFilters.map(filter => (
-                <option key={filter.value} value={filter.value}>{filter.label}</option>
-              ))}
+              {statusFilters
+                .filter(filter => canViewIncomplete || filter.value !== 'INCOMPLETE')
+                .map(filter => (
+                  <option key={filter.value} value={filter.value}>{filter.label}</option>
+                ))}
             </select>
           </div>
           <div className="col-span-1 md:col-span-1 min-w-0">
@@ -701,7 +711,7 @@ export function AdminMobileAppointments() {
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5">
               {statusFilter === 'ALL' ? 'Todos los estados' : statusMeta[statusFilter].label}
-              {statusFilter === 'ALL' && counts.INCOMPLETE > 0
+              {canViewIncomplete && statusFilter === 'ALL' && counts.INCOMPLETE > 0
                 ? ` · ${counts.INCOMPLETE} ${counts.INCOMPLETE === 1 ? 'incompleto' : 'incompletos'}`
                 : ''}
             </p>
