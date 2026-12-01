@@ -14,13 +14,20 @@ const mocks = vi.hoisted(() => ({
   appointments: [] as RealAppointment[],
   refresh: vi.fn().mockResolvedValue(undefined),
   readRealAppointments: vi.fn(),
+  role: "ADMIN" as "ADMIN" | "MANAGER" | "BARBER",
+  barberId: null as string | null,
 }));
 
 vi.mock("@/lib/kani-admin-context", () => ({
   useAdminStaff: () => ({
-    user: { id: "admin-1", email: "admin@kanibarber.com" },
+    user: { id: "staff-1", email: "staff@kanibarber.com" },
     barbers: [{ id: "barber-1", name: "Lautaro" }],
-    profile: { role: "ADMIN", barber_id: null, display_name: "Admin", active: true },
+    profile: {
+      role: mocks.role,
+      barber_id: mocks.barberId,
+      display_name: mocks.role === "ADMIN" ? "Admin" : mocks.role === "MANAGER" ? "Encargado" : "Lautaro",
+      active: true,
+    },
     setIsRefreshing: vi.fn(),
     setRefreshHandler: vi.fn(),
   }),
@@ -169,22 +176,27 @@ describe("Clasificación de estado Incompleto (kani-appointments & kani-mobile-a
   });
 });
 
-describe("Agenda Desktop V2 (agenda.tsx): Incompleto vs Cancelado, filtros, notificaciones y KPI", () => {
+describe("Agenda Desktop V2 (agenda.tsx): Incompleto vs Cancelado, contacto ADMIN y ocultamiento por rol", () => {
   beforeEach(() => {
     window.localStorage?.clear?.();
+    mocks.role = "ADMIN";
+    mocks.barberId = null;
     mocks.appointments = [];
     mocks.refresh.mockClear();
   });
 
   afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
   });
 
-  it("muestra badge Incompleto con motivo legible, oculta pastillas WhatsApp/Email Pendiente y separa filtros Cancelado vs Incompletos", () => {
+  it("ADMIN ve badge Incompleto con motivo, celular y email, oculta pastillas Pendiente y separa filtros Cancelado vs Incompletos", () => {
     const today = businessDateToday();
     const abandoned = makeAppointment({
       id: "apt-abandoned",
       name: "Lucas Abandono",
+      phone: "+54 9 11 5555-1234",
+      email: "lucas.abandono@example.com",
       time: "10:00",
       date: today,
       statusCode: "CANCELLED",
@@ -195,6 +207,8 @@ describe("Agenda Desktop V2 (agenda.tsx): Incompleto vs Cancelado, filtros, noti
     const expired = makeAppointment({
       id: "apt-expired",
       name: "Sofía Expirada",
+      phone: "+54 9 11 4444-9876",
+      email: "sofia.expirada@example.com",
       time: "11:00",
       date: today,
       statusCode: "CANCELLED",
@@ -236,11 +250,18 @@ describe("Agenda Desktop V2 (agenda.tsx): Incompleto vs Cancelado, filtros, noti
     expect(abandonedCard.querySelector(".v2-notif-pill")).toBeNull();
     expect(within(abandonedCard).queryByRole("button", { name: /Cancelar turno/i })).toBeNull();
 
+    // Contacto visible (celular con link WhatsApp + email mailto)
+    const waLink = within(abandonedCard).getByRole("link", { name: /5555[\s-]1234/i });
+    expect(waLink).toHaveAttribute("href", expect.stringContaining("5491155551234"));
+    const mailLink = within(abandonedCard).getByRole("link", { name: "lucas.abandono@example.com" });
+    expect(mailLink).toHaveAttribute("href", "mailto:lucas.abandono@example.com");
+
     // Tarjeta PAYMENT_EXPIRED
     const expiredCard = document.querySelector('[data-appointment-id="apt-expired"]') as HTMLElement;
     expect(expiredCard).not.toBeNull();
     expect(expiredCard.querySelector(".v2-status-incomplete")).toHaveTextContent("Incompleto");
     expect(within(expiredCard).getByText("Sesión de pago vencida (7 min)")).toBeInTheDocument();
+    expect(within(expiredCard).getByRole("link", { name: "sofia.expirada@example.com" })).toBeInTheDocument();
 
     // Tarjeta Cancelado real mantiene badge Cancelado
     const cancelledCard = document.querySelector('[data-appointment-id="apt-cancelled"]') as HTMLElement;
@@ -249,6 +270,7 @@ describe("Agenda Desktop V2 (agenda.tsx): Incompleto vs Cancelado, filtros, noti
 
     // Filtro Cancelado excluye Incompletos
     const statusSelect = screen.getByLabelText("Estado") as HTMLSelectElement;
+    expect(within(statusSelect).getByRole("option", { name: "Incompletos" })).toBeInTheDocument();
     fireEvent.change(statusSelect, { target: { value: "CANCELLED" } });
     expect(document.querySelector('[data-appointment-id="apt-cancelled"]')).not.toBeNull();
     expect(document.querySelector('[data-appointment-id="apt-abandoned"]')).toBeNull();
@@ -262,8 +284,93 @@ describe("Agenda Desktop V2 (agenda.tsx): Incompleto vs Cancelado, filtros, noti
     expect(document.querySelector('[data-appointment-id="apt-confirmed"]')).toBeNull();
   });
 
-  it("V2Home excluye intentos incompletos del contador Turnos del día", () => {
+  it("ADMIN ve celular y email en la tarjeta mobile (isMobileCard) de V2Appointments para registros Incompleto", () => {
     const today = businessDateToday();
+    Object.defineProperty(window, "matchMedia", {
+      writable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: query.includes("max-width: 639px"),
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    });
+
+    mocks.appointments = [
+      makeAppointment({
+        id: "apt-mob-inc",
+        name: "Valentín Mobile",
+        phone: "+54 9 11 3333-7777",
+        email: "valentin@example.com",
+        date: today,
+        time: "15:00",
+        statusCode: "CANCELLED",
+        cancellationReason: "HOLD_ABANDONED",
+        depositPaid: false,
+      }),
+    ];
+
+    render(<V2Appointments />);
+
+    const card = document.querySelector('[data-appointment-id="apt-mob-inc"]') as HTMLElement;
+    expect(card).not.toBeNull();
+    expect(card.className).toContain("v2-appointment--clean-mobile");
+    expect(card.querySelector(".v2-status-incomplete")).toHaveTextContent("Incompleto");
+    expect(within(card).getByRole("link", { name: /3333[\s-]7777/i })).toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: "valentin@example.com" })).toBeInTheDocument();
+    expect(within(card).getByText("Sin notificaciones: no llegó a reservar")).toBeInTheDocument();
+  });
+
+  it("BARBER y MANAGER no ven registros Incompleto ni la opción Incompletos en V2Appointments ni V2Home", () => {
+    const today = businessDateToday();
+    const incompleteApt = makeAppointment({
+      id: "apt-inc-hidden",
+      name: "Oculto Incompleto",
+      date: today,
+      time: "10:00",
+      statusCode: "CANCELLED",
+      cancellationReason: "HOLD_ABANDONED",
+      depositPaid: false,
+    });
+    const confirmedApt = makeAppointment({
+      id: "apt-conf-visible",
+      name: "Visible Confirmado",
+      date: today,
+      time: "11:00",
+      statusCode: "CONFIRMED",
+      depositPaid: true,
+    });
+
+    for (const roleCase of [
+      { role: "BARBER" as const, barberId: "barber-1" },
+      { role: "MANAGER" as const, barberId: null },
+    ]) {
+      mocks.role = roleCase.role;
+      mocks.barberId = roleCase.barberId;
+      mocks.appointments = [incompleteApt, confirmedApt];
+
+      const { unmount } = render(<V2Appointments />);
+      expect(document.querySelector('[data-appointment-id="apt-conf-visible"]')).not.toBeNull();
+      expect(document.querySelector('[data-appointment-id="apt-inc-hidden"]')).toBeNull();
+      const statusSelect = screen.getByLabelText("Estado") as HTMLSelectElement;
+      expect(within(statusSelect).queryByRole("option", { name: "Incompletos" })).toBeNull();
+      unmount();
+
+      const homeRender = render(<V2Home />);
+      const turnosMetric = screen.getByText("Turnos").closest("article");
+      expect(turnosMetric).toHaveTextContent("1");
+      homeRender.unmount();
+    }
+  });
+
+  it("V2Home excluye intentos incompletos del contador Turnos del día para ADMIN", () => {
+    const today = businessDateToday();
+    mocks.role = "ADMIN";
+    mocks.barberId = null;
     mocks.appointments = [
       makeAppointment({ id: "inc-1", date: today, statusCode: "CANCELLED", cancellationReason: "HOLD_ABANDONED", depositPaid: false }),
       makeAppointment({ id: "conf-1", date: today, statusCode: "CONFIRMED", depositPaid: true }),
@@ -276,8 +383,10 @@ describe("Agenda Desktop V2 (agenda.tsx): Incompleto vs Cancelado, filtros, noti
   });
 });
 
-describe("Agenda Mobile (admin-mobile-appointments.tsx): Incompleto, KPIs y filtros", () => {
+describe("Agenda Mobile (admin-mobile-appointments.tsx): ADMIN-only Incompleto, contacto, KPIs y filtros", () => {
   beforeEach(() => {
+    mocks.role = "ADMIN";
+    mocks.barberId = null;
     mocks.readRealAppointments.mockReset();
   });
 
@@ -285,12 +394,14 @@ describe("Agenda Mobile (admin-mobile-appointments.tsx): Incompleto, KPIs y filt
     cleanup();
   });
 
-  it("excluye Incompletos de los contadores Todos/Cancelados, filtra por Incompletos y oculta acciones de envío de mail", async () => {
+  it("ADMIN: excluye Incompletos de Todos/Cancelados, muestra celular y email, filtra por Incompletos y oculta envío de mail", async () => {
     const today = businessDateToday();
     mocks.readRealAppointments.mockResolvedValue([
       makeAppointment({
         id: "m-inc",
         name: "Tomás Incompleto",
+        phone: "+54 9 11 6666-1111",
+        email: "tomas.incompleto@example.com",
         date: today,
         time: "10:00",
         statusCode: "CANCELLED",
@@ -329,10 +440,12 @@ describe("Agenda Mobile (admin-mobile-appointments.tsx): Incompleto, KPIs y filt
     expect(allCard).toHaveTextContent("2");
     expect(cancelledCard).toHaveTextContent("1");
 
-    // Tarjeta Incompleto tiene badge Incompleto, motivo y sin botón Enviar mail
+    // Tarjeta Incompleto tiene badge Incompleto, motivo, celular, email y sin botón Enviar mail
     const incArticle = screen.getByText("Tomás Incompleto").closest("article") as HTMLElement;
     expect(within(incArticle).getByText("Incompleto")).toBeInTheDocument();
     expect(within(incArticle).getByText("Abandonó antes de pagar la seña")).toBeInTheDocument();
+    expect(within(incArticle).getByRole("link", { name: /6666-1111/i })).toBeInTheDocument();
+    expect(within(incArticle).getByRole("link", { name: "tomas.incompleto@example.com" })).toBeInTheDocument();
     expect(within(incArticle).getByText("Sin notificaciones: no llegó a reservar")).toBeInTheDocument();
     expect(within(incArticle).queryByRole("button", { name: /Enviar/i })).toBeNull();
 
@@ -343,9 +456,54 @@ describe("Agenda Mobile (admin-mobile-appointments.tsx): Incompleto, KPIs y filt
 
     // Filtrar por Incompletos en el select muestra solo Tomás Incompleto
     const statusSelect = screen.getByLabelText("Estado") as HTMLSelectElement;
+    expect(within(statusSelect).getByRole("option", { name: "Incompletos" })).toBeInTheDocument();
     fireEvent.change(statusSelect, { target: { value: "INCOMPLETE" } });
     expect(screen.getByText("Tomás Incompleto")).toBeInTheDocument();
     expect(screen.queryByText("Carla Cancelada")).toBeNull();
     expect(screen.queryByText("Mateo Confirmado")).toBeNull();
+  });
+
+  it("BARBER y MANAGER no ven Incompletos, ni la opción Incompletos ni el subtítulo de incompletos en AdminMobileAppointments", async () => {
+    const today = businessDateToday();
+    const list = [
+      makeAppointment({
+        id: "m-inc-hidden",
+        name: "Incompleto Oculto",
+        date: today,
+        time: "10:00",
+        statusCode: "CANCELLED",
+        cancellationReason: "PAYMENT_EXPIRED",
+        depositPaid: false,
+      }),
+      makeAppointment({
+        id: "m-conf-visible",
+        name: "Confirmado Visible",
+        date: today,
+        time: "11:00",
+        statusCode: "CONFIRMED",
+        depositPaid: true,
+      }),
+    ];
+
+    for (const roleCase of [
+      { role: "BARBER" as const, barberId: "barber-1" },
+      { role: "MANAGER" as const, barberId: null },
+    ]) {
+      mocks.role = roleCase.role;
+      mocks.barberId = roleCase.barberId;
+      mocks.readRealAppointments.mockResolvedValue(list);
+
+      const { unmount } = render(<AdminMobileAppointments />);
+
+      await waitFor(() => {
+        expect(screen.getByText("Confirmado Visible")).toBeInTheDocument();
+      });
+
+      expect(screen.queryByText("Incompleto Oculto")).toBeNull();
+      expect(screen.queryByText(/incompleto/i)).toBeNull();
+      const statusSelect = screen.getByLabelText("Estado") as HTMLSelectElement;
+      expect(within(statusSelect).queryByRole("option", { name: "Incompletos" })).toBeNull();
+      unmount();
+    }
   });
 });

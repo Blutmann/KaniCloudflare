@@ -1,5 +1,5 @@
 import { isStaffOperator } from "@/lib/kani-permissions";
-import { formatPhoneWithCountryAndWhatsApp, getWhatsAppDirectSendUrl } from "@/lib/kani-phone";
+import { formatPhoneDisplay, formatPhoneWithCountryAndWhatsApp, getWhatsAppDirectSendUrl } from "@/lib/kani-phone";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
@@ -78,7 +78,11 @@ export function V2Home({
   const staff = useAdminStaff();
   const today = businessDateToday();
   const now = businessTimeNow();
-  const appointments = scopeV2(data.appointments, staff.profile.role, staff.profile.barber_id);
+  const canViewIncomplete = staff.profile.role === "ADMIN";
+  const scopedAppointments = scopeV2(data.appointments, staff.profile.role, staff.profile.barber_id);
+  const appointments = canViewIncomplete
+    ? scopedAppointments
+    : scopedAppointments.filter((a) => !isIncompleteCheckoutAppointment(a));
   const daily = appointments.filter((a) => a.date === today);
   const next = appointments.find(
     (a) =>
@@ -387,6 +391,7 @@ export function V2Appointments({
 
   const isMultiDay = !isInvalidRange && startDate !== endDate;
 
+  const canViewIncomplete = staff.profile.role === "ADMIN";
   const filteredRows = isInvalidRange
     ? []
     : scopeV2(
@@ -397,8 +402,9 @@ export function V2Appointments({
       ).filter((a) => {
         if (a.date < startDate || a.date > endDate) return false;
         const incomplete = isIncompleteCheckoutAppointment(a);
+        if (!canViewIncomplete && incomplete) return false;
         if (status === "ALL") return true;
-        if (status === "INCOMPLETE") return incomplete;
+        if (status === "INCOMPLETE") return canViewIncomplete && incomplete;
         if (status === "CANCELLED") return a.statusCode === "CANCELLED" && !incomplete;
         return a.statusCode === status;
       });
@@ -802,7 +808,7 @@ export function V2Appointments({
             <option value="COMPLETED">Completado</option>
             <option value="NO_SHOW">Inasistencia</option>
             <option value="CANCELLED">Cancelado</option>
-            <option value="INCOMPLETE">Incompletos</option>
+            {canViewIncomplete && <option value="INCOMPLETE">Incompletos</option>}
           </select>
         </AdminFilterCell>
       </AdminFilterPanel>
@@ -833,6 +839,11 @@ export function V2Appointments({
           const isFinished = isAppointmentTemporallyFinished(a);
           const showPastPendingBadge = !isIncomplete && isFinished && a.statusCode === "CONFIRMED";
           const waDirectUrl = getWhatsAppDirectSendUrl(a.phone);
+          const incompletePhoneLabel = a.phone?.trim()
+            ? formatPhoneDisplay(a.phone) || a.phone.trim()
+            : null;
+          const incompleteEmail = a.email?.trim() || null;
+          const hasIncompleteContact = Boolean(isIncomplete && (incompletePhoneLabel || incompleteEmail));
           const canOperate =
             isStaffOperator(staff.profile.role) || a.barberId === staff.profile.barber_id;
           const canCancel =
@@ -941,6 +952,36 @@ export function V2Appointments({
                       </div>
                       {incompleteReasonText && (
                         <p className="v2-incomplete-reason">{incompleteReasonText}</p>
+                      )}
+                      {hasIncompleteContact && (
+                        <div className="v2-incomplete-contact">
+                          {incompletePhoneLabel &&
+                            (waDirectUrl ? (
+                              <a
+                                href={waDirectUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="v2-incomplete-contact-link"
+                                title="Abrir WhatsApp"
+                              >
+                                {incompletePhoneLabel}
+                              </a>
+                            ) : (
+                              <span className="v2-incomplete-contact-text">{incompletePhoneLabel}</span>
+                            ))}
+                          {incompletePhoneLabel && incompleteEmail && (
+                            <span className="v2-app-dot" aria-hidden="true">·</span>
+                          )}
+                          {incompleteEmail && (
+                            <a
+                              href={`mailto:${incompleteEmail}`}
+                              className="v2-incomplete-contact-link"
+                              title={incompleteEmail}
+                            >
+                              {incompleteEmail}
+                            </a>
+                          )}
+                        </div>
                       )}
                     </div>
 
@@ -1093,6 +1134,37 @@ export function V2Appointments({
 
                 {incompleteReasonText && (
                   <p className="v2-incomplete-reason">{incompleteReasonText}</p>
+                )}
+
+                {hasIncompleteContact && (
+                  <div className="v2-incomplete-contact">
+                    {incompletePhoneLabel &&
+                      (waDirectUrl ? (
+                        <a
+                          href={waDirectUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="v2-incomplete-contact-link"
+                          title="Abrir WhatsApp"
+                        >
+                          {incompletePhoneLabel}
+                        </a>
+                      ) : (
+                        <span className="v2-incomplete-contact-text">{incompletePhoneLabel}</span>
+                      ))}
+                    {incompletePhoneLabel && incompleteEmail && (
+                      <span className="v2-app-dot" aria-hidden="true">·</span>
+                    )}
+                    {incompleteEmail && (
+                      <a
+                        href={`mailto:${incompleteEmail}`}
+                        className="v2-incomplete-contact-link"
+                        title={incompleteEmail}
+                      >
+                        {incompleteEmail}
+                      </a>
+                    )}
+                  </div>
                 )}
 
                 {/* Fila 4: Diagnóstico compacto y accesible de notificaciones */}
