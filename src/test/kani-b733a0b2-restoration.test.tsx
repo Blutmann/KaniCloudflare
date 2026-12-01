@@ -23,17 +23,17 @@ describe("KANI — Restauración Integral b733a0b2", () => {
     ],
   };
 
-  it("1. Reglas comerciales exactas de b733a0b2: 4 servicios = 20% OFF ($80.000 ARS)", () => {
-    // 4 cortes a $25.000 = $100.000 subtotal -> 20% desc ($20.000) -> $80.000 total
+  it("1. Reglas comerciales exactas de b733a0b2: 4 servicios = 15% OFF ($85.000 ARS)", () => {
+    // 4 cortes a $25.000 = $100.000 subtotal -> 15% desc ($15.000) -> $85.000 total
     const pricing4 = calculateMembershipPricing(4, [
       { serviceName: "Corte", quantity: 4, unitPriceArs: 25000 },
     ]);
 
     expect(pricing4.packageSize).toBe(4);
-    expect(pricing4.discountPercent).toBe(20);
+    expect(pricing4.discountPercent).toBe(15);
     expect(pricing4.subtotalArs).toBe(100000);
-    expect(pricing4.discountAmountArs).toBe(20000);
-    expect(pricing4.totalPriceArs).toBe(80000);
+    expect(pricing4.discountAmountArs).toBe(15000);
+    expect(pricing4.totalPriceArs).toBe(85000);
     expect(pricing4.isValidComposition).toBe(true);
   });
 

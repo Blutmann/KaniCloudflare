@@ -63,17 +63,17 @@ describe("V12.47.18 — Definitive Prices, Homogeneous Memberships, Manual Rows 
     }) as typeof fetch;
   });
 
-  it("1. Definitive centralized prices match $25.000 (Corte), $15.000 (Barba), and $30.000 (Corte y barba)", () => {
-    expect(services.find((s) => s.id === "corte")?.price).toBe(25000);
+  it("1. Definitive centralized prices match $28.000 (Corte), $15.000 (Barba), and $33.000 (Corte y barba)", () => {
+    expect(services.find((s) => s.id === "corte")?.price).toBe(28000);
     expect(services.find((s) => s.id === "barba")?.price).toBe(15000);
-    expect(services.find((s) => s.id === "corte-barba")?.price).toBe(30000);
+    expect(services.find((s) => s.id === "corte-barba")?.price).toBe(33000);
 
-    expect(MEMBERSHIP_SERVICE_PRICES_ARS.Corte).toBe(25000);
+    expect(MEMBERSHIP_SERVICE_PRICES_ARS.Corte).toBe(28000);
     expect(MEMBERSHIP_SERVICE_PRICES_ARS.Barba).toBe(15000);
-    expect(MEMBERSHIP_SERVICE_PRICES_ARS["Corte y barba"]).toBe(30000);
+    expect(MEMBERSHIP_SERVICE_PRICES_ARS["Corte y barba"]).toBe(33000);
   });
 
-  it("2. Homogeneous membership packages compute 4-session totals with 20% discount using definitive prices", () => {
+  it("2. Homogeneous membership packages compute 4-session totals with 15% discount using definitive prices", () => {
     expect(HOMOGENEOUS_MEMBERSHIP_PACKAGES.map((p) => p.label)).toEqual([
       "4 cortes",
       "4 barbas",
@@ -81,27 +81,27 @@ describe("V12.47.18 — Definitive Prices, Homogeneous Memberships, Manual Rows 
     ]);
 
     const cortes = buildHomogeneousMembershipPricing("CORTE_4");
-    expect(cortes.subtotalArs).toBe(100000);
-    expect(cortes.discountPercent).toBe(20);
-    expect(cortes.discountAmountArs).toBe(20000);
-    expect(cortes.totalPriceArs).toBe(80000);
+    expect(cortes.subtotalArs).toBe(112000);
+    expect(cortes.discountPercent).toBe(15);
+    expect(cortes.discountAmountArs).toBe(16800);
+    expect(cortes.totalPriceArs).toBe(95200);
     expect(cortes.items).toHaveLength(1);
-    expect(cortes.items[0]).toMatchObject({ serviceName: "Corte", quantity: 4, unitPriceArs: 25000 });
+    expect(cortes.items[0]).toMatchObject({ serviceName: "Corte", quantity: 4, unitPriceArs: 28000 });
 
     const barbas = buildHomogeneousMembershipPricing("BARBA_4");
     expect(barbas.subtotalArs).toBe(60000);
-    expect(barbas.discountAmountArs).toBe(12000);
-    expect(barbas.totalPriceArs).toBe(48000);
+    expect(barbas.discountAmountArs).toBe(9000);
+    expect(barbas.totalPriceArs).toBe(51000);
     expect(barbas.items[0]).toMatchObject({ serviceName: "Barba", quantity: 4, unitPriceArs: 15000 });
 
     const combo = buildHomogeneousMembershipPricing("CORTE_BARBA_4");
-    expect(combo.subtotalArs).toBe(120000);
-    expect(combo.discountAmountArs).toBe(24000);
-    expect(combo.totalPriceArs).toBe(96000);
+    expect(combo.subtotalArs).toBe(132000);
+    expect(combo.discountAmountArs).toBe(19800);
+    expect(combo.totalPriceArs).toBe(112200);
     expect(combo.items[0]).toMatchObject({
       serviceName: "Corte y barba",
       quantity: 4,
-      unitPriceArs: 30000,
+      unitPriceArs: 33000,
     });
   });
 
@@ -112,7 +112,7 @@ describe("V12.47.18 — Definitive Prices, Homogeneous Memberships, Manual Rows 
     ]);
     expect(historicalMixed.isValidComposition).toBe(true);
     expect(historicalMixed.subtotalArs).toBe(88000);
-    expect(historicalMixed.totalPriceArs).toBe(70400);
+    expect(historicalMixed.totalPriceArs).toBe(74800);
   });
 
   it("4. Nuevo turno manual organizes 2-col rows as Barbero|Servicio, Hora inicio|Hora fin, Fecha|Importe with persistent footer", () => {

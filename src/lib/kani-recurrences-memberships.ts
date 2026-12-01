@@ -293,7 +293,7 @@ export function calculateMembershipPricing(
     throw new Error("El paquete de membresía debe ser de 4 o 10 servicios.");
   }
 
-  const discountPercent: 20 | 30 = packageSize === 4 ? 20 : 30;
+  const discountPercent: 15 | 30 = packageSize === 4 ? 15 : 30;
   const planName = packageSize === 4 ? "Membresía 4 servicios" : "Membresía 10 servicios";
 
   let totalQuantity = 0;

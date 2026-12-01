@@ -274,18 +274,18 @@ describe("FASE 15 — Pruebas integrales de Recurrencias, Membresías, Descuento
   });
 
   describe("3. Membresías prepagadas (4 y 10 servicios), pagos, consumos, reintegros y agotamiento", () => {
-    it("calcula con exactitud entera en ARS el 20% (4 servicios) y 30% (10 servicios) y valida la suma", () => {
+    it("calcula con exactitud entera en ARS el 15% (4 servicios) y 30% (10 servicios) y valida la suma", () => {
       // Membresía 4 servicios: 2 Cortes ($25.000 c/u) + 2 Corte y barba ($28.000 c/u) = $106.000
-      // 20% descuento = $21.200 -> Total final = $84.800
+      // 15% descuento = $15.900 -> Total final = $90.100
       const calc4 = calculateMembershipPricing(4, [
         { serviceName: "Corte", quantity: 2, unitPriceArs: 25000 },
         { serviceName: "Corte y barba", quantity: 2, unitPriceArs: 28000 },
       ]);
       expect(calc4.isValidComposition).toBe(true);
       expect(calc4.subtotalArs).toBe(106000);
-      expect(calc4.discountPercent).toBe(20);
-      expect(calc4.discountAmountArs).toBe(21200);
-      expect(calc4.totalPriceArs).toBe(84800);
+      expect(calc4.discountPercent).toBe(15);
+      expect(calc4.discountAmountArs).toBe(15900);
+      expect(calc4.totalPriceArs).toBe(90100);
 
       // Membresía 10 servicios: 10 Cortes ($25.000 c/u) = $250.000
       // 30% descuento = $75.000 -> Total final = $175.000
