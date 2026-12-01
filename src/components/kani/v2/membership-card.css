@@ -847,4 +847,80 @@ html[data-theme="dark"] .kani-mconfirm-overlay,
   font-weight: 600 !important;
 }
 
+.kani-mconfirm-checkbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--muted) 42%, transparent);
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.kani-mconfirm-checkbox-row:has(.kani-mconfirm-checkbox:focus-visible) {
+  outline: 2px solid var(--gold, #c9a15d);
+  outline-offset: 2px;
+}
+
+.kani-mconfirm-checkbox {
+  width: 18px !important;
+  height: 18px !important;
+  min-width: 18px !important;
+  min-height: 18px !important;
+  max-width: 18px !important;
+  max-height: 18px !important;
+  margin: 2px 0 0 0 !important;
+  padding: 0 !important;
+  flex: 0 0 18px !important;
+  accent-color: var(--gold, #c9a15d);
+  cursor: pointer;
+}
+
+.kani-mconfirm-checkbox-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.kani-mconfirm-checkbox-title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--foreground);
+}
+
+.kani-mconfirm-checkbox-meta {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.kani-mconfirm-checkbox-help {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--muted-foreground);
+}
+
+.kani-mconfirm-checkbox-note {
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: #b45309;
+  margin-top: 2px;
+}
+
+html[data-theme="dark"] .kani-mconfirm-checkbox-note,
+.dark .kani-mconfirm-checkbox-note {
+  color: #fbbf24;
+}
+
 
