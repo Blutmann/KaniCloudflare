@@ -2004,30 +2004,140 @@ export async function regenerateMembershipPublicToken(
 
 export async function deleteClientMembership(
   membershipId: string,
-  staff: StaffContext,
-): Promise<{ success: boolean }> {
+  staff: AuthenticatedStaff,
+  options?: { deletePayment?: boolean },
+): Promise<{ success: boolean; deleted: boolean; paymentDeleted: boolean }> {
   if (staff.profile.role !== "ADMIN") {
     throw new Error("Solo un administrador puede eliminar membresías.");
   }
-  const cleanId = membershipId.trim();
+  const cleanId = (membershipId || "").trim();
   if (!cleanId) {
     throw new Error("ID de membresía inválido.");
   }
 
-  if (isSupabaseConfigured()) {
-    const supabase = getSupabaseClient();
-    const { error } = await supabase
-      .from("client_memberships")
-      .delete()
-      .eq("id", cleanId);
-    if (error) {
-      throw new Error(error.message || "No se pudo eliminar la membresía.");
-    }
-    notifyActivityChanged();
-    return { success: true };
-  }
+  const deletePayment = Boolean(options?.deletePayment);
+  const fallbackRecord = fallbackMembershipsStore.get(cleanId);
 
-  fallbackMembershipsStore.delete(cleanId);
-  notifyActivityChanged();
-  return { success: true };
+  const isMissingRpcError = (err: any): boolean => {
+    const code = String(err?.code || "");
+    const msg = String(err?.message || err || "");
+    return (
+      code === "PGRST202" ||
+      msg.includes("PGRST202") ||
+      (msg.includes("admin_delete_client_membership") &&
+        /(could not find|does not exist|not found)/i.test(msg))
+    );
+  };
+
+  try {
+    let shouldFallbackToDirectDelete = true;
+
+    if (typeof (supabase as any)?.rpc === "function") {
+      const rpcRes = await (supabase.rpc as any)("admin_delete_client_membership", {
+        p_membership_id: cleanId,
+        p_delete_payment: deletePayment,
+      });
+
+      if (rpcRes && !rpcRes.error && (rpcRes.data?.deleted || rpcRes.data?.success)) {
+        fallbackMembershipsStore.delete(cleanId);
+        notifyActivityChanged();
+        return {
+          success: true,
+          deleted: true,
+          paymentDeleted: Boolean(rpcRes.data?.payment_deleted),
+        };
+      }
+
+      if (rpcRes?.error) {
+        if (!isMissingRpcError(rpcRes.error)) {
+          if (fallbackRecord && /offline/i.test(String(rpcRes.error.message || ""))) {
+            fallbackMembershipsStore.delete(cleanId);
+            notifyActivityChanged();
+            return {
+              success: true,
+              deleted: true,
+              paymentDeleted: deletePayment && Boolean(fallbackRecord.paymentId),
+            };
+          }
+          throw new Error(rpcRes.error.message || "No se pudo eliminar la membresía.");
+        }
+      } else if (rpcRes?.data) {
+        shouldFallbackToDirectDelete = false;
+      }
+    }
+
+    if (shouldFallbackToDirectDelete) {
+      const deleteQuery = (supabase as any)
+        .from("client_memberships")
+        .delete()
+        .eq("id", cleanId);
+
+      const result =
+        typeof deleteQuery?.select === "function"
+          ? await deleteQuery.select("id, payment_id")
+          : await deleteQuery;
+
+      const error = result?.error ?? null;
+      const deletedRows = result?.data;
+
+      if (error) {
+        if (fallbackRecord) {
+          fallbackMembershipsStore.delete(cleanId);
+          notifyActivityChanged();
+          return {
+            success: true,
+            deleted: true,
+            paymentDeleted: deletePayment && Boolean(fallbackRecord.paymentId),
+          };
+        }
+        throw new Error(error.message || "No se pudo eliminar la membresía.");
+      }
+
+      if (Array.isArray(deletedRows) && deletedRows.length === 0) {
+        if (fallbackRecord) {
+          fallbackMembershipsStore.delete(cleanId);
+          notifyActivityChanged();
+          return {
+            success: true,
+            deleted: true,
+            paymentDeleted: deletePayment && Boolean(fallbackRecord.paymentId),
+          };
+        }
+        throw new Error("No se encontró la membresía o no tenés permisos para eliminarla.");
+      }
+
+      let paymentDeleted = false;
+      const deletedPaymentId = Array.isArray(deletedRows)
+        ? deletedRows[0]?.payment_id
+        : null;
+      if (deletePayment && deletedPaymentId) {
+        const payRes = await (supabase as any)
+          .from("service_payments")
+          .delete()
+          .eq("id", deletedPaymentId);
+        if (!payRes?.error) {
+          paymentDeleted = true;
+        }
+      }
+
+      fallbackMembershipsStore.delete(cleanId);
+      notifyActivityChanged();
+      return { success: true, deleted: true, paymentDeleted };
+    }
+
+    throw new Error("No se pudo eliminar la membresía.");
+  } catch (err: any) {
+    if (fallbackRecord && (isMissingRpcError(err) || /offline/i.test(String(err?.message || err || "")))) {
+      fallbackMembershipsStore.delete(cleanId);
+      notifyActivityChanged();
+      return {
+        success: true,
+        deleted: true,
+        paymentDeleted: deletePayment && Boolean(fallbackRecord.paymentId),
+      };
+    }
+    throw err instanceof Error
+      ? err
+      : new Error(String(err?.message || err || "No se pudo eliminar la membresía."));
+  }
 }
