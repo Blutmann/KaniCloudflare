@@ -5981,3 +5981,91 @@ html[data-theme] body[data-lg-admin="true"] .v2-quick-amount-input-wrap > input 
 html[data-theme] body[data-lg-admin="true"] .v2-client-quick-search.v2-search > input[type="text"] {
   padding-left: 38px !important;
 }
+
+/* Modal Generar código — 2x2 compacto en mobile/desktop, 740px desktop + check condicional restrictToBookingDate */
+html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-modal-shell.kani-dcreate-dialog .kani-modal-body.kani-dcreate-body {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  padding: 10px 14px !important;
+}
+
+html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-modal-shell.kani-dcreate-dialog .kani-dcreate-benefit-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+}
+
+html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-modal-shell.kani-dcreate-dialog .kani-dcreate-benefit-option {
+  min-height: 44px !important;
+  padding: 7px 9px !important;
+}
+
+html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-modal-shell.kani-dcreate-dialog .kani-dcreate-validity-panel,
+html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-modal-shell.kani-dvalidity-dialog .kani-dcreate-validity-panel {
+  padding: 8px 10px !important;
+}
+
+@media (max-width: 639px) {
+  html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-modal-shell.kani-dvalidity-dialog .kani-modal-body {
+    padding: 10px 14px !important;
+    gap: 10px !important;
+  }
+}
+
+@media (min-width: 640px) {
+  html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [data-slot="dialog-content"].kani-modal-shell.kani-dcreate-dialog {
+    --kani-modal-max-w: 740px;
+    width: min(740px, calc(var(--kani-vv-width, 100vw) - max(var(--kani-modal-gutter-x, 22px), env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px)))) !important;
+    max-width: min(740px, calc(var(--kani-vv-width, 100vw) - max(var(--kani-modal-gutter-x, 22px), env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px)))) !important;
+  }
+
+  html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-modal-shell.kani-dcreate-dialog .kani-modal-body.kani-dcreate-body {
+    gap: 10px !important;
+    padding: 12px 18px !important;
+  }
+
+  html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-modal-shell.kani-dcreate-dialog .kani-dcreate-benefit-grid {
+    gap: 8px !important;
+  }
+
+  html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-modal-shell.kani-dcreate-dialog .kani-dcreate-code-note-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+  }
+}
+
+html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-modal-shell .kani-modal-body .kani-dcreate-scope-toggle {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 10px !important;
+  min-height: 44px !important;
+  padding: 6px 10px !important;
+  border-radius: 12px !important;
+  border: 1px solid var(--lga-border) !important;
+  background: var(--lga-glass-subtle, rgba(255, 255, 255, 0.04)) !important;
+  cursor: pointer !important;
+  box-sizing: border-box !important;
+}
+
+html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-modal-shell .kani-modal-body .kani-dcreate-scope-toggle:has(.kani-dcreate-scope-checkbox:focus-visible) {
+  border-color: var(--lga-border-accent, var(--gold, #c9a15d)) !important;
+  box-shadow: 0 0 0 3px rgba(200, 169, 107, 0.22) !important;
+}
+
+html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-modal-shell .kani-modal-body input[type="checkbox"].kani-dcreate-scope-checkbox {
+  width: 18px !important;
+  height: 18px !important;
+  min-width: 18px !important;
+  min-height: 18px !important;
+  max-width: 18px !important;
+  max-height: 18px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  flex: 0 0 18px !important;
+  accent-color: var(--gold, #c9a15d) !important;
+  cursor: pointer !important;
+}
+

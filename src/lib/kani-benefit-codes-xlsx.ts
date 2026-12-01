@@ -2,7 +2,7 @@ import {
   BENEFIT_TYPE_DEFINITIONS,
   BENEFIT_USAGE_MODE_DEFINITIONS,
   DEFAULT_LIMITED_USE_MAX_USES,
-  formatBuenosAiresDate,
+  formatBenefitCodeValidityLabel,
   formatBuenosAiresDateTime,
   getBuenosAiresTodayDateString,
   type BenefitCodeItem,
@@ -60,15 +60,7 @@ function formatBenefitLabel(type: BenefitCodeType): string {
 }
 
 function formatValidityLabel(item: BenefitCodeItem): string {
-  if (item.status === 'SCHEDULED' && item.validFrom) {
-    return item.validUntil
-      ? `Desde ${formatBuenosAiresDate(item.validFrom)} · Hasta ${formatBuenosAiresDate(item.validUntil)}`
-      : `Desde ${formatBuenosAiresDate(item.validFrom)}`;
-  }
-  if (item.validityType === 'NO_EXPIRATION' || !item.validUntil) {
-    return 'Sin vencimiento';
-  }
-  return `Hasta ${formatBuenosAiresDate(item.validUntil)}`;
+  return formatBenefitCodeValidityLabel(item);
 }
 
 export function buildBenefitCodesExportFilename(todayYmd?: string): string {

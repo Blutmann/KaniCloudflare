@@ -231,7 +231,7 @@ describe('Kani — Navegación y permisos BARBER', () => {
     expect(screen.getByText('Inactivo')).toBeTruthy();
     expect(screen.getByText('10% de descuento')).toBeTruthy();
     expect(screen.getByText('50% de descuento')).toBeTruthy();
-    expect(screen.getByText('Hasta 31/12/2026')).toBeTruthy();
+    expect(screen.getByText('Para reservar hasta 31/12/2026')).toBeTruthy();
 
     // Same client used KANI10 twice (cancelled one excluded): 2 utilizaciones, 1 cliente
     expect(screen.getByText('2 utilizaciones')).toBeTruthy();
