@@ -143,10 +143,10 @@ describe('KANI Barber Studio — Incorporación de Franco como cuarto barbero', 
       expect(corteSlots).toContain('19:15');
       expect(corteSlots).not.toContain('19:30'); // 19:30 + 45m = 20:15 > 20:00
 
-      // Corte y barba (60 min): puede iniciar a las 19:00 (termina 20:00), pero NO a las 19:15 (terminaría 20:15)
+      // Corte y barba (45 min): puede iniciar a las 19:15 (termina 20:00), pero NO a las 19:30 (terminaría 20:15)
       const cbSlots = availableSlots('corte-barba', 'Franco', saturdayDate, [], availability);
-      expect(cbSlots).toContain('19:00');
-      expect(cbSlots).not.toContain('19:15');
+      expect(cbSlots).toContain('19:15');
+      expect(cbSlots).not.toContain('19:30');
 
       // Barba (30 min): puede iniciar a las 19:30 (termina 20:00)
       const barbaSlots = availableSlots('barba', 'Franco', saturdayDate, [], availability);
