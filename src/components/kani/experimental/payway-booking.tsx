@@ -865,7 +865,9 @@ export function PaywayBooking({
       } catch (err: any) {
         const rawMsg = err?.message || '';
         let friendlyMsg = 'No pudimos confirmar tu reserva. Tus datos no se perdieron.';
-        if (rawMsg.includes('BENEFIT_CODE_ALREADY_CONSUMED') || rawMsg.includes('ya fue utilizado')) {
+        if (rawMsg.includes('BENEFIT_CODE_OUT_OF_BOOKING_WINDOW')) {
+          friendlyMsg = mapBenefitErrorMessage(rawMsg);
+        } else if (rawMsg.includes('BENEFIT_CODE_ALREADY_CONSUMED') || rawMsg.includes('ya fue utilizado')) {
           friendlyMsg = 'Este código de beneficio ya fue utilizado.';
         } else if (rawMsg.includes('BENEFIT_CODE_DISABLED') || rawMsg.includes('desactivado')) {
           friendlyMsg = 'Este código de beneficio ha sido desactivado.';
@@ -1045,9 +1047,11 @@ export function PaywayBooking({
 
           const rawErr = orderRes?.error || 'ORDER_CREATION_FAILED';
           const detail =
-            rawErr === 'BENEFIT_CODE_LOCKED_OR_INVALID' || rawErr === 'BENEFIT_CODE_NOT_FOUND'
-              ? 'No pudimos aplicar el código de beneficio. Revisalo o intentá nuevamente.'
-              : 'No pudimos iniciar el pago con Mercado Pago. Tus datos no se perdieron. Podés volver a intentarlo.';
+            rawErr.includes('BENEFIT_CODE_OUT_OF_BOOKING_WINDOW')
+              ? mapBenefitErrorMessage(rawErr)
+              : rawErr === 'BENEFIT_CODE_LOCKED_OR_INVALID' || rawErr === 'BENEFIT_CODE_NOT_FOUND'
+                ? 'No pudimos aplicar el código de beneficio. Revisalo o intentá nuevamente.'
+                : 'No pudimos iniciar el pago con Mercado Pago. Tus datos no se perdieron. Podés volver a intentarlo.';
           setResult({ state: 'unavailable', message: detail });
           setSmartError({
             kind: 'prepare',
@@ -1177,6 +1181,7 @@ export function PaywayBooking({
           code: cleanCode,
           serviceName: activeDraft.serviceName,
           barber: activeDraft.barber,
+          ...(activeDraft.date ? { bookingDate: activeDraft.date } : {}),
         },
       });
       if (!quote.valid) {
@@ -1876,7 +1881,7 @@ export function PaywayBooking({
                           </Button>
                         </div>
                         {modalDiscountError && (
-                          <p className="payway-discount-retry-error" role="alert">
+                          <p className="payway-discount-retry-error" role="alert" aria-live="polite">
                             {modalDiscountError}
                           </p>
                         )}

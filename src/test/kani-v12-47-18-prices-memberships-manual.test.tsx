@@ -141,7 +141,7 @@ describe("V12.47.18 — Definitive Prices, Homogeneous Memberships, Manual Rows 
     expect(html.indexOf("Fecha")).toBeLessThan(html.indexOf("Importe"));
   });
 
-  it("5. Generar código de descuento removes Nota interna, hides mobile title icon, and enforces 44x44px close button", async () => {
+  it("5. Generar código de descuento renders Código personalizado + Nota interna, hides mobile title icon, and enforces 44x44px close button", async () => {
     render(<BenefitCodesAdminSection />);
     fireEvent.click(screen.getAllByRole("button", { name: /generar código/i })[0]);
 
@@ -149,7 +149,7 @@ describe("V12.47.18 — Definitive Prices, Homogeneous Memberships, Manual Rows 
       expect(screen.getByRole("heading", { name: /^generar código$/i })).toBeInTheDocument();
     });
 
-    expect(screen.queryByLabelText(/nota interna/i)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/nota interna/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/código personalizado/i)).toBeInTheDocument();
 
     const stylesCss = fs.readFileSync(path.resolve(__dirname, "../styles.css"), "utf-8");

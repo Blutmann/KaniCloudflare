@@ -11,6 +11,7 @@ import {
   type BenefitQuote,
   type BenefitUsageMode,
   type BenefitValidityType,
+  BENEFIT_CODE_OUT_OF_BOOKING_WINDOW,
   DEFAULT_LIMITED_USE_MAX_USES,
   calculateBenefitAmounts,
   calculateValidityDates,
@@ -18,6 +19,7 @@ import {
   generateBenefitCodeString,
   isValidBenefitCodeFormat,
   normalizeBenefitCode,
+  validateBookingDateAgainstCodeValidity,
 } from './kani-benefit-codes';
 import { formatServiceName } from './kani-model';
 
@@ -32,6 +34,7 @@ export interface BenefitCodeEmbeddedMeta {
   validUntil?: string | null;
   validityDurationValue?: number | null;
   validityDurationUnit?: BenefitDurationUnit | null;
+  restrictToBookingDate?: boolean;
   timesUsed?: number;
   deletedAt?: string | null;
   deletedByUserId?: string | null;
@@ -127,6 +130,18 @@ export function normalizeBenefitCodeRow(
     raw?.validity_duration_unit ??
     meta?.validityDurationUnit ??
     null;
+
+  const rawRestrictToBookingDate =
+    typeof raw?.restrictToBookingDate === 'boolean'
+      ? raw.restrictToBookingDate
+      : typeof raw?.restrict_to_booking_date === 'boolean'
+        ? raw.restrict_to_booking_date
+        : typeof meta?.restrictToBookingDate === 'boolean'
+          ? meta.restrictToBookingDate
+          : false;
+
+  const restrictToBookingDate: boolean =
+    validityType === 'NO_EXPIRATION' ? false : Boolean(rawRestrictToBookingDate);
 
   const deletedAt: string | null =
     raw?.deletedAt ??
@@ -249,6 +264,8 @@ export function normalizeBenefitCodeRow(
     validity_duration_value: validityDurationValue,
     validityDurationUnit,
     validity_duration_unit: validityDurationUnit,
+    restrictToBookingDate,
+    restrict_to_booking_date: restrictToBookingDate,
     timesUsed,
     times_used: timesUsed,
     internalNote: cleanNote,
@@ -635,6 +652,7 @@ export async function adminCreateBenefitCode(params: {
   endDate?: string;
   durationValue?: number;
   durationUnit?: BenefitDurationUnit;
+  restrictToBookingDate?: boolean;
   token?: string;
 }): Promise<BenefitCodeItem> {
   const { supabase } = await assertAdminSession(params.token);
@@ -658,6 +676,12 @@ export async function adminCreateBenefitCode(params: {
         ? 1
         : null;
   const validityType = params.validityType || 'NO_EXPIRATION';
+  const restrictToBookingDate: boolean =
+    validityType === 'NO_EXPIRATION'
+      ? false
+      : params.restrictToBookingDate !== undefined
+        ? Boolean(params.restrictToBookingDate)
+        : true;
 
   const dates = calculateValidityDates({
     validityType,
@@ -679,6 +703,7 @@ export async function adminCreateBenefitCode(params: {
     validUntil: dates.validUntilIso,
     validityDurationValue: params.durationValue ?? null,
     validityDurationUnit: params.durationUnit ?? null,
+    restrictToBookingDate,
     timesUsed: 0,
     deletedAt: null,
   };
@@ -697,10 +722,25 @@ export async function adminCreateBenefitCode(params: {
     p_duration_unit: params.durationUnit || null,
   };
 
-  let res = await supabase.rpc(
-    'admin_create_benefit_code',
-    usageMode === 'LIMITED_USE' ? { ...baseRpcParams, p_max_uses: maxUses } : baseRpcParams
-  );
+  const firstAttemptParams: Record<string, any> = {
+    ...baseRpcParams,
+    ...(usageMode === 'LIMITED_USE' ? { p_max_uses: maxUses } : {}),
+    ...(restrictToBookingDate ? { p_restrict_to_booking_date: true } : {}),
+  };
+
+  let res = await supabase.rpc('admin_create_benefit_code', firstAttemptParams);
+
+  // Fallback: if 11-param restrict_to_booking_date signature isn't migrated yet on remote DB,
+  // retry without p_restrict_to_booking_date and persist restrictToBookingDate in internal_note metadata.
+  if (res.error && restrictToBookingDate && isSchemaCacheMissingError(res.error)) {
+    console.warn('[Kani Benefit Codes] restrict_to_booking_date RPC not yet available in schema cache, falling back to metadata-backed note:', res.error.message);
+    res = await supabase.rpc(
+      'admin_create_benefit_code',
+      usageMode === 'LIMITED_USE'
+        ? { ...baseRpcParams, p_internal_note: noteWithMeta, p_max_uses: maxUses }
+        : { ...baseRpcParams, p_internal_note: noteWithMeta }
+    );
+  }
 
   // Fallback: if 10-param LIMITED_USE signature isn't migrated yet on remote DB,
   // persist LIMITED_USE + maxUses inside internal_note metadata on top of REUSABLE/legacy RPC.
@@ -718,7 +758,7 @@ export async function adminCreateBenefitCode(params: {
   }
 
   // Fallback: If PostgREST has the legacy 3-param signature in schema cache,
-  // explicitly persist expansion metadata (usageMode + maxUses + validity) inside internal_note.
+  // explicitly persist expansion metadata (usageMode + maxUses + validity + restrictToBookingDate) inside internal_note.
   if (res.error && isSchemaCacheMissingError(res.error)) {
     console.warn('[Kani Benefit Codes] 9-param admin_create_benefit_code not found, retrying 3-param legacy signature:', res.error.message);
     res = await supabase.rpc('admin_create_benefit_code', {
@@ -736,8 +776,14 @@ export async function adminCreateBenefitCode(params: {
   let rawItem = (res.data as any) || {};
   const persistedMeta = parseInternalNoteMetadata(rawItem.internal_note ?? rawItem.internalNote).meta;
   const persistedUsageMode = rawItem.usage_mode || rawItem.usageMode || persistedMeta?.usageMode;
+  const persistedRestrict =
+    typeof rawItem.restrict_to_booking_date === 'boolean'
+      ? rawItem.restrict_to_booking_date
+      : typeof rawItem.restrictToBookingDate === 'boolean'
+        ? rawItem.restrictToBookingDate
+        : persistedMeta?.restrictToBookingDate;
 
-  if (rawItem.id && persistedUsageMode !== usageMode) {
+  if (rawItem.id && (persistedUsageMode !== usageMode || (restrictToBookingDate && persistedRestrict !== true))) {
     try {
       const db = await createPaymentSupabaseClient();
       if (db && typeof db.from === 'function') {
@@ -769,6 +815,12 @@ export async function adminCreateBenefitCode(params: {
     valid_until: rawItem.valid_until ?? dates.validUntilIso,
     validity_duration_value: rawItem.validity_duration_value ?? params.durationValue ?? null,
     validity_duration_unit: rawItem.validity_duration_unit ?? params.durationUnit ?? null,
+    restrict_to_booking_date:
+      typeof rawItem.restrict_to_booking_date === 'boolean'
+        ? rawItem.restrict_to_booking_date
+        : typeof persistedMeta?.restrictToBookingDate === 'boolean'
+          ? persistedMeta.restrictToBookingDate
+          : restrictToBookingDate,
     times_used: rawItem.times_used ?? 0,
     deleted_at: rawItem.deleted_at || null,
     usages: rawItem.usages || [],
@@ -792,6 +844,7 @@ export async function adminCreateBenefitCodesBatch(params: {
   endDate?: string;
   durationValue?: number;
   durationUnit?: BenefitDurationUnit;
+  restrictToBookingDate?: boolean;
   token?: string;
 }): Promise<BenefitCodeItem[]> {
   if (params.batchCount !== 1 && params.batchCount !== 5 && params.batchCount !== 10) {
@@ -810,6 +863,7 @@ export async function adminCreateBenefitCodesBatch(params: {
       endDate: params.endDate,
       durationValue: params.durationValue,
       durationUnit: params.durationUnit,
+      restrictToBookingDate: params.restrictToBookingDate,
       token: params.token,
     });
     return [single];
@@ -861,6 +915,7 @@ export async function adminCreateBenefitCodesBatch(params: {
           endDate: params.endDate,
           durationValue: params.durationValue,
           durationUnit: params.durationUnit,
+          restrictToBookingDate: params.restrictToBookingDate,
           token: params.token,
         });
         break;
@@ -895,10 +950,18 @@ export async function adminUpdateBenefitCodeValidity(params: {
   endDate?: string;
   durationValue?: number;
   durationUnit?: BenefitDurationUnit;
+  restrictToBookingDate?: boolean;
   token?: string;
 }): Promise<BenefitCodeItem> {
   const admin = await assertAdminSession(params.token);
   const { supabase } = admin;
+
+  const restrictToBookingDate: boolean =
+    params.validityType === 'NO_EXPIRATION'
+      ? false
+      : params.restrictToBookingDate !== undefined
+        ? Boolean(params.restrictToBookingDate)
+        : true;
 
   const dates = calculateValidityDates({
     validityType: params.validityType,
@@ -912,14 +975,62 @@ export async function adminUpdateBenefitCodeValidity(params: {
     throw new Error(`VALIDITY_ERROR: ${dates.error}`);
   }
 
-  const { data, error } = await supabase.rpc('admin_update_benefit_code_validity', {
+  const baseUpdateParams = {
     p_code_id: params.codeId,
     p_validity_type: params.validityType,
     p_valid_from: dates.validFromIso,
     p_valid_until: dates.validUntilIso,
     p_duration_value: params.durationValue || null,
     p_duration_unit: params.durationUnit || null,
+  };
+
+  let { data, error } = await supabase.rpc('admin_update_benefit_code_validity', {
+    ...baseUpdateParams,
+    p_restrict_to_booking_date: restrictToBookingDate,
   });
+
+  // Fallback: if 7-param RPC isn't migrated yet remotely, retry 6-param RPC and persist restrictToBookingDate in metadata
+  if (error && isSchemaCacheMissingError(error)) {
+    const legacyRes = await supabase.rpc('admin_update_benefit_code_validity', baseUpdateParams);
+    if (!legacyRes.error && legacyRes.data) {
+      let row = legacyRes.data as any;
+      try {
+        const db = await createPaymentSupabaseClient();
+        if (db && typeof db.from === 'function') {
+          const existing = normalizeBenefitCodeRow(row);
+          const existingMeta = parseInternalNoteMetadata(row.internal_note ?? row.internalNote).meta;
+          const nextMeta: BenefitCodeEmbeddedMeta = {
+            ...(existingMeta || {}),
+            usageMode: existing.usageMode,
+            maxUses: existing.maxUses ?? null,
+            validityType: params.validityType,
+            validFrom: dates.validFromIso,
+            validUntil: dates.validUntilIso,
+            validityDurationValue: params.durationValue ?? null,
+            validityDurationUnit: params.durationUnit ?? null,
+            restrictToBookingDate,
+            timesUsed: existing.timesUsed,
+          };
+          const nextInternalNote = encodeInternalNoteWithMetadata(existing.internalNote, nextMeta);
+          const { data: patched } = await db
+            .from('benefit_codes')
+            .update({ internal_note: nextInternalNote, updated_at: new Date().toISOString() })
+            .eq('id', params.codeId)
+            .select('*')
+            .maybeSingle();
+          if (patched) row = patched;
+        }
+      } catch {
+        // Best-effort metadata persistence if service client is mocked
+      }
+      return normalizeBenefitCodeRow({
+        ...row,
+        restrict_to_booking_date: restrictToBookingDate,
+      });
+    }
+    data = legacyRes.data;
+    error = legacyRes.error;
+  }
 
   if (!error && data) {
     return normalizeBenefitCodeRow(data);
@@ -948,11 +1059,13 @@ export async function adminUpdateBenefitCodeValidity(params: {
     const nowIso = new Date().toISOString();
     const nextMeta: BenefitCodeEmbeddedMeta = {
       usageMode: existing.usageMode,
+      maxUses: existing.maxUses ?? null,
       validityType: params.validityType,
       validFrom: dates.validFromIso,
       validUntil: dates.validUntilIso,
       validityDurationValue: params.durationValue ?? null,
       validityDurationUnit: params.durationUnit ?? null,
+      restrictToBookingDate,
       timesUsed: existing.timesUsed,
       deletedAt: null,
       lastEditedAt: nowIso,
@@ -1135,11 +1248,13 @@ export async function adminDeleteBenefitCode(codeId: string, authToken?: string)
     const nowIso = new Date().toISOString();
     const nextMeta: BenefitCodeEmbeddedMeta = {
       usageMode: existing.usageMode,
+      maxUses: existing.maxUses ?? null,
       validityType: existing.validityType,
       validFrom: existing.validFrom,
       validUntil: existing.validUntil ?? null,
       validityDurationValue: existing.validityDurationValue ?? null,
       validityDurationUnit: existing.validityDurationUnit ?? null,
+      restrictToBookingDate: existing.restrictToBookingDate ?? false,
       timesUsed: existing.timesUsed,
       deletedAt: nowIso,
       deletedByUserId: admin.userId,
@@ -1225,6 +1340,7 @@ export async function validateBenefitCodeQuote(params: {
   code: string;
   serviceName: string;
   barberName: string;
+  bookingDate?: string;
 }): Promise<BenefitQuote> {
   const normalized = normalizeBenefitCode(params.code);
   if (!normalized) {
@@ -1241,8 +1357,9 @@ export async function validateBenefitCodeQuote(params: {
 
   const db = await createPaymentSupabaseClient();
   let resolvedUsageMode: BenefitUsageMode | undefined;
+  let resolvedRestrictToBookingDate: boolean | undefined;
 
-  // Check metadata (soft-delete, validity window, and reusable status healing) when table access is available
+  // Check metadata (soft-delete, validity window, bookingDate scope, and reusable status healing) when table access is available
   try {
     if (db && typeof db.from === 'function') {
       const { data: row } = await db
@@ -1254,6 +1371,7 @@ export async function validateBenefitCodeQuote(params: {
       if (row) {
         const parsed = normalizeBenefitCodeRow(row);
         resolvedUsageMode = parsed.usageMode;
+        resolvedRestrictToBookingDate = parsed.restrictToBookingDate;
 
         if (parsed.deletedAt) {
           const msg = 'Este código ya no está disponible.';
@@ -1266,6 +1384,20 @@ export async function validateBenefitCodeQuote(params: {
         if (parsed.validUntil && new Date(parsed.validUntil).getTime() < Date.now()) {
           const msg = 'Este código se encuentra vencido.';
           return { valid: false, message: msg, error: msg };
+        }
+        const bookingWindowCheck = validateBookingDateAgainstCodeValidity({
+          bookingDate: params.bookingDate,
+          restrictToBookingDate: parsed.restrictToBookingDate,
+          validityType: parsed.validityType,
+          validFrom: parsed.validFrom,
+          validUntil: parsed.validUntil,
+        });
+        if (!bookingWindowCheck.valid) {
+          return {
+            valid: false,
+            message: bookingWindowCheck.message,
+            error: bookingWindowCheck.error,
+          };
         }
         if (parsed.usageMode === 'LIMITED_USE') {
           const limit = parsed.maxUses ?? DEFAULT_LIMITED_USE_MAX_USES;
@@ -1292,11 +1424,24 @@ export async function validateBenefitCodeQuote(params: {
     // Proceed to RPC validation
   }
 
-  const { data, error } = await db.rpc('validate_and_quote_benefit_code', {
+  const baseQuoteRpcParams = {
     p_code: normalized,
     p_service_name: params.serviceName,
     p_barber_name: params.barberName,
-  });
+  };
+
+  let { data, error } = await db.rpc(
+    'validate_and_quote_benefit_code',
+    params.bookingDate
+      ? { ...baseQuoteRpcParams, p_booking_date: params.bookingDate }
+      : baseQuoteRpcParams
+  );
+
+  if (error && params.bookingDate && isSchemaCacheMissingError(error)) {
+    const legacyQuoteRes = await db.rpc('validate_and_quote_benefit_code', baseQuoteRpcParams);
+    data = legacyQuoteRes.data;
+    error = legacyQuoteRes.error;
+  }
 
   if (error) {
     console.error('[Kani Benefit Codes] Validation RPC error:', error);
@@ -1305,8 +1450,9 @@ export async function validateBenefitCodeQuote(params: {
 
   const res = data as any;
   if (!res || !res.valid) {
-    const msg = res?.error || res?.message || 'Código no válido o no disponible.';
-    return { valid: false, message: msg, error: msg };
+    const msg = res?.message || res?.error || 'Código no válido o no disponible.';
+    const errCode = res?.error || msg;
+    return { valid: false, message: msg, error: errCode };
   }
 
   // Enforce calculation invariants on the server
@@ -1322,6 +1468,10 @@ export async function validateBenefitCodeQuote(params: {
     ...calculation,
     type: calculation.benefitType,
     usageMode: res.usageMode || resolvedUsageMode,
+    restrictToBookingDate:
+      typeof res.restrictToBookingDate === 'boolean'
+        ? res.restrictToBookingDate
+        : resolvedRestrictToBookingDate,
     label: calculation.benefitLabel,
     calculation,
   };
@@ -1374,6 +1524,16 @@ export async function confirmZeroDepositBooking(params: {
         }
         if (parsedCode.validUntil && new Date(parsedCode.validUntil).getTime() < Date.now()) {
           throw new Error('BENEFIT_CODE_DISABLED: Este código se encuentra vencido.');
+        }
+        const bookingWindowCheck = validateBookingDateAgainstCodeValidity({
+          bookingDate: params.bookingDate,
+          restrictToBookingDate: parsedCode.restrictToBookingDate,
+          validityType: parsedCode.validityType,
+          validFrom: parsedCode.validFrom,
+          validUntil: parsedCode.validUntil,
+        });
+        if (!bookingWindowCheck.valid) {
+          throw new Error(`${bookingWindowCheck.error}: ${bookingWindowCheck.message}`);
         }
         if (parsedCode.usageMode === 'REUSABLE' && fetched.status === 'CONSUMED') {
           await db
@@ -1447,6 +1607,7 @@ export async function confirmZeroDepositBooking(params: {
           validUntil: parsedCode.validUntil ?? null,
           validityDurationValue: parsedCode.validityDurationValue ?? null,
           validityDurationUnit: parsedCode.validityDurationUnit ?? null,
+          restrictToBookingDate: parsedCode.restrictToBookingDate ?? false,
           timesUsed: nextTimesUsed,
         }),
       };
@@ -1506,7 +1667,8 @@ export async function prepareBenefitCodeForPaywayAttempt(
   db: any,
   code: string,
   attemptId: string,
-  ttlSeconds = 600
+  ttlSeconds = 600,
+  bookingDate?: string
 ): Promise<{ codeId?: string; code: string; usageMode: BenefitUsageMode }> {
   const normalized = normalizeBenefitCode(code);
   let usageMode: BenefitUsageMode = 'SINGLE_USE';
@@ -1535,6 +1697,17 @@ export async function prepareBenefitCodeForPaywayAttempt(
           throw new Error('BENEFIT_CODE_LOCKED_OR_INVALID');
         }
 
+        const bookingWindowCheck = validateBookingDateAgainstCodeValidity({
+          bookingDate,
+          restrictToBookingDate: parsed.restrictToBookingDate,
+          validityType: parsed.validityType,
+          validFrom: parsed.validFrom,
+          validUntil: parsed.validUntil,
+        });
+        if (!bookingWindowCheck.valid) {
+          throw new Error(`${bookingWindowCheck.error}: ${bookingWindowCheck.message}`);
+        }
+
         if (usageMode === 'LIMITED_USE') {
           const limit = parsed.maxUses ?? DEFAULT_LIMITED_USE_MAX_USES;
           if (parsed.status === 'CONSUMED' || parsed.timesUsed >= limit) {
@@ -1560,7 +1733,13 @@ export async function prepareBenefitCodeForPaywayAttempt(
         }
       }
     } catch (e) {
-      if (e instanceof Error && e.message === 'BENEFIT_CODE_LOCKED_OR_INVALID') throw e;
+      if (
+        e instanceof Error &&
+        (e.message === 'BENEFIT_CODE_LOCKED_OR_INVALID' ||
+          e.message.startsWith(BENEFIT_CODE_OUT_OF_BOOKING_WINDOW))
+      ) {
+        throw e;
+      }
     }
   }
 

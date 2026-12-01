@@ -1,7 +1,10 @@
 import {
   type BenefitUsageMode,
+  type BenefitValidityType,
+  BENEFIT_CODE_OUT_OF_BOOKING_WINDOW,
   calculateBenefitAmounts,
   normalizeBenefitCode,
+  validateBookingDateAgainstCodeValidity,
 } from "./kani-benefit-codes";
 
 const KANI_META_PREFIX = "[[KANI_META:";
@@ -9,8 +12,10 @@ const KANI_META_SUFFIX = "]]";
 
 interface BenefitCodeMeta {
   usageMode?: BenefitUsageMode;
+  validityType?: BenefitValidityType;
   validFrom?: string | null;
   validUntil?: string | null;
+  restrictToBookingDate?: boolean;
   timesUsed?: number;
   deletedAt?: string | null;
   [key: string]: unknown;
@@ -51,6 +56,7 @@ export async function prepareBenefitCodeForPaymentAttempt(
   code: string,
   attemptId: string,
   ttlSeconds = 600,
+  bookingDate?: string,
 ): Promise<{ codeId?: string; code: string; usageMode: BenefitUsageMode }> {
   const normalized = normalizeBenefitCode(code);
   let usageMode: BenefitUsageMode = "SINGLE_USE";
@@ -68,9 +74,18 @@ export async function prepareBenefitCodeForPaymentAttempt(
         codeId = row.id;
         const { meta } = parseMeta(row.internal_note);
         usageMode = (row.usage_mode || meta?.usageMode || "SINGLE_USE") as BenefitUsageMode;
+        const validityType = (row.validity_type || meta?.validityType || "NO_EXPIRATION") as BenefitValidityType;
         const deletedAt = row.deleted_at ?? meta?.deletedAt ?? null;
         const validFrom = row.valid_from ?? meta?.validFrom ?? null;
         const validUntil = row.valid_until ?? meta?.validUntil ?? null;
+        const restrictToBookingDate =
+          validityType === "NO_EXPIRATION"
+            ? false
+            : typeof row.restrict_to_booking_date === "boolean"
+              ? row.restrict_to_booking_date
+              : typeof meta?.restrictToBookingDate === "boolean"
+                ? meta.restrictToBookingDate
+                : false;
 
         if (deletedAt || row.status === "DISABLED") {
           throw new Error("BENEFIT_CODE_LOCKED_OR_INVALID");
@@ -80,6 +95,17 @@ export async function prepareBenefitCodeForPaymentAttempt(
         }
         if (validUntil && new Date(validUntil).getTime() < Date.now()) {
           throw new Error("BENEFIT_CODE_LOCKED_OR_INVALID");
+        }
+
+        const bookingWindowCheck = validateBookingDateAgainstCodeValidity({
+          bookingDate,
+          restrictToBookingDate,
+          validityType,
+          validFrom,
+          validUntil,
+        });
+        if (!bookingWindowCheck.valid) {
+          throw new Error(`${bookingWindowCheck.error}: ${bookingWindowCheck.message}`);
         }
 
         if (usageMode === "REUSABLE") {
@@ -99,7 +125,13 @@ export async function prepareBenefitCodeForPaymentAttempt(
         }
       }
     } catch (e) {
-      if (e instanceof Error && e.message === "BENEFIT_CODE_LOCKED_OR_INVALID") throw e;
+      if (
+        e instanceof Error &&
+        (e.message === "BENEFIT_CODE_LOCKED_OR_INVALID" ||
+          e.message.startsWith(BENEFIT_CODE_OUT_OF_BOOKING_WINDOW))
+      ) {
+        throw e;
+      }
     }
   }
 

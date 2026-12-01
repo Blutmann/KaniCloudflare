@@ -55,6 +55,7 @@ import {
   DEFAULT_LIMITED_USE_MAX_USES,
   calculateValidityDates,
   computeBenefitCodeStatus,
+  formatBenefitCodeValidityLabel,
   formatBuenosAiresDate,
   formatBuenosAiresDateTime,
   generateContextualBenefitCodeSuggestions,
@@ -150,15 +151,16 @@ function getStatusDisplay(status: BenefitCodeStatus): {
 }
 
 function getCompactValidityText(item: BenefitCodeItem): string {
-  if (item.status === 'SCHEDULED' && item.validFrom) {
-    return item.validUntil
-      ? `Desde ${formatBuenosAiresDate(item.validFrom)} · Hasta ${formatBuenosAiresDate(item.validUntil)}`
-      : `Desde ${formatBuenosAiresDate(item.validFrom)}`;
-  }
-  if (item.validityType === 'NO_EXPIRATION' || !item.validUntil) {
-    return 'Sin vencimiento';
-  }
-  return `Hasta ${formatBuenosAiresDate(item.validUntil)}`;
+  return formatBenefitCodeValidityLabel(item);
+}
+
+function getRestrictBookingDateHelperText(checked: boolean, endDateString: string | null): string {
+  const formattedEnd = endDateString
+    ? formatBuenosAiresDate(`${endDateString}T00:00:00-03:00`)
+    : 'la fecha límite elegida';
+  return checked
+    ? `El turno también debe ser hasta el ${formattedEnd}. Si el cliente elige una fecha posterior, el código no aplica.`
+    : `El cliente solo debe reservar antes del ${formattedEnd}; el turno puede ser en cualquier fecha futura.`;
 }
 
 export function BenefitCodesAdminSection({ hideHeading = false }: { hideHeading?: boolean } = {}) {
@@ -197,6 +199,7 @@ export function BenefitCodesAdminSection({ hideHeading = false }: { hideHeading?
   const [createEndDate, setCreateEndDate] = useState('');
   const [createDurationValue, setCreateDurationValue] = useState<number>(7);
   const [createDurationUnit, setCreateDurationUnit] = useState<BenefitDurationUnit>('DAYS');
+  const [createRestrictToBookingDate, setCreateRestrictToBookingDate] = useState(true);
   const [internalNote, setInternalNote] = useState('');
   const [customCode, setCustomCode] = useState('');
   const [suggestionSeed, setSuggestionSeed] = useState(0);
@@ -213,6 +216,7 @@ export function BenefitCodesAdminSection({ hideHeading = false }: { hideHeading?
   const [editEndDate, setEditEndDate] = useState('');
   const [editDurationValue, setEditDurationValue] = useState<number>(7);
   const [editDurationUnit, setEditDurationUnit] = useState<BenefitDurationUnit>('DAYS');
+  const [editRestrictToBookingDate, setEditRestrictToBookingDate] = useState(true);
   const [editingValidity, setEditingValidity] = useState(false);
   const [editValidityError, setEditValidityError] = useState('');
 
@@ -410,6 +414,7 @@ export function BenefitCodesAdminSection({ hideHeading = false }: { hideHeading?
             endDate: selectedValidityType === 'DATE_RANGE' ? createEndDate : undefined,
             durationValue: selectedValidityType === 'CUSTOM_DURATION' ? createDurationValue : undefined,
             durationUnit: selectedValidityType === 'CUSTOM_DURATION' ? createDurationUnit : undefined,
+            restrictToBookingDate: selectedValidityType === 'NO_EXPIRATION' ? false : createRestrictToBookingDate,
             internalNote: internalNote.trim() || undefined,
             token,
           },
@@ -431,6 +436,7 @@ export function BenefitCodesAdminSection({ hideHeading = false }: { hideHeading?
             endDate: selectedValidityType === 'DATE_RANGE' ? createEndDate : undefined,
             durationValue: selectedValidityType === 'CUSTOM_DURATION' ? createDurationValue : undefined,
             durationUnit: selectedValidityType === 'CUSTOM_DURATION' ? createDurationUnit : undefined,
+            restrictToBookingDate: selectedValidityType === 'NO_EXPIRATION' ? false : createRestrictToBookingDate,
             internalNote: internalNote.trim() || undefined,
             code: customCode.trim() || undefined,
             token,
@@ -452,12 +458,15 @@ export function BenefitCodesAdminSection({ hideHeading = false }: { hideHeading?
 
   const handleEditValidityOpen = (item: BenefitCodeItem) => {
     setCodeToEditValidity(item);
-    setEditValidityType(item.validityType || 'NO_EXPIRATION');
+    const nextValidityType = item.validityType || 'NO_EXPIRATION';
+    setEditValidityType(nextValidityType);
     const today = getBuenosAiresTodayDateString();
     setEditStartDate(item.validFrom ? getBuenosAiresTodayDateString(new Date(item.validFrom)) : today);
     setEditEndDate(item.validUntil ? getBuenosAiresTodayDateString(new Date(item.validUntil)) : '');
     setEditDurationValue(item.validityDurationValue || 7);
     setEditDurationUnit(item.validityDurationUnit || 'DAYS');
+    const hasFiniteValidity = Boolean(nextValidityType !== 'NO_EXPIRATION' && item.validUntil);
+    setEditRestrictToBookingDate(hasFiniteValidity ? Boolean(item.restrictToBookingDate) : true);
     setEditValidityError('');
   };
 
@@ -489,6 +498,7 @@ export function BenefitCodesAdminSection({ hideHeading = false }: { hideHeading?
           endDate: editValidityType === 'DATE_RANGE' ? editEndDate : undefined,
           durationValue: editValidityType === 'CUSTOM_DURATION' ? editDurationValue : undefined,
           durationUnit: editValidityType === 'CUSTOM_DURATION' ? editDurationUnit : undefined,
+          restrictToBookingDate: editValidityType === 'NO_EXPIRATION' ? false : editRestrictToBookingDate,
           token,
         },
       });
@@ -702,6 +712,8 @@ export function BenefitCodesAdminSection({ hideHeading = false }: { hideHeading?
     setCreateEndDate('');
     setCreateDurationValue(7);
     setCreateDurationUnit('DAYS');
+    setCreateRestrictToBookingDate(true);
+    setInternalNote('');
     setCustomCode('');
     setSuggestionSeed((s) => s + 1);
   };
@@ -1063,6 +1075,7 @@ export function BenefitCodesAdminSection({ hideHeading = false }: { hideHeading?
                               ? '1 uso'
                               : `${usageCount} usos`}
                         </p>
+                        <p className="kani-dcard-validity">{getCompactValidityText(item)}</p>
                         {isLimitedUse && maxUsesLimit !== null && (
                           <div
                             className="kani-dcard-quota-bar"
@@ -1216,7 +1229,7 @@ export function BenefitCodesAdminSection({ hideHeading = false }: { hideHeading?
                                   {usageDef.label} · {def.description}{' '}
                                   {item.validityType === 'NO_EXPIRATION' || !item.validUntil
                                     ? 'Sin vencimiento.'
-                                    : `Hasta ${formatBuenosAiresDate(item.validUntil)} (23:59 hs).`}
+                                    : `${getCompactValidityText(item)} (23:59 hs).`}
                                 </dd>
                               </div>
 
@@ -1453,12 +1466,12 @@ export function BenefitCodesAdminSection({ hideHeading = false }: { hideHeading?
       )}
 
       {/* ==============================================================================
-          MODAL 1: GENERAR CÓDIGO (VIEWPORT-SAFE Y CAMPOS PROGRESIVOS)
+          MODAL 1: GENERAR CÓDIGO (DESKTOP 740PX COMPACTO + MOBILE 1-COL)
          ============================================================================== */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent
           overlayClassName="benefit-code-dialog-overlay"
-          className="benefit-code-dialog-content kani-modal-shell"
+          className="benefit-code-dialog-content kani-modal-shell kani-dcreate-dialog"
           transitionMode="container-transform"
           showCloseButton={false}
         >
@@ -1615,12 +1628,15 @@ export function BenefitCodesAdminSection({ hideHeading = false }: { hideHeading?
                   </div>
                 </div>
 
-                {/* 2. Tipo de beneficio */}
+                {/* 2. Tipo de beneficio (1 col mobile / 2x2 desktop 50% / 50%) */}
                 <div className="space-y-1.5 sm:space-y-2">
                   <label className="text-xs font-semibold text-foreground block">
                     Beneficio:
                   </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-1 gap-2">
+                  <div
+                    className="kani-dcreate-benefit-grid grid grid-cols-1 sm:grid-cols-2 gap-2"
+                    data-testid="create-benefit-grid"
+                  >
                     {(['PERCENT_10', 'PERCENT_50', 'NO_DEPOSIT', 'FREE_SERVICE'] as const).map((t) => {
                       const d = BENEFIT_TYPE_DEFINITIONS[t];
                       const isSelected = selectedType === t;
@@ -1635,7 +1651,7 @@ export function BenefitCodesAdminSection({ hideHeading = false }: { hideHeading?
                       return (
                         <label
                           key={t}
-                          className={`flex items-center sm:items-start gap-2 sm:gap-3 p-2.5 rounded-lg border cursor-pointer transition-colors min-h-[46px] min-w-0 ${
+                          className={`flex items-center sm:items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer transition-colors min-h-[46px] min-w-0 ${
                             isSelected
                               ? 'bg-gold/10 border-gold shadow-xs'
                               : 'bg-background border-border hover:bg-muted/40'
@@ -1647,15 +1663,20 @@ export function BenefitCodesAdminSection({ hideHeading = false }: { hideHeading?
                             value={t}
                             checked={isSelected}
                             onChange={() => setSelectedType(t)}
-                            className="sm:mt-1 accent-gold text-gold shrink-0"
+                            className="sm:mt-0.5 accent-gold text-gold shrink-0"
                           />
                           <div className="flex-1 min-w-0">
-                            <span className="sm:hidden text-xs font-semibold text-foreground leading-tight block whitespace-nowrap">
-                              {mobileCompactLabel}
-                            </span>
+                            <div className="sm:hidden flex items-center justify-between gap-2">
+                              <span className="text-xs font-semibold text-foreground leading-tight truncate">
+                                {d.label}
+                              </span>
+                              <span className="text-[11px] font-semibold text-gold shrink-0 whitespace-nowrap">
+                                {mobileCompactLabel}
+                              </span>
+                            </div>
                             <div className="hidden sm:flex items-center justify-between gap-2">
-                              <span className="text-xs font-semibold text-foreground">{d.label}</span>
-                              <span className="text-[11px] font-semibold text-gold">{d.shortLabel}</span>
+                              <span className="text-xs font-semibold text-foreground leading-tight">{d.label}</span>
+                              <span className="text-[11px] font-semibold text-gold shrink-0">{d.shortLabel}</span>
                             </div>
                             <p className="hidden sm:block text-[11px] text-muted-foreground mt-0.5 leading-snug">{d.description}</p>
                           </div>
@@ -1665,10 +1686,13 @@ export function BenefitCodesAdminSection({ hideHeading = false }: { hideHeading?
                   </div>
                 </div>
 
-                {/* 3. Vigencia | Cantidad (botón cíclico 1X → 5X → 10X) */}
+                {/* 3. Vigencia (9 cols) + Cantidad 1X/5X/10X (3 cols) */}
                 <div className="space-y-2 pt-2 border-t border-border/50">
-                  <div className="flex items-end gap-2">
-                    <div className="flex-1 min-w-0 space-y-1.5">
+                  <div
+                    className="kani-dcreate-validity-row grid grid-cols-12 items-end gap-2"
+                    data-testid="create-validity-row"
+                  >
+                    <div className="col-span-9 min-w-0 space-y-1.5">
                       <div className="flex items-baseline justify-between gap-2">
                         <label htmlFor="create-validity-type" className="text-xs font-semibold text-foreground shrink-0">
                           Vigencia:
@@ -1680,7 +1704,13 @@ export function BenefitCodesAdminSection({ hideHeading = false }: { hideHeading?
                       <select
                         id="create-validity-type"
                         value={selectedValidityType}
-                        onChange={(e) => setSelectedValidityType(e.target.value as BenefitValidityType)}
+                        onChange={(e) => {
+                          const next = e.target.value as BenefitValidityType;
+                          if (selectedValidityType === 'NO_EXPIRATION' && next !== 'NO_EXPIRATION') {
+                            setCreateRestrictToBookingDate(true);
+                          }
+                          setSelectedValidityType(next);
+                        }}
                         className="h-10 w-full px-3 text-xs bg-background border border-input rounded-md text-foreground focus:outline-none focus:ring-1 focus:ring-gold"
                       >
                         <option value="NO_EXPIRATION">Sin vencimiento</option>
@@ -1691,7 +1721,7 @@ export function BenefitCodesAdminSection({ hideHeading = false }: { hideHeading?
                       </select>
                     </div>
 
-                    <div className="w-[76px] shrink-0 space-y-1.5">
+                    <div className="col-span-3 min-w-0 space-y-1.5">
                       <span className="text-xs font-semibold text-foreground block text-center">
                         Cantidad
                       </span>
@@ -1712,21 +1742,41 @@ export function BenefitCodesAdminSection({ hideHeading = false }: { hideHeading?
                     </div>
                   </div>
 
-                  {/* Campos progresivos según vigencia */}
+                  {/* Campos progresivos según vigencia + Check condicional restrictToBookingDate */}
                   {selectedValidityType !== 'NO_EXPIRATION' && (
-                    <div className="p-2.5 sm:p-3 rounded-lg bg-muted/30 border border-border space-y-2.5 sm:space-y-3 mt-1.5">
-                      {/* Fecha de inicio */}
-                      <div>
-                        <label htmlFor="create-start-date" className="text-xs font-medium text-foreground block mb-1">
-                          Fecha de inicio:
-                        </label>
-                        <Input
-                          id="create-start-date"
-                          type="date"
-                          value={createStartDate}
-                          onChange={(e) => setCreateStartDate(e.target.value)}
-                          className="text-xs bg-background h-9"
-                        />
+                    <div className="p-2.5 sm:p-3 rounded-lg bg-muted/30 border border-border space-y-2.5 mt-1.5">
+                      <div className={selectedValidityType === 'DATE_RANGE' ? 'grid grid-cols-1 sm:grid-cols-2 gap-2.5' : 'space-y-2.5'}>
+                        {/* Fecha de inicio */}
+                        <div>
+                          <label htmlFor="create-start-date" className="text-xs font-medium text-foreground block mb-1">
+                            Fecha de inicio:
+                          </label>
+                          <Input
+                            id="create-start-date"
+                            type="date"
+                            value={createStartDate}
+                            onChange={(e) => setCreateStartDate(e.target.value)}
+                            className="text-xs bg-background h-9"
+                          />
+                        </div>
+
+                        {/* Rango de fechas */}
+                        {selectedValidityType === 'DATE_RANGE' && (
+                          <div>
+                            <label htmlFor="create-end-date" className="text-xs font-medium text-foreground block mb-1">
+                              Fecha de vencimiento (inclusive):
+                            </label>
+                            <Input
+                              id="create-end-date"
+                              type="date"
+                              min={createStartDate}
+                              value={createEndDate}
+                              onChange={(e) => setCreateEndDate(e.target.value)}
+                              className="text-xs bg-background h-9"
+                              required
+                            />
+                          </div>
+                        )}
                       </div>
 
                       {/* Duración personalizada */}
@@ -1764,23 +1814,36 @@ export function BenefitCodesAdminSection({ hideHeading = false }: { hideHeading?
                         </div>
                       )}
 
-                      {/* Rango de fechas */}
-                      {selectedValidityType === 'DATE_RANGE' && (
-                        <div>
-                          <label htmlFor="create-end-date" className="text-xs font-medium text-foreground block mb-1">
-                            Fecha de vencimiento (inclusive):
-                          </label>
-                          <Input
-                            id="create-end-date"
-                            type="date"
-                            min={createStartDate}
-                            value={createEndDate}
-                            onChange={(e) => setCreateEndDate(e.target.value)}
-                            className="text-xs bg-background h-9"
-                            required
+                      {/* Check condicional: Aplicar también a la fecha del turno */}
+                      <div className="pt-2 border-t border-border/50">
+                        <label
+                          htmlFor="create-restrict-booking-date"
+                          className="kani-dcreate-scope-toggle flex items-start gap-2.5 p-2 rounded-md border border-border/70 bg-background/70 hover:bg-muted/40 cursor-pointer min-h-[44px] transition-colors"
+                        >
+                          <input
+                            id="create-restrict-booking-date"
+                            type="checkbox"
+                            checked={createRestrictToBookingDate}
+                            onChange={(e) => setCreateRestrictToBookingDate(e.target.checked)}
+                            aria-describedby="create-restrict-booking-date-help"
+                            className="kani-dcreate-scope-checkbox mt-0.5 h-4 w-4 shrink-0 rounded accent-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-1"
                           />
-                        </div>
-                      )}
+                          <span className="flex-1 min-w-0 space-y-0.5">
+                            <span className="text-xs font-semibold text-foreground block leading-snug">
+                              Aplicar también a la fecha del turno
+                            </span>
+                            <span
+                              id="create-restrict-booking-date-help"
+                              className="kani-dcreate-scope-help text-[11px] text-muted-foreground block leading-snug"
+                            >
+                              {getRestrictBookingDateHelperText(
+                                createRestrictToBookingDate,
+                                createValidityPreview.endDateString
+                              )}
+                            </span>
+                          </span>
+                        </label>
+                      </div>
 
                       {/* Preview calculado */}
                       <div className="pt-1 text-[11px] text-muted-foreground flex items-start gap-1.5 border-t border-border/40">
@@ -1789,54 +1852,72 @@ export function BenefitCodesAdminSection({ hideHeading = false }: { hideHeading?
                       </div>
                     </div>
                   )}
+                </div>
 
-                  {/* Aclaración visible en desktop; en mobile se accede vía ícono info */}
-                  <div className="hidden sm:flex p-2 rounded bg-muted/40 border border-border/60 text-[11px] text-muted-foreground items-center gap-1.5">
-                    <HelpCircle size={13} className="text-gold shrink-0" />
-                    <span>
-                      <strong>Nota de vigencia:</strong> La vigencia determina cuándo puede confirmarse la reserva con el código, no la fecha del turno.
+                {/* 4. Código personalizado + Nota interna (2 cols 50%/50% desktop, 1 col mobile) */}
+                <div
+                  className="kani-dcreate-code-note-grid grid grid-cols-1 sm:grid-cols-2 gap-3"
+                  data-testid="create-code-note-grid"
+                >
+                  <div className="space-y-1.5 min-w-0">
+                    <label htmlFor="create-custom-code" className="text-xs font-semibold text-foreground block">
+                      {selectedBatchCount > 1
+                        ? `Prefijo del lote ×${selectedBatchCount} (opcional)`
+                        : 'Código personalizado (opcional)'}
+                    </label>
+                    <div className="kani-dcode-input-group flex items-stretch overflow-hidden rounded-md border border-input bg-background p-0 focus-within:ring-1 focus-within:ring-gold">
+                      <Input
+                        id="create-custom-code"
+                        value={customCode}
+                        onChange={(e) => setCustomCode(e.target.value.toUpperCase())}
+                        placeholder={selectedBatchCount > 1 ? 'KANI-VIP' : currentSuggestion}
+                        className="flex-1 min-w-0 border-0 shadow-none rounded-none focus-visible:ring-0 focus-visible:ring-offset-0 text-xs font-mono uppercase bg-transparent"
+                        maxLength={selectedBatchCount > 1 ? 24 : 32}
+                      />
+                      {selectedBatchCount === 1 && (
+                        <button
+                          type="button"
+                          onClick={() => setSuggestionSeed((s) => s + 1)}
+                          data-testid="rotate-suggestion-btn"
+                          aria-label="Rotar sugerencia de código"
+                          title="Otra sugerencia"
+                          className="kani-dcode-rotate-btn w-11 shrink-0 self-stretch h-auto p-0 border-0 bg-transparent inline-flex items-center justify-center text-muted-foreground hover:text-gold transition-colors"
+                        >
+                          <RefreshCw size={15} aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                    <span className="hidden sm:block text-[11px] text-muted-foreground">
+                      {selectedBatchCount > 1
+                        ? `Se generarán ${selectedBatchCount} códigos únicos automáticamente con sufijo aleatorio.`
+                        : 'Si se deja vacío, el sistema generará un código seguro e irrepetible.'}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5 min-w-0">
+                    <label htmlFor="create-internal-note" className="text-xs font-semibold text-foreground block">
+                      Nota interna (opcional)
+                    </label>
+                    <Input
+                      id="create-internal-note"
+                      value={internalNote}
+                      onChange={(e) => setInternalNote(e.target.value)}
+                      placeholder="Ej. Promo Instagram / Cliente VIP"
+                      className="text-xs bg-background h-11 min-h-[44px]"
+                      maxLength={140}
+                    />
+                    <span className="hidden sm:block text-[11px] text-muted-foreground">
+                      Visible solo para el equipo en el panel de administración.
                     </span>
                   </div>
                 </div>
 
-                {/* 4. Código personalizado / Prefijo del lote con sugerencia contextual en placeholder + botón ↻ dentro del input */}
-                <div className="space-y-1.5">
-                  <label htmlFor="create-custom-code" className="text-xs font-semibold text-foreground block">
-                    {selectedBatchCount > 1
-                      ? `Prefijo del lote ×${selectedBatchCount} (opcional)`
-                      : 'Código personalizado (opcional)'}
-                  </label>
-                  <div className="kani-dcode-input-group flex items-stretch overflow-hidden rounded-md border border-input bg-background p-0 focus-within:ring-1 focus-within:ring-gold">
-                    <Input
-                      id="create-custom-code"
-                      value={customCode}
-                      onChange={(e) => setCustomCode(e.target.value.toUpperCase())}
-                      placeholder={selectedBatchCount > 1 ? 'KANI-VIP' : currentSuggestion}
-                      className="flex-1 min-w-0 border-0 shadow-none rounded-none focus-visible:ring-0 focus-visible:ring-offset-0 text-xs font-mono uppercase bg-transparent"
-                      maxLength={selectedBatchCount > 1 ? 24 : 32}
-                    />
-                    {selectedBatchCount === 1 && (
-                      <button
-                        type="button"
-                        onClick={() => setSuggestionSeed((s) => s + 1)}
-                        data-testid="rotate-suggestion-btn"
-                        aria-label="Rotar sugerencia de código"
-                        title="Otra sugerencia"
-                        className="kani-dcode-rotate-btn w-11 shrink-0 self-stretch h-auto p-0 border-0 bg-transparent inline-flex items-center justify-center text-muted-foreground hover:text-gold transition-colors"
-                      >
-                        <RefreshCw size={15} aria-hidden="true" />
-                      </button>
-                    )}
-                  </div>
-                  <span className="hidden sm:block text-[11px] text-muted-foreground">
-                    {selectedBatchCount > 1
-                      ? `Se generarán ${selectedBatchCount} códigos únicos automáticamente con sufijo aleatorio.`
-                      : 'Si se deja vacío, el sistema generará un código seguro e irrepetible.'}
-                  </span>
-                </div>
-
                 {createError && (
-                  <div className="p-2.5 rounded bg-destructive/10 text-destructive text-xs flex items-center gap-2">
+                  <div
+                    role="alert"
+                    aria-live="polite"
+                    className="p-2.5 rounded bg-destructive/10 text-destructive text-xs flex items-center gap-2"
+                  >
                     <AlertCircle size={14} className="shrink-0" />
                     <span>{createError}</span>
                   </div>
@@ -1909,7 +1990,13 @@ export function BenefitCodesAdminSection({ hideHeading = false }: { hideHeading?
                 <select
                   id="edit-validity-type"
                   value={editValidityType}
-                  onChange={(e) => setEditValidityType(e.target.value as BenefitValidityType)}
+                  onChange={(e) => {
+                    const next = e.target.value as BenefitValidityType;
+                    if (editValidityType === 'NO_EXPIRATION' && next !== 'NO_EXPIRATION') {
+                      setEditRestrictToBookingDate(true);
+                    }
+                    setEditValidityType(next);
+                  }}
                   className="h-10 w-full px-3 text-sm bg-background border border-input rounded-md text-foreground focus:outline-none focus:ring-1 focus:ring-gold"
                 >
                   <option value="NO_EXPIRATION">Sin vencimiento</option>
@@ -1989,6 +2076,37 @@ export function BenefitCodesAdminSection({ hideHeading = false }: { hideHeading?
                     </div>
                   )}
 
+                  {/* Check condicional: Aplicar también a la fecha del turno */}
+                  <div className="pt-2 border-t border-border/50">
+                    <label
+                      htmlFor="edit-restrict-booking-date"
+                      className="kani-dcreate-scope-toggle flex items-start gap-2.5 p-2 rounded-md border border-border/70 bg-background/70 hover:bg-muted/40 cursor-pointer min-h-[44px] transition-colors"
+                    >
+                      <input
+                        id="edit-restrict-booking-date"
+                        type="checkbox"
+                        checked={editRestrictToBookingDate}
+                        onChange={(e) => setEditRestrictToBookingDate(e.target.checked)}
+                        aria-describedby="edit-restrict-booking-date-help"
+                        className="kani-dcreate-scope-checkbox mt-0.5 h-4 w-4 shrink-0 rounded accent-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-1"
+                      />
+                      <span className="flex-1 min-w-0 space-y-0.5">
+                        <span className="text-xs font-semibold text-foreground block leading-snug">
+                          Aplicar también a la fecha del turno
+                        </span>
+                        <span
+                          id="edit-restrict-booking-date-help"
+                          className="kani-dcreate-scope-help text-[11px] text-muted-foreground block leading-snug"
+                        >
+                          {getRestrictBookingDateHelperText(
+                            editRestrictToBookingDate,
+                            editValidityPreview.endDateString
+                          )}
+                        </span>
+                      </span>
+                    </label>
+                  </div>
+
                   <div className="pt-1 text-[11px] text-muted-foreground flex items-start gap-1.5 border-t border-border/40">
                     <Calendar size={13} className="text-gold shrink-0 mt-0.5" />
                     <span>{editValidityPreview.detail}</span>
@@ -1997,7 +2115,11 @@ export function BenefitCodesAdminSection({ hideHeading = false }: { hideHeading?
               )}
 
               {editValidityError && (
-                <div className="p-2.5 rounded bg-destructive/10 text-destructive text-xs flex items-center gap-2">
+                <div
+                  role="alert"
+                  aria-live="polite"
+                  className="p-2.5 rounded bg-destructive/10 text-destructive text-xs flex items-center gap-2"
+                >
                   <AlertCircle size={14} className="shrink-0" />
                   <span>{editValidityError}</span>
                 </div>

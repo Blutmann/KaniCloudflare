@@ -1359,6 +1359,87 @@ html[data-theme="dark"] .kani-dtoast.is-error .kani-dtoast-icon,
   }
 }
 
+/* ============================================================================
+   Validity scope line on discount card + Redesigned Generar código modal
+   ============================================================================ */
+.kani-dcard-validity {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--dc-muted);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.benefit-code-dialog-content.kani-dcreate-dialog {
+  width: calc(var(--kani-vv-width, 100vw) - 32px) !important;
+  max-width: 100% !important;
+}
+
+.kani-dcreate-benefit-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.kani-dcreate-validity-row {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: end;
+  gap: 8px;
+}
+
+.kani-dcreate-code-note-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.kani-dcreate-scope-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.kani-dcreate-scope-toggle:has(.kani-dcreate-scope-checkbox:focus-visible) {
+  outline: 2px solid var(--gold, #c9a15d);
+  outline-offset: 2px;
+}
+
+.kani-dcreate-scope-checkbox {
+  width: 18px !important;
+  height: 18px !important;
+  min-width: 18px !important;
+  min-height: 18px !important;
+  max-width: 18px !important;
+  max-height: 18px !important;
+  flex-shrink: 0;
+  accent-color: var(--gold, #c9a15d);
+  cursor: pointer;
+}
+
+@media (min-width: 640px) {
+  .benefit-code-dialog-content.kani-dcreate-dialog {
+    --kani-modal-max-w: 740px;
+    width: min(calc(var(--kani-vv-width, 100vw) - 32px), 740px) !important;
+    max-width: min(calc(var(--kani-vv-width, 100vw) - 32px), 740px) !important;
+  }
+
+  .kani-dcreate-benefit-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kani-dcreate-code-note-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 
 
 
