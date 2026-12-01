@@ -1,7 +1,7 @@
-import type { RealAppointment, RealAppointmentStatus } from './kani-appointments';
+import { isIncompleteCheckoutAppointment, type RealAppointment, type RealAppointmentStatus } from './kani-appointments';
 import { serviceFor } from './kani-model';
 
-export type MobileStatusFilter = 'ALL' | RealAppointmentStatus;
+export type MobileStatusFilter = 'ALL' | RealAppointmentStatus | 'INCOMPLETE';
 export type AppointmentsDatePreset =
   | 'TODAY'
   | 'TOMORROW'
@@ -247,7 +247,12 @@ export function filterMobileAppointments(
       return appointment.date >= options.dateRange.start && appointment.date <= options.dateRange.end;
     })
     .filter(appointment => {
+      const incomplete = isIncompleteCheckoutAppointment(appointment);
       if (options.statusFilter === 'ALL') return true;
+      if (options.statusFilter === 'INCOMPLETE') return incomplete;
+      if (options.statusFilter === 'CANCELLED') {
+        return appointment.statusCode === 'CANCELLED' && !incomplete;
+      }
       if (options.statusFilter === 'CONFIRMED') {
         return appointment.statusCode === 'CONFIRMED' || (appointment.statusCode as string) === 'COMPLETED';
       }

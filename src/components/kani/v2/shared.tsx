@@ -72,6 +72,7 @@ export const statusLabels: Record<string, string> = {
   COMPLETED: "Completado",
   CANCELLED: "Cancelado",
   NO_SHOW: "Inasistencia",
+  INCOMPLETE: "Incompleto",
 };
 export function Status({ code }: { code: string }) {
   return (

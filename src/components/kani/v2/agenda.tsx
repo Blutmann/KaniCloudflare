@@ -20,6 +20,8 @@ import { money, dateLabel, formatAdminV2Date, formatAdminV2Range, formatServiceN
 import { paymentSummary, scopeV2 } from "@/lib/kani-v2";
 import {
   appointmentErrorMessage,
+  formatIncompleteCheckoutReason,
+  isIncompleteCheckoutAppointment,
   updateRealAppointmentStatus,
   type RealAppointment,
   type NotificationChannelDispatch,
@@ -138,7 +140,10 @@ export function V2Home({
         <div className="v2-today">
           <h2>Hoy, de un vistazo</h2>
           <div className="v2-metrics">
-            <Metric label="Turnos" value={daily.length} />
+            <Metric
+              label="Turnos"
+              value={daily.filter((a) => !isIncompleteCheckoutAppointment(a)).length}
+            />
             <Metric
               label="Realizados"
               value={daily.filter((a) => a.statusCode === "COMPLETED").length}
@@ -389,12 +394,14 @@ export function V2Appointments({
         staff.profile.role,
         staff.profile.barber_id,
         data.barberId,
-      ).filter(
-        (a) =>
-          a.date >= startDate &&
-          a.date <= endDate &&
-          (status === "ALL" || a.statusCode === status),
-      );
+      ).filter((a) => {
+        if (a.date < startDate || a.date > endDate) return false;
+        const incomplete = isIncompleteCheckoutAppointment(a);
+        if (status === "ALL") return true;
+        if (status === "INCOMPLETE") return incomplete;
+        if (status === "CANCELLED") return a.statusCode === "CANCELLED" && !incomplete;
+        return a.statusCode === status;
+      });
 
   const rows = sortV2AgendaAppointments(filteredRows, period);
 
@@ -795,6 +802,7 @@ export function V2Appointments({
             <option value="COMPLETED">Completado</option>
             <option value="NO_SHOW">Inasistencia</option>
             <option value="CANCELLED">Cancelado</option>
+            <option value="INCOMPLETE">Incompletos</option>
           </select>
         </AdminFilterCell>
       </AdminFilterPanel>
@@ -817,14 +825,20 @@ export function V2Appointments({
           </Empty>
         )}
         {rows.map((a, index) => {
+          const isIncomplete = isIncompleteCheckoutAppointment(a);
+          const incompleteReasonText = isIncomplete
+            ? formatIncompleteCheckoutReason(a.cancellationReason)
+            : null;
+          const displayStatusCode = isIncomplete ? "INCOMPLETE" : a.statusCode;
           const isFinished = isAppointmentTemporallyFinished(a);
-          const showPastPendingBadge = isFinished && a.statusCode === "CONFIRMED";
+          const showPastPendingBadge = !isIncomplete && isFinished && a.statusCode === "CONFIRMED";
           const waDirectUrl = getWhatsAppDirectSendUrl(a.phone);
           const canOperate =
             isStaffOperator(staff.profile.role) || a.barberId === staff.profile.barber_id;
-          const canCancel = ["PENDING", "CONFIRMED"].includes(a.statusCode) && canOperate;
+          const canCancel =
+            !isIncomplete && ["PENDING", "CONFIRMED"].includes(a.statusCode) && canOperate;
           const canEditManual =
-            a.isManual && ["PENDING", "CONFIRMED"].includes(a.statusCode) && canOperate;
+            !isIncomplete && a.isManual && ["PENDING", "CONFIRMED"].includes(a.statusCode) && canOperate;
           const depositText = data.depositSupported
             ? a.depositPaid
               ? money(a.depositAmountArs ?? 5000)
@@ -832,7 +846,7 @@ export function V2Appointments({
             : "Sin dato verificable";
 
           if (isMobileCard) {
-            const isCancelled = a.statusCode === "CANCELLED";
+            const isCancelled = a.statusCode === "CANCELLED" && !isIncomplete;
             const waFailed = a.dispatches?.whatsapp?.status === "FAILED";
             const emailFailed = a.dispatches?.email?.status === "FAILED";
             const durationLabel = formatAppointmentDurationLabel(a.time, a.endTime);
@@ -842,6 +856,7 @@ export function V2Appointments({
               "v2-appointment--clean-mobile",
               isFinished ? "v2-appointment--past" : "",
               isCancelled ? "v2-appointment--cancelled" : "",
+              isIncomplete ? "v2-appointment--incomplete" : "",
             ]
               .filter(Boolean)
               .join(" ");
@@ -883,7 +898,7 @@ export function V2Appointments({
                         ) : (
                           a.isManual && <span className="v2-manual-badge">Manual</span>
                         )}
-                        <Status code={a.statusCode} />
+                        <Status code={displayStatusCode} />
                         {a.recurringRuleId && (
                           <span
                             className="v2-recurring-badge"
@@ -924,82 +939,93 @@ export function V2Appointments({
                           </>
                         )}
                       </div>
+                      {incompleteReasonText && (
+                        <p className="v2-incomplete-reason">{incompleteReasonText}</p>
+                      )}
                     </div>
 
                     {a.notes && <p className="v2-note">{a.notes}</p>}
                   </div>
 
                   {/* Barra única de acciones: Cobrar | WhatsApp | Email | ✕ */}
-                  <div className="v2-app-clean-bar">
-                    {a.statusCode === "CONFIRMED" ? (
-                      <Link
-                        className="v2-primary v2-action-btn v2-cobrar-btn v2-clean-bar-primary"
-                        to={paymentsTo}
-                        search={{ turno: a.id }}
-                      >
-                        Cobrar
-                      </Link>
-                    ) : (
+                  {isIncomplete ? (
+                    <div className="v2-app-clean-bar v2-app-clean-bar--incomplete">
                       <span className="v2-clean-bar-status-note">
-                        {statusLabels[a.statusCode] || a.statusCode}
+                        Sin notificaciones: no llegó a reservar
                       </span>
-                    )}
+                    </div>
+                  ) : (
+                    <div className="v2-app-clean-bar">
+                      {a.statusCode === "CONFIRMED" ? (
+                        <Link
+                          className="v2-primary v2-action-btn v2-cobrar-btn v2-clean-bar-primary"
+                          to={paymentsTo}
+                          search={{ turno: a.id }}
+                        >
+                          Cobrar
+                        </Link>
+                      ) : (
+                        <span className="v2-clean-bar-status-note">
+                          {statusLabels[a.statusCode] || a.statusCode}
+                        </span>
+                      )}
 
-                    <div className="v2-clean-bar-icons">
-                      <button
-                        type="button"
-                        className="v2-secondary v2-action-btn v2-clean-bar-icon-btn v2-clean-bar-wa"
-                        aria-label="WhatsApp"
-                        title="Opciones y aviso de WhatsApp"
-                        onClick={() => {
-                          setCopiedContact(false);
-                          setRetryFeedback(null);
-                          setChannelModal({ appointment: a, channel: "WhatsApp" });
-                        }}
-                      >
-                        <WhatsAppSvgIcon />
-                        {waFailed && (
-                          <span
-                            className="v2-icon-alert-dot"
-                            aria-label="Error en aviso de WhatsApp"
-                          />
-                        )}
-                      </button>
-
-                      <button
-                        type="button"
-                        className="v2-secondary v2-action-btn v2-clean-bar-icon-btn v2-clean-bar-mail"
-                        aria-label="Email"
-                        title="Opciones y aviso de Email"
-                        onClick={() => {
-                          setCopiedContact(false);
-                          setRetryFeedback(null);
-                          setChannelModal({ appointment: a, channel: "Email" });
-                        }}
-                      >
-                        <Mail size={18} aria-hidden="true" />
-                        {emailFailed && (
-                          <span
-                            className="v2-icon-alert-dot"
-                            aria-label="Error en aviso de Email"
-                          />
-                        )}
-                      </button>
-
-                      {canCancel && (
+                      <div className="v2-clean-bar-icons">
                         <button
                           type="button"
-                          className="v2-destructive action-reject v2-action-btn v2-clean-bar-icon-btn v2-clean-bar-cancel"
-                          aria-label="Cancelar turno"
-                          title="Cancelar turno"
-                          disabled={busy}
-                          onClick={() => setAction({ appointment: a, mode: showPastPendingBadge ? "CLOSE_PAST" : "CANCEL" })}
+                          className="v2-secondary v2-action-btn v2-clean-bar-icon-btn v2-clean-bar-wa"
+                          aria-label="WhatsApp"
+                          title="Opciones y aviso de WhatsApp"
+                          onClick={() => {
+                            setCopiedContact(false);
+                            setRetryFeedback(null);
+                            setChannelModal({ appointment: a, channel: "WhatsApp" });
+                          }}
                         >
-                          <X size={18} aria-hidden="true" />
+                          <WhatsAppSvgIcon />
+                          {waFailed && (
+                            <span
+                              className="v2-icon-alert-dot"
+                              aria-label="Error en aviso de WhatsApp"
+                            />
+                          )}
                         </button>
-                      )}
+
+                        <button
+                          type="button"
+                          className="v2-secondary v2-action-btn v2-clean-bar-icon-btn v2-clean-bar-mail"
+                          aria-label="Email"
+                          title="Opciones y aviso de Email"
+                          onClick={() => {
+                            setCopiedContact(false);
+                            setRetryFeedback(null);
+                            setChannelModal({ appointment: a, channel: "Email" });
+                          }}
+                        >
+                          <Mail size={18} aria-hidden="true" />
+                          {emailFailed && (
+                            <span
+                              className="v2-icon-alert-dot"
+                              aria-label="Error en aviso de Email"
+                            />
+                          )}
+                        </button>
+
+                        {canCancel && (
+                          <button
+                            type="button"
+                            className="v2-destructive action-reject v2-action-btn v2-clean-bar-icon-btn v2-clean-bar-cancel"
+                            aria-label="Cancelar turno"
+                            title="Cancelar turno"
+                            disabled={busy}
+                            onClick={() => setAction({ appointment: a, mode: showPastPendingBadge ? "CLOSE_PAST" : "CANCEL" })}
+                          >
+                            <X size={18} aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </article>
               </div>
             );
@@ -1007,7 +1033,7 @@ export function V2Appointments({
 
           return (
             <article
-              className={`${isFinished ? "v2-appointment v2-appointment--past" : "v2-appointment"}${highlightedAppointmentId === a.id ? " v2-appointment--highlighted" : ""}`}
+              className={`${isFinished ? "v2-appointment v2-appointment--past" : "v2-appointment"}${isIncomplete ? " v2-appointment--incomplete" : ""}${highlightedAppointmentId === a.id ? " v2-appointment--highlighted" : ""}`}
               data-appointment-id={a.id}
               key={a.id}
             >
@@ -1018,7 +1044,7 @@ export function V2Appointments({
                   <span className="v2-app-sep">|</span>
                   <h3 className="v2-app-name" title={a.name}>{a.name}</h3>
                   {a.isManual && <span className="v2-manual-badge">Manual</span>}
-                  <Status code={a.statusCode} />
+                  <Status code={displayStatusCode} />
                   {a.recurringRuleId && (
                     <span
                       className="v2-recurring-badge"
@@ -1065,142 +1091,154 @@ export function V2Appointments({
                   <span className="v2-app-price">Importe: {money(a.servicePrice ?? 0)}</span>
                 </div>
 
+                {incompleteReasonText && (
+                  <p className="v2-incomplete-reason">{incompleteReasonText}</p>
+                )}
+
                 {/* Fila 4: Diagnóstico compacto y accesible de notificaciones */}
-                <div className="v2-app-notifications">
-                  <div className="v2-notif-channel">
-                    <span className="v2-notif-icon" aria-hidden="true">💬</span>
-                    <button
-                      type="button"
-                      className={`v2-notif-pill v2-notif-${(a.dispatches?.whatsapp?.status || "PENDING").toLowerCase()}`}
-                      onClick={() => {
-                        setSelectedNotifDetail({
-                          appointment: a,
-                          channel: "WhatsApp",
-                          dispatch: a.dispatches?.whatsapp,
-                        });
-                        setRetryFeedback(null);
-                      }}
-                      title="Ver diagnóstico completo de WhatsApp"
-                      aria-label={`Diagnóstico WhatsApp: ${formatWhatsAppStatus(a.dispatches?.whatsapp)}`}
-                    >
-                      <span>{formatWhatsAppStatus(a.dispatches?.whatsapp)}</span>
-                      <Info size={12} className="v2-notif-info-icon" aria-hidden="true" />
-                    </button>
+                {isIncomplete ? (
+                  <p className="v2-incomplete-notif-note">
+                    Sin notificaciones: no llegó a reservar
+                  </p>
+                ) : (
+                  <div className="v2-app-notifications">
+                    <div className="v2-notif-channel">
+                      <span className="v2-notif-icon" aria-hidden="true">💬</span>
+                      <button
+                        type="button"
+                        className={`v2-notif-pill v2-notif-${(a.dispatches?.whatsapp?.status || "PENDING").toLowerCase()}`}
+                        onClick={() => {
+                          setSelectedNotifDetail({
+                            appointment: a,
+                            channel: "WhatsApp",
+                            dispatch: a.dispatches?.whatsapp,
+                          });
+                          setRetryFeedback(null);
+                        }}
+                        title="Ver diagnóstico completo de WhatsApp"
+                        aria-label={`Diagnóstico WhatsApp: ${formatWhatsAppStatus(a.dispatches?.whatsapp)}`}
+                      >
+                        <span>{formatWhatsAppStatus(a.dispatches?.whatsapp)}</span>
+                        <Info size={12} className="v2-notif-info-icon" aria-hidden="true" />
+                      </button>
+                    </div>
+                    <div className="v2-notif-channel">
+                      <span className="v2-notif-icon" aria-hidden="true">✉️</span>
+                      <button
+                        type="button"
+                        className={`v2-notif-pill v2-notif-${(a.dispatches?.email?.status || "PENDING").toLowerCase()}`}
+                        onClick={() => {
+                          setSelectedNotifDetail({
+                            appointment: a,
+                            channel: "Email",
+                            dispatch: a.dispatches?.email,
+                          });
+                          setRetryFeedback(null);
+                        }}
+                        title="Ver diagnóstico completo de Email"
+                        aria-label={`Diagnóstico Email: ${formatEmailStatus(a.dispatches?.email)}`}
+                      >
+                        <span>{formatEmailStatus(a.dispatches?.email)}</span>
+                        <Info size={12} className="v2-notif-info-icon" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
-                  <div className="v2-notif-channel">
-                    <span className="v2-notif-icon" aria-hidden="true">✉️</span>
-                    <button
-                      type="button"
-                      className={`v2-notif-pill v2-notif-${(a.dispatches?.email?.status || "PENDING").toLowerCase()}`}
-                      onClick={() => {
-                        setSelectedNotifDetail({
-                          appointment: a,
-                          channel: "Email",
-                          dispatch: a.dispatches?.email,
-                        });
-                        setRetryFeedback(null);
-                      }}
-                      title="Ver diagnóstico completo de Email"
-                      aria-label={`Diagnóstico Email: ${formatEmailStatus(a.dispatches?.email)}`}
-                    >
-                      <span>{formatEmailStatus(a.dispatches?.email)}</span>
-                      <Info size={12} className="v2-notif-info-icon" aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
+                )}
 
                 {a.notes && <p className="v2-note">{a.notes}</p>}
               </div>
 
-              <div className="v2-appointment-actions">
-                {(() => {
-                  const actionNodes: React.ReactNode[] = [];
-                  if (a.statusCode === "CONFIRMED") {
-                    actionNodes.push(
-                      <Link
-                        key="cobrar"
-                        className="v2-primary v2-action-btn v2-cobrar-btn"
-                        to={paymentsTo}
-                        search={{ turno: a.id }}
-                      >
-                        Cobrar
-                      </Link>,
-                    );
-                  }
-                  if (
-                    ["PENDING", "CONFIRMED"].includes(a.statusCode) &&
-                    (isStaffOperator(staff.profile.role) || a.barberId === staff.profile.barber_id)
-                  ) {
-                    actionNodes.push(
-                      <button
-                        key="cancel"
-                        type="button"
-                        className="v2-destructive action-reject v2-action-btn"
-                        disabled={busy}
-                        onClick={() => setAction({ appointment: a, mode: showPastPendingBadge ? "CLOSE_PAST" : "CANCEL" })}
-                      >
-                        Cancelar turno
-                      </button>,
-                    );
-                  }
-                  actionNodes.push(
-                    <button
-                      key="whatsapp"
-                      type="button"
-                      className="v2-secondary v2-whatsapp v2-action-btn"
-                      onClick={() => {
-                        setCopiedContact(false);
-                        setRetryFeedback(null);
-                        setChannelModal({ appointment: a, channel: "WhatsApp" });
-                      }}
-                      title="Opciones, copiar teléfono y reenviar WhatsApp"
-                    >
-                      <WhatsAppLabel />
-                    </button>,
-                  );
-                  actionNodes.push(
-                    <button
-                      key="mail"
-                      type="button"
-                      className="v2-secondary v2-mail-btn v2-action-btn"
-                      onClick={() => {
-                        setCopiedContact(false);
-                        setRetryFeedback(null);
-                        setChannelModal({ appointment: a, channel: "Email" });
-                      }}
-                      title="Opciones, copiar email y reenviar Email"
-                    >
-                      <Mail size={16} />
-                      <span>Mail</span>
-                    </button>,
-                  );
-                  if (
-                    a.isManual &&
-                    ["PENDING", "CONFIRMED"].includes(a.statusCode) &&
-                    (isStaffOperator(staff.profile.role) || a.barberId === staff.profile.barber_id)
-                  ) {
+              {!isIncomplete && (
+                <div className="v2-appointment-actions">
+                  {(() => {
+                    const actionNodes: React.ReactNode[] = [];
+                    if (a.statusCode === "CONFIRMED") {
+                      actionNodes.push(
+                        <Link
+                          key="cobrar"
+                          className="v2-primary v2-action-btn v2-cobrar-btn"
+                          to={paymentsTo}
+                          search={{ turno: a.id }}
+                        >
+                          Cobrar
+                        </Link>,
+                      );
+                    }
+                    if (
+                      ["PENDING", "CONFIRMED"].includes(a.statusCode) &&
+                      (isStaffOperator(staff.profile.role) || a.barberId === staff.profile.barber_id)
+                    ) {
+                      actionNodes.push(
+                        <button
+                          key="cancel"
+                          type="button"
+                          className="v2-destructive action-reject v2-action-btn"
+                          disabled={busy}
+                          onClick={() => setAction({ appointment: a, mode: showPastPendingBadge ? "CLOSE_PAST" : "CANCEL" })}
+                        >
+                          Cancelar turno
+                        </button>,
+                      );
+                    }
                     actionNodes.push(
                       <button
-                        key="edit"
+                        key="whatsapp"
                         type="button"
-                        className="v2-secondary v2-action-btn v2-edit-full-btn"
-                        disabled={busy}
-                        onClick={() =>
-                          setManualDialog({ open: true, mode: "EDIT", appointment: a })
-                        }
+                        className="v2-secondary v2-whatsapp v2-action-btn"
+                        onClick={() => {
+                          setCopiedContact(false);
+                          setRetryFeedback(null);
+                          setChannelModal({ appointment: a, channel: "WhatsApp" });
+                        }}
+                        title="Opciones, copiar teléfono y reenviar WhatsApp"
                       >
-                        Editar
+                        <WhatsAppLabel />
                       </button>,
                     );
-                  }
+                    actionNodes.push(
+                      <button
+                        key="mail"
+                        type="button"
+                        className="v2-secondary v2-mail-btn v2-action-btn"
+                        onClick={() => {
+                          setCopiedContact(false);
+                          setRetryFeedback(null);
+                          setChannelModal({ appointment: a, channel: "Email" });
+                        }}
+                        title="Opciones, copiar email y reenviar Email"
+                      >
+                        <Mail size={16} />
+                        <span>Mail</span>
+                      </button>,
+                    );
+                    if (
+                      a.isManual &&
+                      ["PENDING", "CONFIRMED"].includes(a.statusCode) &&
+                      (isStaffOperator(staff.profile.role) || a.barberId === staff.profile.barber_id)
+                    ) {
+                      actionNodes.push(
+                        <button
+                          key="edit"
+                          type="button"
+                          className="v2-secondary v2-action-btn v2-edit-full-btn"
+                          disabled={busy}
+                          onClick={() =>
+                            setManualDialog({ open: true, mode: "EDIT", appointment: a })
+                          }
+                        >
+                          Editar
+                        </button>,
+                      );
+                    }
 
-                  return (
-                    <div className={`v2-appointment-actions-grid count-${actionNodes.length}`}>
-                      {actionNodes}
-                    </div>
-                  );
-                })()}
-              </div>
+                    return (
+                      <div className={`v2-appointment-actions-grid count-${actionNodes.length}`}>
+                        {actionNodes}
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
             </article>
           );
         })}
