@@ -458,7 +458,7 @@ describe('UI Admin: tarjetas con copy de vigencia + Modal «Generar código» re
     expect(within(noExpCard).getByText('Sin vencimiento')).toBeInTheDocument();
   });
 
-  it('modal Generar código: oculta check en NO_EXPIRATION, lo muestra tildado por defecto con helper dinámico al elegir vigencia con fin, incluye Nota interna y quita Nota de vigencia estática', async () => {
+  it('modal Generar código: grilla 2x2 desde mobile, píldora de vigencia compacta, check conciso condicional y sin línea redundante inferior', async () => {
     const { BenefitCodesAdminSection } = await import('@/components/kani/admin-benefit-codes-section');
     render(<BenefitCodesAdminSection />);
 
@@ -471,10 +471,20 @@ describe('UI Admin: tarjetas con copy de vigencia + Modal «Generar código» re
     const dialog = await screen.findByRole('dialog');
     expect(dialog.className).toContain('kani-dcreate-dialog');
 
-    // Layout grids: Beneficio 1 col mobile / 2x2 desktop, Vigencia+Cantidad 9/3, Código+Nota 50/50
+    // Layout grids: Beneficio 2x2 desde mobile, Vigencia+Cantidad 9/3, Código+Nota 50/50 desktop
     const benefitGrid = within(dialog).getByTestId('create-benefit-grid');
-    expect(benefitGrid.className).toContain('grid-cols-1');
-    expect(benefitGrid.className).toContain('sm:grid-cols-2');
+    expect(benefitGrid.className).toContain('grid-cols-2');
+    expect(benefitGrid.className).not.toContain('grid-cols-1');
+
+    // Opciones compactas de beneficio
+    expect(within(benefitGrid).getByText('10% OFF')).toBeInTheDocument();
+    expect(within(benefitGrid).getByText('Descuento 10%')).toBeInTheDocument();
+    expect(within(benefitGrid).getByText('50% OFF')).toBeInTheDocument();
+    expect(within(benefitGrid).getByText('Descuento 50%')).toBeInTheDocument();
+    expect(within(benefitGrid).getByText('Sin seña')).toBeInTheDocument();
+    expect(within(benefitGrid).getByText('Reserva sin seña')).toBeInTheDocument();
+    expect(within(benefitGrid).getByText('Gratis')).toBeInTheDocument();
+    expect(within(benefitGrid).getByText('100% bonificado')).toBeInTheDocument();
 
     const validityRow = within(dialog).getByTestId('create-validity-row');
     expect(validityRow.className).toContain('grid-cols-12');
@@ -490,8 +500,9 @@ describe('UI Admin: tarjetas con copy de vigencia + Modal «Generar código» re
     const noteInput = within(dialog).getByLabelText(/Nota interna/i) as HTMLInputElement;
     expect(noteInput).toBeInTheDocument();
 
-    // Con NO_EXPIRATION (inicial), el check condicional NO debe mostrarse
-    expect(within(dialog).queryByLabelText(/Aplicar también a la fecha del turno/i)).toBeNull();
+    // Con NO_EXPIRATION (inicial), el check condicional y la píldora de vigencia NO deben mostrarse
+    expect(within(dialog).queryByLabelText(/Limitar también a fecha del turno/i)).toBeNull();
+    expect(within(dialog).queryByTestId('create-validity-pill')).toBeNull();
 
     // Cambiar vigencia a DATE_RANGE con fecha fin 2026-12-20
     const validitySelect = within(dialog).getByLabelText(/Vigencia:/i) as HTMLSelectElement;
@@ -502,26 +513,27 @@ describe('UI Admin: tarjetas con copy de vigencia + Modal «Generar código» re
     fireEvent.change(startInput, { target: { value: '2026-12-01' } });
     fireEvent.change(endInput, { target: { value: '2026-12-20' } });
 
+    // Píldora compacta al lado de Vigencia y sin línea inferior redundante "Válido desde el ... inclusive"
+    const validityPill = within(dialog).getByTestId('create-validity-pill');
+    expect(validityPill).toHaveTextContent('01/12 – 20/12 · 23:59 hs');
+    expect(within(dialog).queryByText(/Válido desde el/i)).toBeNull();
+
     // Check condicional visible y tildado por defecto
     const scopeCheckbox = within(dialog).getByLabelText(
-      /Aplicar también a la fecha del turno/i
+      /Limitar también a fecha del turno/i
     ) as HTMLInputElement;
     expect(scopeCheckbox).toBeInTheDocument();
     expect(scopeCheckbox.checked).toBe(true);
     expect(scopeCheckbox).toHaveAttribute('aria-describedby', 'create-restrict-booking-date-help');
 
-    // Helper dinámico checked
+    // Helper conciso checked (1 línea)
     const helpEl = dialog.querySelector('#create-restrict-booking-date-help');
-    expect(helpEl?.textContent).toBe(
-      'El turno también debe ser hasta el 20/12/2026. Si el cliente elige una fecha posterior, el código no aplica.'
-    );
+    expect(helpEl?.textContent).toBe('Solo turnos dentro de esta vigencia.');
 
     // Destildar -> cambia helper dinámicamente
     fireEvent.click(scopeCheckbox);
     expect(scopeCheckbox.checked).toBe(false);
-    expect(helpEl?.textContent).toBe(
-      'El cliente solo debe reservar antes del 20/12/2026; el turno puede ser en cualquier fecha futura.'
-    );
+    expect(helpEl?.textContent).toBe('Aplica a turnos de cualquier fecha futura.');
 
     // Enviar con unchecked y nota interna -> envía restrictToBookingDate: false e internalNote
     fireEvent.change(noteInput, { target: { value: 'Promo Navidad' } });
@@ -539,7 +551,7 @@ describe('UI Admin: tarjetas con copy de vigencia + Modal «Generar código» re
     });
   });
 
-  it('CSS de discount-card.css y liquid-glass-admin.css define modal 740px desktop, 2x2 beneficios y área táctil >= 44px para el check', () => {
+  it('CSS de discount-card.css y liquid-glass-admin.css define modal 740px desktop, 2x2 beneficios desde mobile y área táctil >= 44px para el check', () => {
     const discountCss = fs.readFileSync(
       path.resolve(process.cwd(), 'src/components/kani/v2/discount-card.css'),
       'utf-8'
@@ -554,14 +566,16 @@ describe('UI Admin: tarjetas con copy de vigencia + Modal «Generar código» re
     expect(discountCss).toContain('repeat(2, minmax(0, 1fr))');
     expect(discountCss).toContain('.kani-dcreate-scope-toggle');
     expect(discountCss).toContain('min-height: 44px');
+    expect(discountCss).toContain('.kani-dcreate-body');
 
     expect(lgaCss).toContain('.kani-dcreate-dialog');
     expect(lgaCss).toContain('--kani-modal-max-w: 740px');
     expect(lgaCss).toContain('.kani-dcreate-scope-toggle');
     expect(lgaCss).toContain('min-height: 44px !important');
+    expect(lgaCss).toContain('.kani-dcreate-body');
   });
 
-  it('modal Editar vigencia muestra el check condicional y envía restrictToBookingDate al guardar', async () => {
+  it('modal Editar vigencia muestra la píldora compacta, el check condicional conciso y envía restrictToBookingDate al guardar', async () => {
     const { BenefitCodesAdminSection } = await import('@/components/kani/admin-benefit-codes-section');
     render(<BenefitCodesAdminSection />);
 
@@ -573,14 +587,23 @@ describe('UI Admin: tarjetas con copy de vigencia + Modal «Generar código» re
     fireEvent.click(within(restrictedCard).getByRole('button', { name: /Editar vigencia/i }));
 
     const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByTestId('edit-validity-pill')).toHaveTextContent('01/12 – 20/12 · 23:59 hs');
+    expect(within(dialog).queryByText(/Válido desde el/i)).toBeNull();
+
     const editScopeCheckbox = within(dialog).getByLabelText(
-      /Aplicar también a la fecha del turno/i
+      /Limitar también a fecha del turno/i
     ) as HTMLInputElement;
     expect(editScopeCheckbox.checked).toBe(true);
+    expect(dialog.querySelector('#edit-restrict-booking-date-help')?.textContent).toBe(
+      'Solo turnos dentro de esta vigencia.'
+    );
 
     // Destildar y guardar
     fireEvent.click(editScopeCheckbox);
     expect(editScopeCheckbox.checked).toBe(false);
+    expect(dialog.querySelector('#edit-restrict-booking-date-help')?.textContent).toBe(
+      'Aplica a turnos de cualquier fecha futura.'
+    );
 
     fireEvent.click(within(dialog).getByRole('button', { name: /^Guardar$/i }));
     await waitFor(() => {

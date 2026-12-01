@@ -97,14 +97,15 @@ describe("V12.47.16 — Mobile UX Optimization for Admin Forms & Selectors", () 
       expect(screen.getByRole("heading", { name: /^generar código$/i })).toBeInTheDocument();
     });
 
-    // Compact mobile labels present
-    expect(screen.getByText("10 % OFF")).toBeInTheDocument();
-    expect(screen.getByText("50 % OFF")).toBeInTheDocument();
+    // Compact 2x2 benefit labels present from mobile
+    expect(screen.getByText("10% OFF")).toBeInTheDocument();
+    expect(screen.getByText("Descuento 10%")).toBeInTheDocument();
+    expect(screen.getByText("50% OFF")).toBeInTheDocument();
+    expect(screen.getByText("Descuento 50%")).toBeInTheDocument();
     expect(screen.getAllByText("Sin seña")[0]).toBeInTheDocument();
-    expect(screen.getByText("Servicio gratis")).toBeInTheDocument();
-
-    // Desktop descriptions still in DOM for desktop & accessibility
-    expect(screen.getByText("Bonificación del 10% del servicio. Se abona la seña completa.")).toBeInTheDocument();
+    expect(screen.getByText("Reserva sin seña")).toBeInTheDocument();
+    expect(screen.getByText("Gratis")).toBeInTheDocument();
+    expect(screen.getByText("100% bonificado")).toBeInTheDocument();
 
     // Info button next to Vigencia removed per unified modal spec; timezone label cleanly aligned
     expect(screen.queryByRole("button", { name: /información sobre la vigencia/i })).toBeNull();

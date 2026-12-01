@@ -1377,10 +1377,23 @@ html[data-theme="dark"] .kani-dtoast.is-error .kani-dtoast-icon,
   max-width: 100% !important;
 }
 
+.benefit-code-dialog-content.kani-dcreate-dialog .kani-dcreate-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+}
+
 .kani-dcreate-benefit-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.kani-dcreate-benefit-option {
+  min-height: 44px;
+  padding: 7px 9px;
+  box-sizing: border-box;
 }
 
 .kani-dcreate-validity-row {
@@ -1390,18 +1403,27 @@ html[data-theme="dark"] .kani-dtoast.is-error .kani-dtoast-icon,
   gap: 8px;
 }
 
+.kani-dcreate-validity-pill {
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.kani-dcreate-validity-panel {
+  padding: 8px 10px;
+}
+
 .kani-dcreate-code-note-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  gap: 8px;
 }
 
 .kani-dcreate-scope-toggle {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
   min-height: 44px;
-  padding: 8px 10px;
+  padding: 6px 10px;
   border-radius: 10px;
   cursor: pointer;
   box-sizing: border-box;
@@ -1424,6 +1446,21 @@ html[data-theme="dark"] .kani-dtoast.is-error .kani-dtoast-icon,
   cursor: pointer;
 }
 
+@media (max-width: 639px) {
+  .kani-dvalidity-dialog .kani-modal-body {
+    padding: 10px 14px !important;
+    gap: 10px !important;
+  }
+
+  .benefit-code-dialog-content.kani-dcreate-dialog .benefit-code-dialog-header {
+    padding: 12px 44px 10px 14px;
+  }
+
+  .benefit-code-dialog-content.kani-dcreate-dialog .benefit-code-dialog-footer {
+    padding: 10px 14px;
+  }
+}
+
 @media (min-width: 640px) {
   .benefit-code-dialog-content.kani-dcreate-dialog {
     --kani-modal-max-w: 740px;
@@ -1431,12 +1468,23 @@ html[data-theme="dark"] .kani-dtoast.is-error .kani-dtoast-icon,
     max-width: min(calc(var(--kani-vv-width, 100vw) - 32px), 740px) !important;
   }
 
+  .benefit-code-dialog-content.kani-dcreate-dialog .kani-dcreate-body {
+    gap: 10px;
+    padding: 12px 18px;
+  }
+
   .kani-dcreate-benefit-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .kani-dcreate-validity-panel {
+    padding: 10px 12px;
   }
 
   .kani-dcreate-code-note-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
   }
 }
 
