@@ -856,6 +856,82 @@ export async function processCalendarSyncQueue(
   }
 }
 
+/**
+ * Encola explícitamente una operación UPSERT en `appointment_calendar_sync` tras una reprogramación
+ * (preservando intacto cualquier `google_event_id` existente para actualizar en lugar de duplicar)
+ * y dispara `processCalendarSyncQueue` de forma resiliente y no bloqueante.
+ */
+export async function enqueueRescheduledAppointmentCalendarSync(
+  params: {
+    appointmentId: string;
+    barberId: string;
+    barberName?: string | null;
+  },
+  options: ProcessQueueOptions = {},
+): Promise<{ enqueued: boolean; queueResult: ProcessQueueResult }> {
+  const supabaseClient = await getSyncSupabaseClient(options.supabaseClient);
+  let enqueued = false;
+
+  try {
+    if (supabaseClient && typeof supabaseClient.from === 'function') {
+      const { data: existing } = await supabaseClient
+        .from('appointment_calendar_sync')
+        .select('id, calendar_id, google_event_id')
+        .eq('appointment_id', params.appointmentId)
+        .maybeSingle();
+
+      const resolvedCalendarId =
+        existing?.calendar_id ||
+        (params.barberName
+          ? await resolveBarberCalendarId(params.barberName, supabaseClient)
+          : null);
+
+      const nowIso = new Date().toISOString();
+
+      if (existing?.id) {
+        const { error: updateErr } = await supabaseClient
+          .from('appointment_calendar_sync')
+          .update({
+            barber_id: params.barberId,
+            calendar_id: resolvedCalendarId ?? existing.calendar_id ?? null,
+            sync_action: 'UPSERT',
+            sync_status: 'PENDING',
+            payload_checksum: null,
+            updated_at: nowIso,
+          })
+          .eq('id', existing.id);
+        enqueued = !updateErr;
+      } else {
+        const { error: insertErr } = await supabaseClient
+          .from('appointment_calendar_sync')
+          .insert({
+            appointment_id: params.appointmentId,
+            barber_id: params.barberId,
+            calendar_id: resolvedCalendarId,
+            sync_action: 'UPSERT',
+            sync_status: 'PENDING',
+            payload_checksum: null,
+            updated_at: nowIso,
+          });
+        enqueued = !insertErr;
+      }
+    }
+  } catch (err) {
+    console.warn(
+      `[Calendar Sync] Error al asegurar cola UPSERT para turno reprogramado ${params.appointmentId}:`,
+      err,
+    );
+  }
+
+  const queueResult = await processCalendarSyncQueue({
+    ...options,
+    supabaseClient,
+    limit: options.limit ?? 10,
+  });
+
+  return { enqueued, queueResult };
+}
+
 export type ControlledAuditResult = {
   success: boolean;
   barber?: string;

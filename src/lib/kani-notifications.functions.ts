@@ -31,8 +31,10 @@ type NotificationClaim = {
   transfer_holder_name: string | null;
   dispatch_status: string;
   attempt: number;
+  previous_booking_date?: string | null;
+  previous_start_time?: string | null;
 };
-type NotificationPayload = {
+export type NotificationPayload = {
   notificationId: string;
   appointmentId?: string;
   notificationType: NotificationType;
@@ -44,10 +46,13 @@ type NotificationPayload = {
   bookingDate: string;
   startTime: string;
   endTime: string;
+  previousBookingDate?: string | null;
+  previousStartTime?: string | null;
   clientNotes: string | null;
   servicePriceArs: number | null;
   serviceDurationMinutes: number | null;
   downPaymentArs: number | null;
+  depositAmountArs?: number | null;
   transferAlias: string | null;
   transferCuit: string | null;
   transferHolderName: string | null;
@@ -180,7 +185,7 @@ async function resolveAppointmentDispatchSnapshot(
     const { data: fullAppt, error: fullErr } = await supabase
       .from("appointments")
       .select(
-        "id, status, barber_id, service_price_ars, deposit_required, deposit_paid, deposit_amount_ars, balance_paid, benefit_code, benefit_type, benefit_usage_mode, benefit_original_price_ars, benefit_discount_amount_ars, benefit_final_price_ars, benefit_online_deposit_ars, benefit_in_person_balance_ars, barbers(id, name), services(id, name, price_ars), clients(id, name, email, phone)",
+        "id, status, barber_id, service_price_ars, deposit_required, deposit_paid, deposit_amount_ars, balance_paid, previous_booking_date, previous_start_time, reschedule_count, benefit_code, benefit_type, benefit_usage_mode, benefit_original_price_ars, benefit_discount_amount_ars, benefit_final_price_ars, benefit_online_deposit_ars, benefit_in_person_balance_ars, barbers(id, name), services(id, name, price_ars), clients(id, name, email, phone)",
       )
       .eq("id", appointmentId)
       .maybeSingle();
@@ -343,11 +348,19 @@ export const dispatchAppointmentNotification = createServerOnlyFn(async (data: {
       });
 
       // Protección contra race conditions y anuncios falsos de turnos PENDING / CANCELLED:
-      if (event.notification_type === "CONFIRMED" && snapshot.appointmentStatus && snapshot.appointmentStatus !== "CONFIRMED") {
+      if (
+        (event.notification_type === "CONFIRMED" || event.notification_type === "RESCHEDULED") &&
+        snapshot.appointmentStatus &&
+        snapshot.appointmentStatus !== "CONFIRMED"
+      ) {
         console.warn(
-          `[KANI notification] Turno ${data.appointmentId} tiene estado actual '${snapshot.appointmentStatus}' (no CONFIRMED); se aborta notificación de confirmación obsoleta.`,
+          `[KANI notification] Turno ${data.appointmentId} tiene estado actual '${snapshot.appointmentStatus}' (no CONFIRMED); se aborta notificación ${event.notification_type} obsoleta.`,
         );
-        return { sent: false, status: "SKIPPED", errorCode: "STALE_CONFIRMED_EVENT" };
+        return {
+          sent: false,
+          status: "SKIPPED",
+          errorCode: event.notification_type === "RESCHEDULED" ? "STALE_RESCHEDULED_EVENT" : "STALE_CONFIRMED_EVENT",
+        };
       }
       if (event.notification_type === "CANCELLED" && snapshot.appointmentStatus && snapshot.appointmentStatus !== "CANCELLED") {
         console.warn(
@@ -355,6 +368,11 @@ export const dispatchAppointmentNotification = createServerOnlyFn(async (data: {
         );
         return { sent: false, status: "SKIPPED", errorCode: "STALE_CANCELLED_EVENT" };
       }
+
+      const previousBookingDate =
+        event.previous_booking_date ?? snapshot.apptBenefit?.previous_booking_date ?? null;
+      const previousStartTime =
+        event.previous_start_time ?? snapshot.apptBenefit?.previous_start_time ?? null;
 
       // Consultar despachos existentes de este evento para no reenviar canales/roles ya entregados en recuperaciones parciales
       const existingByKey = new Map<string, { status?: string | null; provider_message_id?: string | null }>();
@@ -382,7 +400,7 @@ export const dispatchAppointmentNotification = createServerOnlyFn(async (data: {
       let clientEmailMsgId: string | undefined;
 
       // =========================================================================
-      // 1A. WHATSAPP -> CLIENTE (CONFIRMED o CANCELLED)
+      // 1A. WHATSAPP -> CLIENTE (CONFIRMED, CANCELLED o RESCHEDULED)
       // =========================================================================
       const existingClientWa = existingByKey.get("CLIENT:WHATSAPP");
       if (isDispatchAlreadyDelivered(existingClientWa)) {
@@ -411,15 +429,28 @@ export const dispatchAppointmentNotification = createServerOnlyFn(async (data: {
                     bookingDate: event.booking_date,
                     startTime: event.start_time,
                   })
-                : await pontiunModule.sendPontiunAppointmentConfirmation({
-                    appointmentId: data.appointmentId,
-                    clientName: event.client_name,
-                    clientPhone: recipientPhone,
-                    barberName: snapshot.barberName,
-                    serviceName: event.service_name,
-                    bookingDate: event.booking_date,
-                    startTime: event.start_time,
-                  });
+                : event.notification_type === "RESCHEDULED"
+                  ? await pontiunModule.sendPontiunClientAppointmentRescheduled({
+                      appointmentId: data.appointmentId,
+                      clientName: event.client_name,
+                      clientPhone: recipientPhone,
+                      previousBookingDate,
+                      previousStartTime,
+                      newBookingDate: event.booking_date,
+                      newStartTime: event.start_time,
+                      serviceName: event.service_name,
+                      barberName: snapshot.barberName,
+                      idempotencySuffix: event.notification_id,
+                    })
+                  : await pontiunModule.sendPontiunAppointmentConfirmation({
+                      appointmentId: data.appointmentId,
+                      clientName: event.client_name,
+                      clientPhone: recipientPhone,
+                      barberName: snapshot.barberName,
+                      serviceName: event.service_name,
+                      bookingDate: event.booking_date,
+                      startTime: event.start_time,
+                    });
 
             if (pontiunResult.success) {
               anySuccess = true;
@@ -505,21 +536,36 @@ export const dispatchAppointmentNotification = createServerOnlyFn(async (data: {
                     clientWhatsApp: recipientPhone,
                     clientEmail: clientEmailAddress,
                   })
-                : await pontiunModule.sendPontiunBarberAppointmentConfirmation({
-                    appointmentId: data.appointmentId,
-                    barberName: snapshot.barberName,
-                    barberPhone: snapshot.barberPhone,
-                    clientName: event.client_name,
-                    bookingDate: event.booking_date,
-                    startTime: event.start_time,
-                    serviceName: event.service_name,
-                    clientWhatsApp: recipientPhone,
-                    clientEmail: clientEmailAddress,
-                    totalPriceArs: snapshot.totalPriceArs,
-                    accreditedAmountArs: snapshot.accreditedAmountArs,
-                    accreditedPaymentMethod: snapshot.accreditedPaymentMethod,
-                    remainingBalanceArs: snapshot.remainingBalanceArs,
-                  });
+                : event.notification_type === "RESCHEDULED"
+                  ? await pontiunModule.sendPontiunBarberAppointmentRescheduled({
+                      appointmentId: data.appointmentId,
+                      barberName: snapshot.barberName,
+                      barberPhone: snapshot.barberPhone,
+                      clientName: event.client_name,
+                      previousBookingDate,
+                      previousStartTime,
+                      newBookingDate: event.booking_date,
+                      newStartTime: event.start_time,
+                      serviceName: event.service_name,
+                      clientWhatsApp: recipientPhone,
+                      clientEmail: clientEmailAddress,
+                      idempotencySuffix: event.notification_id,
+                    })
+                  : await pontiunModule.sendPontiunBarberAppointmentConfirmation({
+                      appointmentId: data.appointmentId,
+                      barberName: snapshot.barberName,
+                      barberPhone: snapshot.barberPhone,
+                      clientName: event.client_name,
+                      bookingDate: event.booking_date,
+                      startTime: event.start_time,
+                      serviceName: event.service_name,
+                      clientWhatsApp: recipientPhone,
+                      clientEmail: clientEmailAddress,
+                      totalPriceArs: snapshot.totalPriceArs,
+                      accreditedAmountArs: snapshot.accreditedAmountArs,
+                      accreditedPaymentMethod: snapshot.accreditedPaymentMethod,
+                      remainingBalanceArs: snapshot.remainingBalanceArs,
+                    });
 
             if (barberWaResult.success) {
               anySuccess = true;
@@ -585,10 +631,16 @@ export const dispatchAppointmentNotification = createServerOnlyFn(async (data: {
         bookingDate: event.booking_date,
         startTime: event.start_time,
         endTime: event.end_time,
+        previousBookingDate,
+        previousStartTime,
         clientNotes: event.client_notes,
         servicePriceArs: snapshot.totalPriceArs || event.service_price_ars,
         serviceDurationMinutes: event.service_duration_minutes,
-        downPaymentArs: effectiveDownPayment,
+        downPaymentArs:
+          event.notification_type === "RESCHEDULED"
+            ? snapshot.accreditedAmountArs
+            : effectiveDownPayment,
+        depositAmountArs: snapshot.accreditedAmountArs,
         transferAlias: event.transfer_alias,
         transferCuit: event.transfer_cuit,
         transferHolderName: event.transfer_holder_name,
@@ -719,14 +771,19 @@ export const dispatchAppointmentNotification = createServerOnlyFn(async (data: {
                       ...baseEmailPayload,
                       recipientEmail: snapshot.barberEmail,
                     })
-                  : buildBarberConfirmedEmail({
-                      ...baseEmailPayload,
-                      recipientEmail: snapshot.barberEmail,
-                      totalPriceArs: snapshot.totalPriceArs,
-                      accreditedAmountArs: snapshot.accreditedAmountArs,
-                      accreditedPaymentMethod: snapshot.accreditedPaymentMethod,
-                      remainingBalanceArs: snapshot.remainingBalanceArs,
-                    });
+                  : event.notification_type === "RESCHEDULED"
+                    ? buildBarberRescheduledEmail({
+                        ...baseEmailPayload,
+                        recipientEmail: clientEmailAddress ?? "",
+                      })
+                    : buildBarberConfirmedEmail({
+                        ...baseEmailPayload,
+                        recipientEmail: snapshot.barberEmail,
+                        totalPriceArs: snapshot.totalPriceArs,
+                        accreditedAmountArs: snapshot.accreditedAmountArs,
+                        accreditedPaymentMethod: snapshot.accreditedPaymentMethod,
+                        remainingBalanceArs: snapshot.remainingBalanceArs,
+                      });
               const subject = notificationSubject(
                 barberEmail.subject,
                 getRuntimeEnv("KANI_ENVIRONMENT"),
@@ -1152,9 +1209,11 @@ export async function retryNotificationChannel(input: {
       };
     }
 
-    // 4. Determinar el tipo de notificación según el estado actual del turno
+    // 4. Determinar el tipo de notificación según el estado actual del turno y último evento
     const currentAptStatus = (aptData as any).status || "CONFIRMED";
-    let targetNotificationType: "CONFIRMED" | "CANCELLED";
+    let targetNotificationType: "CONFIRMED" | "CANCELLED" | "RESCHEDULED";
+    let rescheduledPrevDate: string | null = (aptData as any).previous_booking_date ?? null;
+    let rescheduledPrevTime: string | null = (aptData as any).previous_start_time ?? null;
 
     if (currentAptStatus === "CONFIRMED") {
       targetNotificationType = "CONFIRMED";
@@ -1203,10 +1262,14 @@ export async function retryNotificationChannel(input: {
     if (dispatches?.notification_event_id) {
       const { data: eventData } = await (supabase as any)
         .from("appointment_notification_events")
-        .select("id, notification_type")
+        .select("id, notification_type, previous_booking_date, previous_start_time")
         .eq("id", dispatches.notification_event_id)
         .maybeSingle();
-      if (eventData && eventData.notification_type !== targetNotificationType) {
+      if (eventData?.notification_type === "RESCHEDULED" && currentAptStatus === "CONFIRMED") {
+        targetNotificationType = "RESCHEDULED";
+        rescheduledPrevDate = eventData.previous_booking_date ?? rescheduledPrevDate;
+        rescheduledPrevTime = eventData.previous_start_time ?? rescheduledPrevTime;
+      } else if (eventData && eventData.notification_type !== targetNotificationType) {
         relevantDispatch = null;
       }
     }
@@ -1222,6 +1285,9 @@ export async function retryNotificationChannel(input: {
         clientEmail: client?.email,
         clientPhone: client?.phone,
       });
+
+      rescheduledPrevDate = rescheduledPrevDate ?? snapshot.apptBenefit?.previous_booking_date ?? null;
+      rescheduledPrevTime = rescheduledPrevTime ?? snapshot.apptBenefit?.previous_start_time ?? null;
 
       const targetPhone = recipientRole === "BARBER" ? snapshot.barberPhone : client?.phone;
       if (!targetPhone || !targetPhone.trim()) {
@@ -1269,22 +1335,37 @@ export async function retryNotificationChannel(input: {
                 clientEmail: client?.email ?? null,
                 idempotencySuffix: retrySuffix,
               })
-            : await pontiunModule.sendPontiunBarberAppointmentConfirmation({
-                appointmentId: input.appointmentId,
-                barberName: snapshot.barberName,
-                barberPhone: snapshot.barberPhone,
-                clientName: client?.name || "Cliente",
-                bookingDate: aptData.booking_date,
-                startTime: aptData.start_time,
-                serviceName: svcNameForWa,
-                clientWhatsApp: client?.phone ?? null,
-                clientEmail: client?.email ?? null,
-                totalPriceArs: snapshot.totalPriceArs,
-                accreditedAmountArs: snapshot.accreditedAmountArs,
-                accreditedPaymentMethod: snapshot.accreditedPaymentMethod,
-                remainingBalanceArs: snapshot.remainingBalanceArs,
-                idempotencySuffix: retrySuffix,
-              })
+            : targetNotificationType === "RESCHEDULED"
+              ? await pontiunModule.sendPontiunBarberAppointmentRescheduled({
+                  appointmentId: input.appointmentId,
+                  barberName: snapshot.barberName,
+                  barberPhone: snapshot.barberPhone,
+                  clientName: client?.name || "Cliente",
+                  previousBookingDate: rescheduledPrevDate,
+                  previousStartTime: rescheduledPrevTime,
+                  newBookingDate: aptData.booking_date,
+                  newStartTime: aptData.start_time,
+                  serviceName: svcNameForWa,
+                  clientWhatsApp: client?.phone ?? null,
+                  clientEmail: client?.email ?? null,
+                  idempotencySuffix: retrySuffix,
+                })
+              : await pontiunModule.sendPontiunBarberAppointmentConfirmation({
+                  appointmentId: input.appointmentId,
+                  barberName: snapshot.barberName,
+                  barberPhone: snapshot.barberPhone,
+                  clientName: client?.name || "Cliente",
+                  bookingDate: aptData.booking_date,
+                  startTime: aptData.start_time,
+                  serviceName: svcNameForWa,
+                  clientWhatsApp: client?.phone ?? null,
+                  clientEmail: client?.email ?? null,
+                  totalPriceArs: snapshot.totalPriceArs,
+                  accreditedAmountArs: snapshot.accreditedAmountArs,
+                  accreditedPaymentMethod: snapshot.accreditedPaymentMethod,
+                  remainingBalanceArs: snapshot.remainingBalanceArs,
+                  idempotencySuffix: retrySuffix,
+                })
           : targetNotificationType === "CANCELLED"
             ? await pontiunModule.sendPontiunClientAppointmentCancellation({
                 appointmentId: input.appointmentId,
@@ -1295,16 +1376,29 @@ export async function retryNotificationChannel(input: {
                 startTime: aptData.start_time,
                 idempotencySuffix: retrySuffix,
               })
-            : await pontiunModule.sendPontiunAppointmentConfirmation({
-                appointmentId: input.appointmentId,
-                clientName: client?.name || "Cliente",
-                clientPhone: client?.phone,
-                barberName: snapshot.barberName,
-                serviceName: svcNameForWa,
-                bookingDate: aptData.booking_date,
-                startTime: aptData.start_time,
-                idempotencySuffix: retrySuffix,
-              });
+            : targetNotificationType === "RESCHEDULED"
+              ? await pontiunModule.sendPontiunClientAppointmentRescheduled({
+                  appointmentId: input.appointmentId,
+                  clientName: client?.name || "Cliente",
+                  clientPhone: client?.phone,
+                  previousBookingDate: rescheduledPrevDate,
+                  previousStartTime: rescheduledPrevTime,
+                  newBookingDate: aptData.booking_date,
+                  newStartTime: aptData.start_time,
+                  serviceName: svcNameForWa,
+                  barberName: snapshot.barberName,
+                  idempotencySuffix: retrySuffix,
+                })
+              : await pontiunModule.sendPontiunAppointmentConfirmation({
+                  appointmentId: input.appointmentId,
+                  clientName: client?.name || "Cliente",
+                  clientPhone: client?.phone,
+                  barberName: snapshot.barberName,
+                  serviceName: svcNameForWa,
+                  bookingDate: aptData.booking_date,
+                  startTime: aptData.start_time,
+                  idempotencySuffix: retrySuffix,
+                });
 
       const newStatus = pontiunResult.success
         ? "PROVIDER_ACCEPTED"
@@ -1342,7 +1436,7 @@ export async function retryNotificationChannel(input: {
 
     if (input.channel === "EMAIL") {
       const snapshot =
-        recipientRole === "BARBER"
+        recipientRole === "BARBER" || targetNotificationType === "RESCHEDULED"
           ? await resolveAppointmentDispatchSnapshot(supabase, input.appointmentId, {
               barberName: barber?.name,
               servicePriceArs: (aptData as any).service_price_ars ?? service?.price_ars ?? 0,
@@ -1350,6 +1444,9 @@ export async function retryNotificationChannel(input: {
               clientPhone: client?.phone,
             })
           : null;
+
+      rescheduledPrevDate = rescheduledPrevDate ?? (snapshot?.apptBenefit?.["previous_booking_date"] as string | null | undefined) ?? null;
+      rescheduledPrevTime = rescheduledPrevTime ?? (snapshot?.apptBenefit?.["previous_start_time"] as string | null | undefined) ?? null;
 
       const targetEmail =
         recipientRole === "BARBER"
@@ -1401,15 +1498,18 @@ export async function retryNotificationChannel(input: {
       const servicePriceArs = (aptData as any).service_price_ars ?? service?.price_ars ?? 0;
       const serviceDurationMinutes = service?.duration_minutes ?? 45;
       const rawAptDeposit = (aptData as any).deposit_amount_ars;
-      const downPaymentArs = typeof rawAptDeposit === 'number'
-        ? rawAptDeposit
-        : ((aptData as any).benefit_online_deposit_ars ?? KANI_STANDARD_DEPOSIT_ARS);
+      const downPaymentArs =
+        targetNotificationType === "RESCHEDULED"
+          ? (snapshot?.accreditedAmountArs ?? 0)
+          : typeof rawAptDeposit === "number"
+            ? rawAptDeposit
+            : ((aptData as any).benefit_online_deposit_ars ?? KANI_STANDARD_DEPOSIT_ARS);
 
       const payload: NotificationPayload = {
         notificationId: relevantDispatch?.notification_event_id ?? input.appointmentId,
         appointmentId: input.appointmentId,
         notificationType: targetNotificationType,
-        recipientEmail: targetEmail,
+        recipientEmail: recipientRole === "BARBER" ? (client?.email ?? "") : targetEmail,
         recipientPhone: client?.phone ?? null,
         clientName: client?.name || "Cliente",
         barberName: barber?.name || snapshot?.barberName || "Barbero",
@@ -1417,10 +1517,13 @@ export async function retryNotificationChannel(input: {
         bookingDate: aptData.booking_date,
         startTime: aptData.start_time,
         endTime: (aptData as any).end_time || aptData.start_time,
+        previousBookingDate: rescheduledPrevDate,
+        previousStartTime: rescheduledPrevTime,
         clientNotes: (aptData as any).notes || null,
         servicePriceArs,
         serviceDurationMinutes,
         downPaymentArs,
+        depositAmountArs: snapshot?.accreditedAmountArs ?? (typeof rawAptDeposit === "number" ? rawAptDeposit : 0),
         transferAlias: null,
         transferCuit: null,
         transferHolderName: null,
@@ -1438,13 +1541,15 @@ export async function retryNotificationChannel(input: {
         recipientRole === "BARBER" && snapshot
           ? targetNotificationType === "CANCELLED"
             ? buildBarberCancelledEmail(payload)
-            : buildBarberConfirmedEmail({
-                ...payload,
-                totalPriceArs: snapshot.totalPriceArs,
-                accreditedAmountArs: snapshot.accreditedAmountArs,
-                accreditedPaymentMethod: snapshot.accreditedPaymentMethod,
-                remainingBalanceArs: snapshot.remainingBalanceArs,
-              })
+            : targetNotificationType === "RESCHEDULED"
+              ? buildBarberRescheduledEmail(payload)
+              : buildBarberConfirmedEmail({
+                  ...payload,
+                  totalPriceArs: snapshot.totalPriceArs,
+                  accreditedAmountArs: snapshot.accreditedAmountArs,
+                  accreditedPaymentMethod: snapshot.accreditedPaymentMethod,
+                  remainingBalanceArs: snapshot.remainingBalanceArs,
+                })
           : buildEmail(payload);
 
       const subject = notificationSubject(
@@ -2477,6 +2582,9 @@ function buildEmail(payload: NotificationPayload) {
   if (payload.notificationType === "CONFIRMED") {
     return buildConfirmedEmail(payload);
   }
+  if (payload.notificationType === "RESCHEDULED") {
+    return buildRescheduledEmail(payload);
+  }
 
   const date = new Date(`${payload.bookingDate}T12:00:00Z`).toLocaleDateString("es-AR", {
     timeZone: "America/Argentina/Buenos_Aires",
@@ -3057,6 +3165,388 @@ export function buildBarberCancelledEmail(payload: NotificationPayload) {
     `WhatsApp cliente: ${clientPhone}`,
     `Email cliente: ${clientEmail}`,
   ].join("\n");
+
+  return { subject, html, text };
+}
+
+export function buildRescheduledEmail(payload: NotificationPayload) {
+  const appUrl = (
+    getRuntimeEnv('KANI_APP_URL') ||
+    getRuntimeEnv('APP_URL') ||
+    'https://www.kanibarber.com'
+  ).replace(/\/$/, '');
+  const logoUrl = `${appUrl}/kani-email-logo.png`;
+  const instagramUrl = 'https://www.instagram.com/kanibarberstudio/';
+  const mapsUrl = KANI_MAPS_URL;
+  const whatsAppUrl = KANI_PUBLIC_WHATSAPP_URL;
+
+  const clientName = (payload.clientName || 'Cliente').trim() || 'Cliente';
+  const barberName = (payload.barberName || 'Barbero').trim() || 'Barbero';
+  const formattedServiceName = formatServiceNameForEmail(payload.serviceName || '');
+
+  const newCompactDate = formatSpanishDateCompact(payload.bookingDate);
+  const newTime = (payload.startTime || '').slice(0, 5);
+  const prevCompactDate = payload.previousBookingDate
+    ? formatSpanishDateCompact(payload.previousBookingDate)
+    : null;
+  const prevTime = payload.previousStartTime ? payload.previousStartTime.slice(0, 5) : null;
+
+  const previousSummary =
+    prevCompactDate && prevTime
+      ? `${prevCompactDate} · ${prevTime} hs`
+      : prevCompactDate || (prevTime ? `${prevTime} hs` : 'Horario anterior');
+  const newSummary = `${newCompactDate} · ${newTime} hs`;
+
+  const isNoDeposit = payload.benefitType === 'NO_DEPOSIT';
+  const isFreeService = payload.benefitType === 'FREE_SERVICE';
+  const rawDeposit =
+    typeof payload.depositAmountArs === 'number'
+      ? payload.depositAmountArs
+      : typeof payload.downPaymentArs === 'number'
+        ? payload.downPaymentArs
+        : 0;
+  const accreditedDepositArs =
+    !isNoDeposit && !isFreeService && Number.isFinite(rawDeposit) && rawDeposit > 0
+      ? Math.round(rawDeposit)
+      : 0;
+  const hasAccreditedDeposit = accreditedDepositArs > 0;
+  const formattedDeposit = hasAccreditedDeposit
+    ? `$${accreditedDepositArs.toLocaleString('es-AR')}`
+    : null;
+
+  const googleCalendarUrl = buildGoogleCalendarUrl({
+    bookingDate: payload.bookingDate,
+    startTime: payload.startTime,
+    endTime: payload.endTime,
+    serviceDurationMinutes: payload.serviceDurationMinutes,
+    serviceName: payload.serviceName,
+    barberName,
+  });
+
+  const appointmentId =
+    payload.appointmentId || payload.notificationId || `${payload.bookingDate}-${newTime}`;
+  const cancellationUrl = buildCancellationUrl(appointmentId, appUrl);
+
+  const subject = `[KANI] ${clientName}, tu turno fue reprogramado`;
+  const preheaderText = `Nuevo horario: ${newCompactDate} a las ${newTime} hs · ${formattedServiceName} con ${barberName}`;
+
+  const safe = {
+    clientName: escapeHtml(clientName),
+    barberName: escapeHtml(barberName),
+    serviceName: escapeHtml(formattedServiceName),
+    previousSummary: escapeHtml(previousSummary),
+    newCompactDate: escapeHtml(newCompactDate),
+    newTime: escapeHtml(newTime),
+    newSummary: escapeHtml(newSummary),
+    deposit: formattedDeposit ? escapeHtml(formattedDeposit) : null,
+  };
+
+  const html = `<!doctype html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="format-detection" content="telephone=no, address=no, email=no, date=no, url=no">
+  <meta name="color-scheme" content="dark only">
+  <meta name="supported-color-schemes" content="dark only">
+  <title>${escapeHtml(subject)}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style type="text/css">
+    body, table, td, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+    table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+    img { -ms-interpolation-mode: bicubic; border: 0; outline: none; text-decoration: none; }
+    @media only screen and (max-width: 599px) {
+      .outer-wrapper-td { padding: 0 0 32px 0 !important; }
+      .email-container { width: 100% !important; max-width: 100% !important; border-radius: 0px !important; border-left: none !important; border-right: none !important; }
+      .content-padding { padding-left: 20px !important; padding-right: 20px !important; }
+      .title-h1 { font-size: 30px !important; line-height: 1.15 !important; }
+      .loc-btn-col { display: block !important; width: 100% !important; padding-left: 0 !important; padding-right: 0 !important; }
+      .loc-btn-col-right { margin-top: 10px !important; }
+    }
+    @media only screen and (min-width: 600px) {
+      .content-padding { padding-left: 48px !important; padding-right: 48px !important; }
+    }
+  </style>
+</head>
+<body style="margin: 0; padding: 0; background-color: #000000; color: #F5F5F5; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; line-height: 1.5;">
+  <div style="display: none; font-size: 1px; color: #000000; line-height: 1px; max-height: 0px; max-width: 0px; opacity: 0; overflow: hidden; mso-hide: all;">
+    ${escapeHtml(preheaderText)}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;
+  </div>
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #000000; margin: 0; padding: 0; width: 100%;">
+    <tr>
+      <td align="center" class="outer-wrapper-td" style="padding: 24px 12px 48px; background-color: #000000;">
+        <table role="presentation" class="email-container" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 600px; margin: 0 auto; background-color: #000000; border-radius: 16px; overflow: hidden; border: 1px solid #383838;">
+          <tr>
+            <td align="center" bgcolor="#000000" style="background-color: #000000; padding: 32px 24px 24px; text-align: center;">
+              <img src="${logoUrl}" alt="Kani Barber Studio" width="180" style="display: block; width: 180px; max-width: 100%; height: auto; border: 0; margin: 0 auto; font-family: 'DM Serif Display', Georgia, serif; font-size: 22px; font-weight: 700; color: #B99A5B; text-align: center;" />
+            </td>
+          </tr>
+          <tr>
+            <td align="center" bgcolor="#383838" style="background-color: #383838; height: 1px; line-height: 1px; font-size: 1px; padding: 0;">&nbsp;</td>
+          </tr>
+          <tr>
+            <td class="content-padding" style="padding: 28px 24px 0; text-align: left;">
+              <h1 class="title-h1" style="margin: 0 0 10px; font-family: 'DM Serif Display', Georgia, 'Times New Roman', serif; font-size: 34px; line-height: 1.15; font-weight: 400; color: #F5F5F5;">
+                Tu turno fue reprogramado
+              </h1>
+              <p style="margin: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 16px; line-height: 1.5; color: #C7C7C7;">
+                Hola <strong style="color: #F5F5F5; font-weight: 600;">${safe.clientName}</strong>, actualizamos el día y horario de tu turno en Kani Barber Studio.
+              </p>
+            </td>
+          </tr>
+
+          <!-- Comparativa Horario Anterior -> Nuevo Horario -->
+          <tr>
+            <td class="content-padding" style="padding: 24px 24px 0;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#000000" style="background-color: #000000; border-radius: 14px; border: 1px solid #383838; overflow: hidden; width: 100%;">
+                <tr>
+                  <td style="padding: 22px;">
+                    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-bottom: 16px;">
+                      <tr>
+                        <td style="padding: 5px 12px; border-radius: 9999px; background-color: rgba(185, 154, 91, 0.16); border: 1px solid #B99A5B;">
+                          <span style="font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 12px; font-weight: 700; color: #B99A5B; letter-spacing: 0.08em; text-transform: uppercase;">
+                            &#x21BB; Estado: Reprogramado
+                          </span>
+                        </td>
+                      </tr>
+                    </table>
+
+                    <div style="margin-bottom: 14px; padding: 12px 14px; border-radius: 10px; background-color: #111111; border: 1px solid #2A2A2A;">
+                      <div style="font-size: 11px; font-weight: 600; color: #8C8C8C; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 4px;">
+                        HORARIO ANTERIOR
+                      </div>
+                      <div style="font-size: 15px; color: #9E9E9E; text-decoration: line-through;">
+                        ${safe.previousSummary}
+                      </div>
+                    </div>
+
+                    <div style="margin-bottom: 18px; padding: 14px 16px; border-radius: 10px; background-color: rgba(185, 154, 91, 0.10); border: 1px solid #B99A5B;">
+                      <div style="font-size: 11px; font-weight: 700; color: #B99A5B; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 6px;">
+                        &#x2192; NUEVO HORARIO
+                      </div>
+                      <div style="font-family: 'DM Serif Display', Georgia, 'Times New Roman', serif; font-size: 24px; line-height: 1.25; color: #F5F5F5;">
+                        ${safe.newCompactDate}
+                      </div>
+                      <div style="font-family: 'DM Serif Display', Georgia, 'Times New Roman', serif; font-size: 22px; line-height: 1.3; color: #B99A5B; margin-top: 2px;">
+                        ${safe.newTime} hs
+                      </div>
+                    </div>
+
+                    <div style="height: 1px; background-color: #383838; line-height: 1px; font-size: 1px; margin-bottom: 16px;">&nbsp;</div>
+
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%;">
+                      <tr>
+                        <td width="50%" valign="top" style="padding-right: 10px;">
+                          <div style="font-size: 11px; font-weight: 600; color: #C7C7C7; letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 4px;">
+                            SERVICIO
+                          </div>
+                          <div style="font-size: 15px; font-weight: 500; color: #F5F5F5;">
+                            ${safe.serviceName}
+                          </div>
+                        </td>
+                        <td width="50%" valign="top" style="padding-left: 10px;">
+                          <div style="font-size: 11px; font-weight: 600; color: #C7C7C7; letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 4px;">
+                            BARBERO
+                          </div>
+                          <div style="font-size: 15px; font-weight: 500; color: #F5F5F5;">
+                            ${safe.barberName}
+                          </div>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+${hasAccreditedDeposit && safe.deposit ? `
+          <!-- Bloque condicional: Tu seña sigue aplicada (solo cuando deposit_amount > 0) -->
+          <tr>
+            <td class="content-padding" style="padding: 20px 24px 0;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#000000" style="background-color: #000000; border: 1px solid #383838; border-radius: 14px; overflow: hidden; width: 100%;">
+                <tr>
+                  <td style="padding: 18px 20px;">
+                    <div style="font-size: 13px; font-weight: 700; color: #B99A5B; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 6px;">
+                      Tu seña sigue aplicada
+                    </div>
+                    <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #C7C7C7;">
+                      Tu seña acreditada de <strong style="color: #F5F5F5;">${safe.deposit}</strong> se mantiene aplicada para el nuevo horario sin cargos adicionales.
+                    </p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+` : ''}
+
+          <!-- Botón principal: Actualizar en Google Calendar -->
+          <tr>
+            <td class="content-padding" style="padding: 24px 24px 0;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%;">
+                <tr>
+                  <td align="center" bgcolor="#B99A5B" style="border-radius: 10px; background-color: #B99A5B;">
+                    <a href="${googleCalendarUrl}" target="_blank" rel="noopener noreferrer" style="display: block; padding: 14px 18px; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 15px; font-weight: 600; color: #000000; text-decoration: none; text-align: center;">
+                      Agregar nuevo horario a Google Calendar
+                    </a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Botones secundarios: Cómo llegar / WhatsApp -->
+          <tr>
+            <td class="content-padding" style="padding: 12px 24px 0;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%;">
+                <tr>
+                  <td width="50%" valign="top" class="loc-btn-col" style="padding-right: 6px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%;">
+                      <tr>
+                        <td align="center" style="border-radius: 10px; border: 1px solid #383838; background-color: #111111;">
+                          <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" style="display: block; padding: 12px 14px; font-size: 14px; font-weight: 500; color: #F5F5F5; text-decoration: none; text-align: center;">
+                            Ver en Google Maps
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                  <td width="50%" valign="top" class="loc-btn-col loc-btn-col-right" style="padding-left: 6px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%;">
+                      <tr>
+                        <td align="center" bgcolor="#128C4A" style="border-radius: 10px; background-color: #128C4A;">
+                          <a href="${whatsAppUrl}" target="_blank" rel="noopener noreferrer" style="display: block; padding: 12px 14px; font-size: 14px; font-weight: 600; color: #FFFFFF; text-decoration: none; text-align: center;">
+                            Contactar por WhatsApp
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Link de cancelación online -->
+          <tr>
+            <td class="content-padding" style="padding: 20px 24px 0; text-align: center;">
+              <p style="margin: 0; font-size: 13px; color: #8C8C8C;">
+                ¿Necesitás cancelar tu turno? Podés hacerlo online hasta 24 hs antes desde
+                <a href="${cancellationUrl}" target="_blank" rel="noopener noreferrer" style="color: #B99A5B; text-decoration: underline;">
+                  este enlace de cancelación
+                </a>.
+              </p>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td class="content-padding" style="padding: 28px 24px 36px; text-align: center;">
+              <div style="height: 1px; width: 100%; background-color: #383838; line-height: 1px; font-size: 1px; margin-bottom: 20px;">&nbsp;</div>
+              <p style="margin: 0 0 4px; font-size: 13px; font-weight: 500; color: #F5F5F5;">
+                Kani Barber Studio
+              </p>
+              <p style="margin: 0 0 10px; font-size: 12px; color: #8C8C8C;">
+                San Isidro Labrador 7, Martínez · Lunes a sábados de 10:00 a 20:00 hs
+              </p>
+              <p style="margin: 0; font-size: 11px; color: #6E6E6E;">
+                <a href="${instagramUrl}" target="_blank" rel="noopener noreferrer" style="color: #8C8C8C; text-decoration: none;">Instagram</a> · &copy; 2026 Kani Barber Studio. Mensaje automático de reprogramación.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const depositText =
+    hasAccreditedDeposit && formattedDeposit
+      ? `\nTu seña sigue aplicada: tu seña acreditada de ${formattedDeposit} se mantiene aplicada para el nuevo horario.\n`
+      : '';
+
+  const text = `Tu turno fue reprogramado
+
+Hola ${clientName}, actualizamos el día y horario de tu turno en Kani Barber Studio.
+
+Horario anterior: ${previousSummary}
+Nuevo horario: ${newSummary}
+Servicio: ${formattedServiceName}
+Barbero: ${barberName}
+${depositText}
+ACCIONES:
+• Agregar a Google Calendar: ${googleCalendarUrl}
+• Cancelar turno (hasta 24 hs antes): ${cancellationUrl}
+• Ver ubicación: ${mapsUrl}
+• Contactar por WhatsApp: ${whatsAppUrl}
+
+Kani Barber Studio · San Isidro Labrador 7, Martínez
+Lunes a sábados de 10:00 a 20:00 hs`;
+
+  return { subject, html, text };
+}
+
+export function buildBarberRescheduledEmail(payload: NotificationPayload) {
+  const newDateCompact = formatSpanishDateCompact(payload.bookingDate);
+  const newTime = (payload.startTime || '').slice(0, 5);
+  const prevDateCompact = payload.previousBookingDate
+    ? formatSpanishDateCompact(payload.previousBookingDate)
+    : null;
+  const prevTime = payload.previousStartTime ? payload.previousStartTime.slice(0, 5) : null;
+  const previousLabel =
+    prevDateCompact && prevTime
+      ? `${prevDateCompact} · ${prevTime} hs`
+      : prevDateCompact || (prevTime ? `${prevTime} hs` : 'Sin dato');
+  const newLabel = `${newDateCompact} · ${newTime} hs`;
+
+  const clientName = (payload.clientName || 'Cliente').trim() || 'Cliente';
+  const barberName = (payload.barberName || 'Barbero').trim() || 'Barbero';
+  const serviceName = formatServiceNameForEmail(payload.serviceName || '');
+  const clientPhone = (payload.recipientPhone ?? '').trim() || 'No informado';
+  const clientEmail = (payload.recipientEmail ?? '').trim() || 'No informado';
+
+  const subject = `[KANI] Turno reprogramado · ${clientName} · ${newDateCompact} ${newTime}`;
+
+  const html = `<!doctype html>
+<html lang="es">
+<body style="margin:0;padding:24px;background:#0D0F10;font-family:Arial,Helvetica,sans-serif;color:#FFFFFF;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;background:#161A1D;border:1px solid #2A3136;border-radius:16px;padding:28px;">
+    <tr>
+      <td>
+        <p style="margin:0 0 8px 0;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:#B0946E;font-weight:700;">KANI BARBER STUDIO · TURNO REPROGRAMADO</p>
+        <h1 style="margin:0 0 16px 0;font-size:22px;color:#FFFFFF;">Hola ${escapeHtml(barberName)}, se reprogramó un turno</h1>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0D0F10;border:1px solid #2A3136;border-radius:12px;padding:16px;">
+          <tr><td style="padding:6px 0;color:#8E98A2;font-size:13px;">Cliente</td><td style="padding:6px 0;color:#FFFFFF;font-size:14px;font-weight:700;text-align:right;">${escapeHtml(clientName)}</td></tr>
+          <tr><td style="padding:6px 0;color:#8E98A2;font-size:13px;">Horario anterior</td><td style="padding:6px 0;color:#9CA3AF;font-size:14px;text-decoration:line-through;text-align:right;">${escapeHtml(previousLabel)}</td></tr>
+          <tr><td style="padding:6px 0;color:#B0946E;font-size:13px;font-weight:700;">Nuevo horario</td><td style="padding:6px 0;color:#B0946E;font-size:14px;font-weight:700;text-align:right;">${escapeHtml(newLabel)}</td></tr>
+          <tr><td style="padding:6px 0;color:#8E98A2;font-size:13px;">Servicio</td><td style="padding:6px 0;color:#FFFFFF;font-size:14px;text-align:right;">${escapeHtml(serviceName)}</td></tr>
+          <tr><td style="padding:6px 0;color:#8E98A2;font-size:13px;">WhatsApp cliente</td><td style="padding:6px 0;color:#FFFFFF;font-size:14px;text-align:right;">${escapeHtml(clientPhone)}</td></tr>
+          <tr><td style="padding:6px 0;color:#8E98A2;font-size:13px;">Email cliente</td><td style="padding:6px 0;color:#FFFFFF;font-size:14px;text-align:right;">${escapeHtml(clientEmail)}</td></tr>
+        </table>
+        ${payload.clientNotes ? `<p style="margin:14px 0 0 0;font-size:13px;color:#C4CBD2;"><strong>Notas:</strong> ${escapeHtml(payload.clientNotes)}</p>` : ''}
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const text = [
+    `KANI BARBER STUDIO — Turno reprogramado`,
+    `Hola ${barberName}, se reprogramó el turno de ${clientName}.`,
+    `Horario anterior: ${previousLabel}`,
+    `Nuevo horario: ${newLabel}`,
+    `Servicio: ${serviceName}`,
+    `WhatsApp cliente: ${clientPhone}`,
+    `Email cliente: ${clientEmail}`,
+    payload.clientNotes ? `Notas: ${payload.clientNotes}` : null,
+  ]
+    .filter(Boolean)
+    .join('\n');
 
   return { subject, html, text };
 }
