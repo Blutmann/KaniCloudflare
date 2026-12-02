@@ -2329,7 +2329,7 @@ html[data-theme] body[data-lg-admin="true"] [role="dialog"]:not(.kani-modal-shel
   animation: lgaDialogFadeOut 150ms cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
-html[data-theme] body[data-lg-admin="true"] [role="dialog"]:not(.v2-client-modal):not(.notification-popover):not(.kani-notif-confirm-dialog):not(.kani-modal-shell) {
+html[data-theme] body[data-lg-admin="true"] [role="dialog"]:not(.v2-client-modal):not(.notification-popover):not(.kani-notif-confirm-dialog):not(.kani-modal-shell):not(.v2-reschedule-dialog) {
   top: calc(var(--kani-vv-top, 0px) + var(--kani-vv-height, 100dvh) / 2) !important;
   left: calc(var(--kani-vv-left, 0px) + var(--kani-vv-width, 100vw) / 2) !important;
   width: min(
@@ -2350,7 +2350,7 @@ html[data-theme] body[data-lg-admin="true"] [role="dialog"]:not(.v2-client-modal
 }
 
 @media (max-width: 420px) {
-  html[data-theme] body[data-lg-admin="true"] [role="dialog"]:not(.v2-client-modal):not(.notification-popover):not(.kani-notif-confirm-dialog):not(.v2-manual-dialog):not(.benefit-code-dialog-content):not(.kani-modal-shell) {
+  html[data-theme] body[data-lg-admin="true"] [role="dialog"]:not(.v2-client-modal):not(.notification-popover):not(.kani-notif-confirm-dialog):not(.v2-manual-dialog):not(.benefit-code-dialog-content):not(.kani-modal-shell):not(.v2-reschedule-dialog) {
     padding: 16px !important;
   }
 }

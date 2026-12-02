@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { render, screen, fireEvent, cleanup, within, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { addCalendarDays, businessDateToday } from "@/lib/kani-mobile-appointments";
@@ -540,5 +542,36 @@ describe("V2Appointments — Reschedule modals & in-place flow", () => {
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
     });
+  });
+
+  it("enforces CSS fixes against Liquid Glass overrides (invisible date overlay, 36x36 1:1 ghost icons, transparent footer, gold selected slot)", () => {
+    const v2Css = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/kani/v2/v2.css"),
+      "utf8",
+    );
+    const liquidGlassCss = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/kani/experimental/liquid-glass.css"),
+      "utf8",
+    );
+
+    // 1. Invisible native date input overlay including WebKit/Safari pseudo-elements
+    expect(v2Css).toContain('input[type="date"].v2-reschedule-date-native');
+    expect(v2Css).toContain("::-webkit-date-and-time-value");
+    expect(v2Css).toContain("opacity: 0 !important");
+
+    // 2. Strict 36x36 1:1 ghost icon buttons excluded from global 46px dialog button rule
+    expect(liquidGlassCss).toContain(":not(.v2-reschedule-icon-btn):not(.v2-reschedule-slot-btn)");
+    expect(v2Css).toContain("width: 36px !important;");
+    expect(v2Css).toContain("height: 36px !important;");
+    expect(v2Css).toContain("aspect-ratio: 1 / 1 !important;");
+
+    // 3. Transparent Liquid Glass footer without solid white box
+    expect(v2Css).toMatch(/\.v2-reschedule-footer\s*\{[^}]*background:\s*transparent !important/s);
+    expect(v2Css).toContain("border-top: 1px solid rgba(28, 25, 23, 0.08);");
+
+    // 4. High-specificity gold gradient active slot pill
+    expect(v2Css).toContain("linear-gradient(135deg, #F3E5C3 0%, #DFC996 100%) !important");
+    expect(v2Css).toContain("border: 1.5px solid #9A7B3E !important;");
+    expect(v2Css).toContain("color: #1C1917 !important;");
   });
 });

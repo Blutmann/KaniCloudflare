@@ -7335,7 +7335,8 @@ html[data-theme="dark"] .kani-v2-toast.is-error .kani-v2-toast-icon,
   border-color: var(--gold);
 }
 
-.v2-dialog.v2-reschedule-dialog {
+.v2-dialog.v2-reschedule-dialog,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-dialog.v2-reschedule-dialog {
   display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
@@ -7367,34 +7368,50 @@ html[data-theme="dark"] .kani-v2-toast.is-error .kani-v2-toast-icon,
   white-space: nowrap;
 }
 
-.v2-reschedule-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px !important;
-  height: 32px !important;
-  min-width: 32px !important;
-  min-height: 32px !important;
-  max-height: 32px !important;
+/* Botones Volver (←) y Cerrar (✕): estrictamente 36x36 (1:1), ghost limpio sin caja blanca */
+.v2-reschedule-icon-btn,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-reschedule-dialog button.v2-reschedule-icon-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  min-height: 36px !important;
+  max-width: 36px !important;
+  max-height: 36px !important;
+  aspect-ratio: 1 / 1 !important;
   padding: 0 !important;
+  margin: 0 !important;
   border: none !important;
-  border-radius: 9999px;
+  border-radius: 9999px !important;
   background: transparent !important;
-  color: var(--muted-foreground);
-  flex-shrink: 0;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  color: var(--muted-foreground) !important;
+  -webkit-text-fill-color: currentColor !important;
+  flex: 0 0 auto !important;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.v2-reschedule-icon-btn:hover:not(:disabled) {
+.v2-reschedule-icon-btn:hover:not(:disabled),
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-reschedule-dialog button.v2-reschedule-icon-btn:hover:not(:disabled) {
   background: color-mix(in srgb, var(--foreground) 8%, transparent) !important;
-  color: var(--foreground);
+  background-color: color-mix(in srgb, var(--foreground) 8%, transparent) !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: var(--foreground) !important;
+  transform: none !important;
 }
 
-.v2-reschedule-icon-btn:focus-visible {
-  outline: 2px solid #B99A5B;
-  outline-offset: 2px;
-  color: var(--foreground);
+.v2-reschedule-icon-btn:focus-visible,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-reschedule-dialog button.v2-reschedule-icon-btn:focus-visible {
+  outline: 2px solid #B99A5B !important;
+  outline-offset: 2px !important;
+  color: var(--foreground) !important;
 }
 
 .v2-reschedule-body {
@@ -7488,24 +7505,59 @@ html[data-theme="dark"] .kani-v2-toast.is-error .kani-v2-toast-icon,
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  pointer-events: none;
 }
 
 .v2-reschedule-date-icon {
   color: var(--muted-foreground);
   flex-shrink: 0;
+  pointer-events: none;
 }
 
-.v2-reschedule-date-native {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  appearance: none;
+/* Input nativo invisible superpuesto: supera opacity:1 !important de liquid-glass-admin.css en Chrome y Safari/WebKit */
+.v2-reschedule-date-native,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-reschedule-dialog input[type="date"].v2-reschedule-date-native {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  opacity: 0 !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  cursor: pointer !important;
+  z-index: 2 !important;
+  -webkit-appearance: none !important;
+  appearance: none !important;
+}
+
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-reschedule-dialog input[type="date"].v2-reschedule-date-native::-webkit-date-and-time-value,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-reschedule-dialog input[type="date"].v2-reschedule-date-native::-webkit-datetime-edit,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-reschedule-dialog input[type="date"].v2-reschedule-date-native::-webkit-datetime-edit-fields-wrapper,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-reschedule-dialog input[type="date"].v2-reschedule-date-native::-webkit-datetime-edit-text,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-reschedule-dialog input[type="date"].v2-reschedule-date-native::-webkit-datetime-edit-day-field,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-reschedule-dialog input[type="date"].v2-reschedule-date-native::-webkit-datetime-edit-month-field,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-reschedule-dialog input[type="date"].v2-reschedule-date-native::-webkit-datetime-edit-year-field {
+  opacity: 0 !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+}
+
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-reschedule-dialog input[type="date"].v2-reschedule-date-native::-webkit-calendar-picker-indicator {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  opacity: 0 !important;
+  cursor: pointer !important;
 }
 
 .v2-reschedule-slots-grid {
@@ -7514,41 +7566,53 @@ html[data-theme="dark"] .kani-v2-toast.is-error .kani-v2-toast-icon,
   gap: 8px;
 }
 
-.v2-reschedule-slot-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 42px;
-  height: 42px;
-  padding: 0 6px;
+.v2-reschedule-slot-btn,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-reschedule-dialog button.v2-reschedule-slot-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-height: 42px !important;
+  height: 42px !important;
+  padding: 0 6px !important;
   border-radius: var(--radius-control);
-  border: 1px solid var(--border);
-  background: var(--v2-inset);
-  color: var(--foreground);
+  border: 1px solid var(--border) !important;
+  background: var(--v2-inset) !important;
+  background-color: transparent;
+  color: var(--foreground) !important;
+  -webkit-text-fill-color: var(--foreground) !important;
+  box-shadow: none !important;
   font-size: 13.5px !important;
-  font-weight: 500;
+  font-weight: 500 !important;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.v2-reschedule-slot-btn:hover:not(:disabled) {
-  border-color: #B99A5B;
-  background: color-mix(in srgb, #B99A5B 12%, var(--v2-inset));
+.v2-reschedule-slot-btn:hover:not(:disabled),
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-reschedule-dialog button.v2-reschedule-slot-btn:hover:not(:disabled) {
+  border-color: #9A7B3E !important;
+  background: color-mix(in srgb, #DFC996 22%, var(--v2-inset)) !important;
 }
 
-.v2-reschedule-slot-btn:focus-visible {
-  outline: 2px solid #B99A5B;
-  outline-offset: 2px;
+.v2-reschedule-slot-btn:focus-visible,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-reschedule-dialog button.v2-reschedule-slot-btn:focus-visible {
+  outline: 2px solid #9A7B3E !important;
+  outline-offset: 2px !important;
 }
 
+/* Estado activo del horario seleccionado: dorado Kani degradado y borde marcado */
 .v2-reschedule-slot-btn.is-selected,
-.v2-reschedule-slot-btn[aria-pressed="true"] {
-  background: #B99A5B !important;
-  color: #14120E !important;
-  border-color: #B99A5B !important;
-  font-weight: 600;
-  box-shadow: 0 2px 8px rgba(185, 154, 91, 0.28);
+.v2-reschedule-slot-btn[aria-pressed="true"],
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-reschedule-dialog button.v2-reschedule-slot-btn.is-selected,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-reschedule-dialog button.v2-reschedule-slot-btn[aria-pressed="true"],
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-reschedule-dialog button.v2-reschedule-slot-btn[aria-pressed="true"]:hover:not(:disabled) {
+  background: linear-gradient(135deg, #F3E5C3 0%, #DFC996 100%) !important;
+  background-color: #EBD8AD !important;
+  border: 1.5px solid #9A7B3E !important;
+  color: #1C1917 !important;
+  -webkit-text-fill-color: #1C1917 !important;
+  font-weight: 600 !important;
+  box-shadow: 0 2px 8px rgba(154, 123, 62, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.55) !important;
 }
 
 .v2-reschedule-slot-skeleton {
@@ -7567,14 +7631,23 @@ html[data-theme="dark"] .kani-v2-toast.is-error .kani-v2-toast-icon,
   }
 }
 
+/* Footer transparente integrado al cristal Liquid Glass del modal */
 .v2-reschedule-footer {
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
-  background: var(--popover);
+  border-top: 1px solid rgba(28, 25, 23, 0.08);
+  background: transparent !important;
+  background-color: transparent !important;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: none !important;
+}
+
+html[data-theme="dark"] .v2-reschedule-footer {
+  border-top-color: rgba(255, 255, 255, 0.09);
 }
 
 @media (min-width: 640px) {
@@ -7600,7 +7673,7 @@ html[data-theme="dark"] .kani-v2-toast.is-error .kani-v2-toast-icon,
 }
 
 .v2-reschedule-submit-btn:focus-visible {
-  outline: 2px solid #B99A5B;
+  outline: 2px solid #9A7B3E;
   outline-offset: 2px;
 }
 
@@ -7615,8 +7688,8 @@ html[data-theme="dark"] .kani-v2-toast.is-error .kani-v2-toast-icon,
 }
 
 .v2-reschedule-feedback.is-conflict {
-  border-color: rgba(185, 154, 91, 0.55);
-  background: rgba(185, 154, 91, 0.14);
+  border-color: rgba(154, 123, 62, 0.55);
+  background: rgba(223, 201, 150, 0.22);
   color: var(--foreground);
 }
 
