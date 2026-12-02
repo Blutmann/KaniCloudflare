@@ -884,6 +884,22 @@ html[data-theme="dark"] .v2-status-incomplete,
   line-height: 1.35;
   color: var(--muted-foreground);
 }
+.v2-incomplete-attempt-time {
+  font-weight: 500;
+  color: var(--foreground);
+  opacity: 0.85;
+}
+.v2-incomplete-payway {
+  margin: 3px 0 0;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: #b45309;
+  font-weight: 500;
+}
+html[data-theme="dark"] .v2-incomplete-payway,
+.dark .v2-incomplete-payway {
+  color: #fbbf24;
+}
 .v2-incomplete-contact {
   display: flex;
   flex-wrap: wrap;

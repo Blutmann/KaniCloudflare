@@ -20,7 +20,7 @@ import { money, dateLabel, formatAdminV2Date, formatAdminV2Range, formatServiceN
 import { paymentSummary, scopeV2 } from "@/lib/kani-v2";
 import {
   appointmentErrorMessage,
-  formatIncompleteCheckoutReason,
+  formatIncompleteCheckoutDetails,
   isIncompleteCheckoutAppointment,
   updateRealAppointmentStatus,
   type RealAppointment,
@@ -276,6 +276,7 @@ export function V2Appointments({
   const [highlightedAppointmentId, setHighlightedAppointmentId] = useState<string | null>(
     () => initialQuery.appointmentId,
   );
+  const [highlightNonce, setHighlightNonce] = useState(0);
   const [action, setAction] = useState<{
     appointment: RealAppointment;
     mode: "CANCEL" | "CLOSE_PAST";
@@ -367,12 +368,62 @@ export function V2Appointments({
   } | null>(null);
 
   useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const applyFocus = (targetId: string | null, targetDate?: string | null) => {
+      if (!targetId) return;
+      if (targetDate && /^\d{4}-\d{2}-\d{2}$/.test(targetDate)) {
+        setDate(targetDate);
+        setPeriod("DATE");
+      }
+      setStatus("ALL");
+      if (isStaffOperator(staff.profile.role) && data.barberId !== "ALL") {
+        const targetApt = data.appointments.find((item) => item.id === targetId);
+        if (!targetApt || targetApt.barberId !== data.barberId) {
+          data.setBarberId("ALL");
+        }
+      }
+      setHighlightedAppointmentId(targetId);
+      setHighlightNonce((n) => n + 1);
+    };
+
+    const handleFocusEvent = (event: Event) => {
+      const detail = (event as CustomEvent<{ appointmentId?: string | null; date?: string | null }>).detail;
+      if (!detail?.appointmentId) return;
+      applyFocus(detail.appointmentId, detail.date ?? null);
+    };
+
+    const handlePopState = () => {
+      try {
+        const sp = new URLSearchParams(window.location.search);
+        const qAppt = sp.get("appointmentId")?.trim() || null;
+        const qDate = sp.get("date");
+        if (qAppt) {
+          applyFocus(qAppt, qDate && /^\d{4}-\d{2}-\d{2}$/.test(qDate) ? qDate : null);
+        }
+      } catch {
+        // ignore URL parse errors
+      }
+    };
+
+    window.addEventListener("kani:focus-appointment", handleFocusEvent);
+    window.addEventListener("popstate", handlePopState);
+    return () => {
+      window.removeEventListener("kani:focus-appointment", handleFocusEvent);
+      window.removeEventListener("popstate", handlePopState);
+    };
+  }, [staff.profile.role, data.barberId, data.appointments, data.setBarberId]);
+
+  useEffect(() => {
     if (!highlightedAppointmentId || typeof document === "undefined") return;
-    const el = document.querySelector(`[data-appointment-id="${highlightedAppointmentId}"]`) as HTMLElement | null;
-    if (el) {
-      el.scrollIntoView?.({ behavior: "smooth", block: "center" });
-    }
-  }, [highlightedAppointmentId, data.appointments.length, period, date]);
+    const timer = window.setTimeout(() => {
+      const el = document.querySelector(`[data-appointment-id="${highlightedAppointmentId}"]`) as HTMLElement | null;
+      if (el) {
+        el.scrollIntoView?.({ behavior: "smooth", block: "center" });
+      }
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [highlightedAppointmentId, highlightNonce, data.appointments.length, period, date, status, data.barberId]);
 
   const isInvalidRange = period === "CUSTOM" && date > customEndDate;
   const { start: startDate, end: endDate } = dateRangeForV2AgendaPeriod(
@@ -832,9 +883,10 @@ export function V2Appointments({
         )}
         {rows.map((a, index) => {
           const isIncomplete = isIncompleteCheckoutAppointment(a);
-          const incompleteReasonText = isIncomplete
-            ? formatIncompleteCheckoutReason(a.cancellationReason)
-            : null;
+          const incompleteDetails = isIncomplete ? formatIncompleteCheckoutDetails(a) : null;
+          const incompleteReasonText = incompleteDetails?.reasonText ?? null;
+          const incompleteAttemptTimeText = incompleteDetails?.attemptTimeText ?? null;
+          const incompletePaywayText = incompleteDetails?.paywaySummaryText ?? null;
           const displayStatusCode = isIncomplete ? "INCOMPLETE" : a.statusCode;
           const isFinished = isAppointmentTemporallyFinished(a);
           const showPastPendingBadge = !isIncomplete && isFinished && a.statusCode === "CONFIRMED";
@@ -950,8 +1002,17 @@ export function V2Appointments({
                           </>
                         )}
                       </div>
-                      {incompleteReasonText && (
-                        <p className="v2-incomplete-reason">{incompleteReasonText}</p>
+                      {(incompleteReasonText || incompleteAttemptTimeText) && (
+                        <p className="v2-incomplete-reason">
+                          {incompleteReasonText}
+                          {incompleteReasonText && incompleteAttemptTimeText ? " · " : ""}
+                          {incompleteAttemptTimeText && (
+                            <span className="v2-incomplete-attempt-time">{incompleteAttemptTimeText}</span>
+                          )}
+                        </p>
+                      )}
+                      {incompletePaywayText && (
+                        <p className="v2-incomplete-payway">{incompletePaywayText}</p>
                       )}
                       {hasIncompleteContact && (
                         <div className="v2-incomplete-contact">
@@ -1132,8 +1193,17 @@ export function V2Appointments({
                   <span className="v2-app-price">Importe: {money(a.servicePrice ?? 0)}</span>
                 </div>
 
-                {incompleteReasonText && (
-                  <p className="v2-incomplete-reason">{incompleteReasonText}</p>
+                {(incompleteReasonText || incompleteAttemptTimeText) && (
+                  <p className="v2-incomplete-reason">
+                    {incompleteReasonText}
+                    {incompleteReasonText && incompleteAttemptTimeText ? " · " : ""}
+                    {incompleteAttemptTimeText && (
+                      <span className="v2-incomplete-attempt-time">{incompleteAttemptTimeText}</span>
+                    )}
+                  </p>
+                )}
+                {incompletePaywayText && (
+                  <p className="v2-incomplete-payway">{incompletePaywayText}</p>
                 )}
 
                 {hasIncompleteContact && (

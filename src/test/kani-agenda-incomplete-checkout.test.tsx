@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  formatIncompleteCheckoutDetails,
   formatIncompleteCheckoutReason,
   isIncompleteCheckoutAppointment,
   type RealAppointment,
@@ -507,3 +508,118 @@ describe("Agenda Mobile (admin-mobile-appointments.tsx): ADMIN-only Incompleto, 
     }
   });
 });
+
+describe("notificaciones dentro de Turnos y detalle de intento en Incompletos", () => {
+  beforeEach(() => {
+    mocks.role = "ADMIN";
+    mocks.barberId = null;
+    mocks.appointments = [];
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it("formatea el horario del intento en AR y traduce el último código de Payway", () => {
+    const today = businessDateToday();
+    const details = formatIncompleteCheckoutDetails({
+      date: today,
+      createdAt: `${today}T15:20:00.000Z`, // 12:20 hs en America/Argentina/Buenos_Aires (UTC-3)
+      cancellationReason: "PAYMENT_EXPIRED",
+      latestPaymentAttempt: {
+        state: "REJECTED",
+        provider: "PAYWAY",
+        providerStatus: "rejected",
+        providerCode: "57",
+        createdAt: `${today}T15:22:00.000Z`,
+      },
+    });
+
+    expect(details.reasonText).toBe("Sesión de pago vencida (7 min)");
+    expect(details.attemptTimeText).toBe("Intento: 12:22 hs");
+    expect(details.paywaySummaryText).toBe(
+      "Payway: Tu banco o billetera no habilitó esta operación. (Cód: 57)",
+    );
+  });
+
+  it("muestra horario del intento y motivo Payway en la tarjeta de incompletos de V2Appointments", async () => {
+    const today = businessDateToday();
+    mocks.appointments = [
+      makeAppointment({
+        id: "apt-inc-pw",
+        name: "Marcos Prepaga",
+        date: today,
+        time: "18:00",
+        statusCode: "CANCELLED",
+        cancellationReason: "PAYMENT_EXPIRED",
+        depositPaid: false,
+        createdAt: `${today}T15:15:00.000Z`,
+        latestPaymentAttempt: {
+          state: "REJECTED",
+          provider: "PAYWAY",
+          providerCode: "57",
+          createdAt: `${today}T15:20:00.000Z`,
+        },
+      }),
+    ];
+
+    render(<V2Appointments />);
+
+    expect(await screen.findByText("Marcos Prepaga")).toBeInTheDocument();
+    expect(screen.getByText(/Intento: 12:20 hs/)).toBeInTheDocument();
+    expect(
+      screen.getByText("Payway: Tu banco o billetera no habilitó esta operación. (Cód: 57)"),
+    ).toBeInTheDocument();
+  });
+
+  it("reacciona a kani:focus-appointment estando ya montado en Turnos (cambia fecha, limpia estado y hace scroll)", async () => {
+    const today = businessDateToday();
+    const targetDay = "2026-12-15";
+    const scrollSpy = vi.fn();
+    Element.prototype.scrollIntoView = scrollSpy;
+
+    mocks.appointments = [
+      makeAppointment({
+        id: "apt-today",
+        name: "Turno Hoy",
+        date: today,
+        time: "10:00",
+        statusCode: "CONFIRMED",
+      }),
+      makeAppointment({
+        id: "apt-notif-target",
+        name: "Turno Notificado",
+        date: targetDay,
+        time: "16:30",
+        statusCode: "CANCELLED",
+      }),
+    ];
+
+    render(<V2Appointments />);
+
+    // Cambiar filtro de estado a CONFIRMED para simular que el turno destino estaría oculto
+    const statusSelect = screen.getByLabelText("Estado") as HTMLSelectElement;
+    fireEvent.change(statusSelect, { target: { value: "CONFIRMED" } });
+    expect(screen.queryByText("Turno Notificado")).toBeNull();
+
+    // Disparar click de notificación estando ya dentro de Turnos
+    window.dispatchEvent(
+      new CustomEvent("kani:focus-appointment", {
+        detail: { appointmentId: "apt-notif-target", date: targetDay },
+      }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Turno Notificado")).toBeInTheDocument();
+    });
+
+    const card = document.querySelector('[data-appointment-id="apt-notif-target"]');
+    expect(card?.className).toContain("v2-appointment--highlighted");
+
+    await waitFor(() => {
+      expect(scrollSpy).toHaveBeenCalled();
+    });
+  });
+});
+

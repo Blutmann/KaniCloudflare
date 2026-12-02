@@ -4,6 +4,7 @@ import type { AuthenticatedStaff } from '@/lib/kani-auth';
 import type { Appointment, Barber, ServiceId, Status } from '@/lib/kani-model';
 import { formatServiceName, isPublicBookingBarber } from '@/lib/kani-model';
 import { timeToMinutes } from './kani-manual-intervals';
+import { describePaywayRejectionReason } from './kani-payway';
 
 export {
   computeAvailableManualSlots,
@@ -83,6 +84,15 @@ export type RealAppointment = Appointment & {
   benefitInPersonBalanceArs?: number | null;
   cancellationReason?: string | null;
   isIncompleteCheckout?: boolean;
+  latestPaymentAttempt?: IncompletePaymentAttemptSummary | null;
+};
+
+export type IncompletePaymentAttemptSummary = {
+  state: string;
+  provider?: string | null;
+  providerStatus?: string | null;
+  providerCode?: string | null;
+  createdAt?: string | null;
 };
 
 export const INCOMPLETE_CHECKOUT_REASONS = ['PAYMENT_EXPIRED', 'HOLD_ABANDONED'] as const;
@@ -111,6 +121,78 @@ export function formatIncompleteCheckoutReason(reason?: string | null): string |
   if (normalized === 'HOLD_ABANDONED') return 'Abandonó antes de pagar la seña';
   if (normalized === 'PAYMENT_EXPIRED') return 'Sesión de pago vencida (7 min)';
   return null;
+}
+
+export function formatIncompleteAttemptTimestamp(
+  iso?: string | null,
+  appointmentDate?: string | null,
+): string | null {
+  if (!iso) return null;
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return null;
+  try {
+    const parts = new Intl.DateTimeFormat('es-AR', {
+      timeZone: 'America/Argentina/Buenos_Aires',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(parsed);
+    const get = (type: Intl.DateTimeFormatPartTypes) => parts.find(p => p.type === type)?.value ?? '';
+    const yyyy = get('year');
+    const mm = get('month');
+    const dd = get('day');
+    const hh = get('hour');
+    const min = get('minute');
+    if (!hh || !min) return null;
+    const localDate = `${yyyy}-${mm}-${dd}`;
+    if (appointmentDate && localDate === appointmentDate) {
+      return `${hh}:${min} hs`;
+    }
+    return `${dd}/${mm} · ${hh}:${min} hs`;
+  } catch {
+    return null;
+  }
+}
+
+export function formatIncompleteCheckoutDetails(
+  appointment: Pick<
+    RealAppointment,
+    'date' | 'createdAt' | 'cancellationReason' | 'latestPaymentAttempt'
+  >,
+): {
+  reasonText: string | null;
+  attemptTimeText: string | null;
+  paywaySummaryText: string | null;
+} {
+  const reasonText = formatIncompleteCheckoutReason(appointment.cancellationReason);
+  const attempt = appointment.latestPaymentAttempt;
+  const rawTimestamp = attempt?.createdAt || appointment.createdAt || null;
+  const formattedTime = formatIncompleteAttemptTimestamp(rawTimestamp, appointment.date);
+  const attemptTimeText = formattedTime ? `Intento: ${formattedTime}` : null;
+
+  let paywaySummaryText: string | null = null;
+  if (attempt && attempt.state !== 'APPROVED') {
+    const code = attempt.providerCode?.trim() || null;
+    const normalizedState = String(attempt.state ?? '').trim().toUpperCase();
+    if (code) {
+      const described = describePaywayRejectionReason(code);
+      const displayCode = code.startsWith('PW-') ? code : `Cód: ${code}`;
+      paywaySummaryText = `Payway: ${described.subtitle} (${displayCode})`;
+    } else if (normalizedState === 'REJECTED' || normalizedState === 'TECHNICAL_ERROR') {
+      paywaySummaryText = 'Payway: tu banco o billetera rechazó el pago.';
+    } else if (normalizedState === 'PROCESSING' || normalizedState === 'UNKNOWN') {
+      paywaySummaryText = 'Payway: intento de cobro sin confirmación.';
+    }
+  }
+
+  return {
+    reasonText,
+    attemptTimeText,
+    paywaySummaryText,
+  };
 }
 
 type AppointmentRow = Tables<'appointments'>;
@@ -547,7 +629,12 @@ async function executeReadRealAppointments(options?: { bypassCache?: boolean; ba
     cachedServicesMap ? { data: Array.from(cachedServicesMap.data.values()) } : (serviceIds.length ? supabase.from('services').select('id, name, duration_minutes, price_ars').in('id', serviceIds) : { data: [] }),
     appointments.length ? (supabase as any).from('appointment_no_show_exceptions').select('appointment_id, decision, refund_amount_ars, reason').in('appointment_id', appointments.map(a => a.id)) : { data: [] },
     appointments.length ? (supabase as any).from('mercadopago_orders').select('appointment_id, paid_amount_ars').in('appointment_id', appointments.map(a => a.id)).eq('status', 'CONFIRMED') : { data: [] },
-    appointments.length ? (supabase as any).from('payment_attempts').select('appointment_id, amount_ars, state').in('appointment_id', appointments.map(a => a.id)).eq('state', 'APPROVED') : { data: [] },
+    appointments.length
+      ? (supabase as any)
+          .from('payment_attempts')
+          .select('appointment_id, amount_ars, state, provider, provider_status, provider_code, created_at')
+          .in('appointment_id', appointments.map(a => a.id))
+      : { data: [] },
     appointments.length ? (supabase as any).from('appointment_notification_dispatches').select('*').in('appointment_id', appointments.map(a => a.id)) : { data: [] },
   ]);
 
@@ -571,7 +658,25 @@ async function executeReadRealAppointments(options?: { bypassCache?: boolean; ba
   const serviceById = new Map((services ?? []).map(service => [service.id, service]));
   const exceptionByApt = new Map((((exceptionsResult as any)?.data as any[]) ?? []).map((e: any) => [e.appointment_id, e]));
   const orderByApt = new Map((((ordersResult as any)?.data as any[]) ?? []).map((o: any) => [o.appointment_id, o]));
-  const approvedAttemptByApt = new Map((((attemptsResult as any)?.data as any[]) ?? []).map((a: any) => [a.appointment_id, a]));
+  const approvedAttemptByApt = new Map<string, any>();
+  const latestAttemptByApt = new Map<string, IncompletePaymentAttemptSummary>();
+  for (const att of (((attemptsResult as any)?.data as any[]) ?? [])) {
+    if (att?.state === 'APPROVED' && !approvedAttemptByApt.has(att.appointment_id)) {
+      approvedAttemptByApt.set(att.appointment_id, att);
+    }
+    const existing = latestAttemptByApt.get(att.appointment_id);
+    const existingTs = Date.parse(existing?.createdAt || '') || 0;
+    const candidateTs = Date.parse(att?.created_at || '') || 0;
+    if (!existing || candidateTs >= existingTs) {
+      latestAttemptByApt.set(att.appointment_id, {
+        state: String(att?.state ?? ''),
+        provider: att?.provider ?? null,
+        providerStatus: att?.provider_status ?? null,
+        providerCode: att?.provider_code ?? null,
+        createdAt: att?.created_at ?? null,
+      });
+    }
+  }
 
   const pickNewerDispatch = (
     existing: NotificationChannelDispatch | undefined,
@@ -713,6 +818,7 @@ async function executeReadRealAppointments(options?: { bypassCache?: boolean; ba
       benefitInPersonBalanceArs: (row as any).benefit_in_person_balance_ars != null ? Number((row as any).benefit_in_person_balance_ars) : null,
       cancellationReason,
       isIncompleteCheckout,
+      latestPaymentAttempt: latestAttemptByApt.get(row.id) ?? null,
     } satisfies RealAppointment];
   });
 }
