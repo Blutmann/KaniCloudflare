@@ -569,7 +569,7 @@
 .payway-funding-group {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
 .payway-funding-options {
@@ -615,8 +615,8 @@
 
 .payway-funding-hint {
   margin: 0;
-  font-size: 11.5px;
-  line-height: 1.35;
+  font-size: 11px;
+  line-height: 1.3;
   color: var(--muted-foreground);
 }
 
@@ -642,51 +642,54 @@
 }
 
 @media (max-width: 640px) {
+  .payway-funding-group {
+    gap: 3px;
+  }
   .payway-funding-option {
-    min-height: 38px;
+    min-height: 36px;
     font-size: 12.5px;
     padding: 0 10px;
   }
   .payway-checkout:has(.payway-card-form) {
     max-height: min(94dvh, calc(100dvh - max(16px, env(safe-area-inset-top, 8px)) - max(16px, env(safe-area-inset-bottom, 8px))));
-    padding: 18px 16px max(14px, env(safe-area-inset-bottom, 14px));
+    padding: 15px 16px max(12px, env(safe-area-inset-bottom, 12px));
   }
   .payway-checkout-header {
-    row-gap: 4px;
+    row-gap: 2px;
   }
   .payway-checkout-title {
-    font-size: 17.5px !important;
+    font-size: 17px !important;
   }
   .payway-checkout-subtitle {
-    font-size: 12.5px !important;
+    font-size: 12px !important;
     margin-top: 0 !important;
   }
   .payway-card-form {
-    margin-top: 14px;
+    margin-top: 8px;
   }
   .payway-card-form fieldset {
-    gap: 11px;
+    gap: 8px;
   }
   .payway-card-form label,
   .payway-field-label,
   .payway-field-group {
-    gap: 5px;
-    font-size: 12.5px;
+    gap: 3px;
+    font-size: 12px;
   }
   .payway-field-label-text {
-    font-size: 12.5px;
+    font-size: 12px;
   }
   .payway-legal-disclaimer {
-    margin: 4px 0 2px !important;
-    font-size: 11px !important;
-    line-height: 1.4 !important;
+    margin: 0 !important;
+    font-size: 10.5px !important;
+    line-height: 1.3 !important;
   }
   .payway-checkout-footer {
-    padding-top: 12px;
+    padding-top: 8px;
   }
   .payway-submit-btn {
-    min-height: 46px;
-    height: 46px;
+    min-height: 44px;
+    height: 44px;
   }
 }
 
