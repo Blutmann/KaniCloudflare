@@ -101,7 +101,7 @@ describe('Payway laboratory, synthetic responses only', () => {
   it('treats timeout as uncertain and never sends a second payment', async () => {
     const s = setup(); s.fetcher.mockRejectedValue(new DOMException('timeout', 'TimeoutError'));
     const result = await s.service.pay(input);
-    expect(result).toEqual({ state: 'unknown', message: PAYWAY_MESSAGES.unknown });
+    expect(result).toEqual({ state: 'unknown', message: PAYWAY_MESSAGES.unknown, errorCode: 'PW-PAY-NET' });
     expect(s.store.settle).toHaveBeenCalledWith(attemptId, 'unknown', undefined, 'unknown', expect.any(String)); expect(s.store.confirm).not.toHaveBeenCalled(); expect(s.fetcher).toHaveBeenCalledTimes(1);
   });
   it('does not turn an approved payment into a confirmed appointment when DB refuses a late payment', async () => {
@@ -445,6 +445,57 @@ describe('Payway laboratory, synthetic responses only', () => {
       expect(resErr.state).toBe('rejected');
       expect(sErr.store.settle).toHaveBeenCalledWith(attemptId, 'rejected', undefined, 'rejected', 'card_declined');
       expect(sErr.store.confirm).not.toHaveBeenCalled();
+    });
+
+    it('6. Normaliza HH:MM:SS en draft, devuelve serverNow, diagnostica invalid_param con param exacto y sanitiza provider_code', async () => {
+      const parsed = validatePaywayDraft({
+        ...draft,
+        time: '19:30:00',
+        email: '  prueba@example.test  ',
+      });
+      expect(parsed.time).toBe('19:30');
+      expect(parsed.email).toBe('prueba@example.test');
+
+      const sPrep = setup();
+      const prepOk = await sPrep.service.prepare(parsed);
+      expect(prepOk.ready).toBe(true);
+      if (prepOk.ready) {
+        expect(typeof prepOk.checkout.serverNow).toBe('string');
+        expect(Number.isFinite(Date.parse(prepOk.checkout.serverNow!))).toBe(true);
+      }
+
+      const sBen = setup();
+      sBen.store.prepare.mockRejectedValueOnce(new Error('BENEFIT_CODE_LOCKED_OR_INVALID'));
+      const benFail = await sBen.service.prepare(parsed);
+      expect(benFail).toMatchObject({ ready: false, state: 'recoverable', errorCode: 'PW-PREP-BEN' });
+
+      const sInvalidParam = setup();
+      sInvalidParam.fetcher.mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error_type: 'invalid_request_error',
+            validation_errors: [{ code: 'invalid_param', param: 'payment_method_id' }],
+          }),
+          { status: 400 },
+        ),
+      );
+      const resParam = await sInvalidParam.service.pay(input);
+      expect(resParam.state).toBe('rejected');
+      expect(resParam.errorCode).toBe('PW-PAY-PARAM-PAYMENT_METHOD_ID');
+      expect(sInvalidParam.store.settle).toHaveBeenCalledWith(
+        attemptId,
+        'rejected',
+        undefined,
+        'rejected',
+        'invalid_param__payment_method_id',
+      );
+
+      // Verifica que los errores inesperados se saniticen al formato ^[A-Za-z0-9_-]{1,40}$ para Supabase CHECK
+      const sTimeout = setup();
+      sTimeout.fetcher.mockRejectedValueOnce(new Error('TimeoutError: The operation timed out at https://ventasonline.payway.com.ar'));
+      await sTimeout.service.pay(input);
+      const persistedCode = sTimeout.store.settle.mock.calls[0]?.[4] as string;
+      expect(persistedCode).toMatch(/^[A-Za-z0-9_-]{1,40}$/);
     });
   });
 });

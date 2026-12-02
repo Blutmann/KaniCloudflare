@@ -311,7 +311,7 @@ describe('isolated four-stage booking presentation', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).not.toContain('[object Object]');
-    expect(alert.textContent).toBe('No pudimos iniciar el pago. Tus datos no se perdieron. Podés volver a intentarlo.');
+    expect(alert.textContent).toBe('No pudimos iniciar el pago. Tus datos no se perdieron. Podés volver a intentarlo. (Cód: KN-MP-ERR)');
   });
 
   it('never displays [object Object] when createBookingOrderFn returns an error', async () => {
@@ -329,7 +329,7 @@ describe('isolated four-stage booking presentation', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).not.toContain('[object Object]');
-    expect(alert.textContent).toBe('No pudimos iniciar el pago. Tus datos no se perdieron. Podés volver a intentarlo.');
+    expect(alert.textContent).toBe('No pudimos iniciar el pago. Tus datos no se perdieron. Podés volver a intentarlo. (Cód: KN-MP-ORDER)');
   });
 
   it('removed experimental and alternative booking routes from src/routes/ and redirects them 301 to /reservar', async () => {

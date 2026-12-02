@@ -12,6 +12,7 @@ import { appointmentErrorMessage, createRealAppointment } from '@/lib/kani-appoi
 import { getDynamicDownPayment } from '@/lib/kani-down-payment';
 import { KANI_PUBLIC_WHATSAPP_URL } from '@/lib/kani-constants';
 import { createBookingOrderFn } from '@/lib/kani-mercadopago.functions';
+import { formatUserErrorWithCode } from '@/lib/kani-payway';
 import { normalizePhone, type PhoneCountry } from '@/lib/kani-phone';
 import { attachMobileProgressiveFieldScroll } from '@/lib/kani-mobile-field-scroll';
 import {
@@ -149,6 +150,38 @@ export function mapBenefitErrorMessage(rawError: unknown): string {
   return 'Código inválido. Revisalo e intentá nuevamente.';
 }
 
+export function getBenefitErrorCode(rawError: unknown): string {
+  const msg = rawError instanceof Error ? rawError.message : String(rawError || '');
+  const lower = msg.toLowerCase();
+  if (
+    lower.includes('failed to fetch') ||
+    lower.includes('network') ||
+    lower.includes('connection') ||
+    lower.includes('timeout') ||
+    lower.includes('load failed') ||
+    lower.includes('offline') ||
+    lower.includes('aborterror')
+  ) {
+    return 'KN-BEN-NET';
+  }
+  if (lower.includes('consum') || lower.includes('ya fue utilizado') || lower.includes('already used')) {
+    return 'KN-BEN-USED';
+  }
+  if (lower.includes('vencid') || lower.includes('expir') || lower.includes('vigente')) {
+    return 'KN-BEN-EXP';
+  }
+  if (lower.includes('desactiv') || lower.includes('ya no está disponible') || lower.includes('disabled')) {
+    return 'KN-BEN-OFF';
+  }
+  if (lower.includes('en uso') || lower.includes('locked') || lower.includes('bloque')) {
+    return 'KN-BEN-LOCK';
+  }
+  if (lower.includes('demasiados intentos') || lower.includes('rate_limit')) {
+    return 'KN-BEN-RATE';
+  }
+  return 'KN-BEN-INV';
+}
+
 function fieldMessage(field: ContactField) {
   if (field === 'name') return 'Escribí tu nombre y apellido (mínimo 3 caracteres).';
   if (field === 'phone') return 'Ingresá un celular válido para el país seleccionado.';
@@ -199,6 +232,7 @@ export function Booking({
   initialTime,
   initialContact,
   externalBenefitSync,
+  externalSlotConflictSync,
 }: {
   combinedDateTime?: boolean;
   variant?: 'v1' | 'v2' | 'v3' | 'v5';
@@ -217,6 +251,12 @@ export function Booking({
   initialTime?: string;
   initialContact?: { name: string; email: string; phone: string; notes: string };
   externalBenefitSync?: { version: number; code: string; quote: BenefitQuote | null } | null;
+  externalSlotConflictSync?: {
+    version: number;
+    requestedDate: string;
+    requestedTime: string;
+    requestedBarber: Barber;
+  } | null;
 } = {}) {
   const isV5 = propVariant === 'v5';
   const isV3 = propVariant === 'v3';
@@ -256,6 +296,7 @@ export function Booking({
   const successTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const benefitValidationSeqRef = useRef(0);
   const lastExternalBenefitVersionRef = useRef(0);
+  const lastExternalSlotConflictVersionRef = useRef(0);
 
   useEffect(() => {
     if (!externalBenefitSync || externalBenefitSync.version === lastExternalBenefitVersionRef.current) return;
@@ -590,7 +631,7 @@ export function Booking({
     }).catch(() => {
       if (!cancelled) {
         setPublicBarbers([]);
-        setBarbersError('No pudimos consultar los profesionales. Actualizá la página para reintentar.');
+        setBarbersError(formatUserErrorWithCode('No pudimos consultar los profesionales. Actualizá la página para reintentar.', 'KN-BARB-LOAD'));
       }
     }).finally(() => { if (!cancelled) setBarbersLoading(false); });
     void readConfiguredServices().then(next => {
@@ -798,7 +839,11 @@ export function Booking({
             }
             return { valid: true, quote, errorMessage: null };
           }
-          const friendly = mapBenefitErrorMessage(quote.message || quote.error);
+          const rawReason = quote.message || quote.error;
+          const friendly = formatUserErrorWithCode(
+            mapBenefitErrorMessage(rawReason),
+            getBenefitErrorCode(rawReason),
+          );
           benefitQuoteCacheRef.current.set(requestKey, {
             valid: false,
             quote: null,
@@ -814,7 +859,10 @@ export function Booking({
           if (seq !== benefitValidationSeqRef.current) {
             return { valid: false, quote: null, errorMessage: null };
           }
-          const friendly = mapBenefitErrorMessage(err);
+          const friendly = formatUserErrorWithCode(
+            mapBenefitErrorMessage(err),
+            getBenefitErrorCode(err),
+          );
           setAppliedBenefit(null);
           if (!options?.autoTyping) {
             setBenefitErrorMessage(friendly);
@@ -977,7 +1025,12 @@ export function Booking({
         if (!cancelled && seq === availabilityRequestSeqRef.current) {
           setPublicSlots([]);
           lastLoadedAvailabilityKeyRef.current = null;
-          setAvailabilityError(cause instanceof Error ? cause.message : 'No se pudo consultar la disponibilidad.');
+          setAvailabilityError(
+            formatUserErrorWithCode(
+              cause instanceof Error ? cause.message : 'No se pudo consultar la disponibilidad.',
+              'KN-SLOT-LOAD',
+            ),
+          );
         }
       } finally {
         if (!cancelled && seq === availabilityRequestSeqRef.current) {
@@ -1346,31 +1399,42 @@ export function Booking({
     resetAvailabilityForBarberChange();
   }
   function next() {
-    if (step === 1 && !barber && !barberDeferred) { setError('Elegí un barbero o seleccioná “Elegir más adelante”.'); return; }
+    if (step === 1 && !barber && !barberDeferred) {
+      setError(formatUserErrorWithCode('Elegí un barbero o seleccioná “Elegir más adelante”.', 'KN-FORM-BARB'));
+      return;
+    }
     if (isFiveSteps) {
       if (step === 2 && (!date || !availableDatesSet.has(date))) {
-        setError('Elegí una fecha para continuar.');
+        setError(formatUserErrorWithCode('Elegí una fecha para continuar.', 'KN-FORM-DATE'));
         return;
       }
       if (step === 3 && (!time || !slots.includes(time) || !barber)) {
-        setError(barberDeferred && !barber ? 'Elegí quién te va a atender para continuar.' : 'Elegí un horario para continuar.');
+        setError(
+          formatUserErrorWithCode(
+            barberDeferred && !barber ? 'Elegí quién te va a atender para continuar.' : 'Elegí un horario para continuar.',
+            barberDeferred && !barber ? 'KN-FORM-BARB' : 'KN-FORM-TIME',
+          ),
+        );
         return;
       }
     } else {
       if ((step === 3 || isV2 && step === 2) && (!date || !time || !barber || isV2 && (!availableDatesSet.has(date) || !slots.includes(time)))) {
-        setError('Elegí una fecha, un horario y un barbero para continuar.');
+        setError(formatUserErrorWithCode('Elegí una fecha, un horario y un barbero para continuar.', 'KN-FORM-SLOT'));
         return;
       }
     }
     if (step === 4) {
       if (hasUnappliedBenefitCode) {
-        setBenefitErrorMessage('Tenés un código ingresado sin aplicar. Aplicá el código o borralo para continuar.');
+        setBenefitErrorMessage(formatUserErrorWithCode('Tenés un código ingresado sin aplicar. Aplicá el código o borralo para continuar.', 'KN-BEN-PENDING'));
         return;
       }
       setTouched({ name: true, phone: true, email: true, notes: true });
       if (!formRef.current?.reportValidity()) return;
       const normalized = normalizePhone(contact.phone, phoneCountry);
-      if (!normalized) { setError('Ingresá un número de teléfono válido para el país seleccionado.'); return; }
+      if (!normalized) {
+        setError(formatUserErrorWithCode('Ingresá un número de teléfono válido para el país seleccionado.', 'KN-FORM-PHONE'));
+        return;
+      }
       setContact(current => ({ ...current, phone: normalized.display }));
     }
     move(isV2 && step === 2 ? 4 : step + 1);
@@ -1460,6 +1524,17 @@ export function Booking({
     }
   }
 
+  useEffect(() => {
+    if (!externalSlotConflictSync || externalSlotConflictSync.version === lastExternalSlotConflictVersionRef.current) return;
+    lastExternalSlotConflictVersionRef.current = externalSlotConflictSync.version;
+    openSlotUnavailableRecovery({
+      requestedDate: externalSlotConflictSync.requestedDate,
+      requestedTime: externalSlotConflictSync.requestedTime,
+      requestedBarber: externalSlotConflictSync.requestedBarber,
+      refreshInBackground: true,
+    });
+  });
+
   async function handleSelectAlternativeTime(altTime: string) {
     if (!slotConflict || !service) return;
     const targetDate = slotConflict.requestedDate;
@@ -1522,7 +1597,10 @@ export function Booking({
           ? {
               ...current,
               verifyingAlternative: null,
-              feedbackMessage: 'No pudimos verificar ese horario en este momento. Intentá nuevamente.',
+              feedbackMessage: formatUserErrorWithCode(
+                'No pudimos verificar ese horario en este momento. Intentá nuevamente.',
+                'KN-SLOT-RETRY',
+              ),
             }
           : null,
       );
@@ -1546,7 +1624,12 @@ export function Booking({
     if (!service || !barber || !date || !time || submitting) return;
     if (!isLiquidBooking && hasUnappliedBenefitCode) {
       move(4);
-      setBenefitErrorMessage('Tenés un código ingresado sin aplicar. Aplicá el código o borralo para continuar.');
+      setBenefitErrorMessage(
+        formatUserErrorWithCode(
+          'Tenés un código ingresado sin aplicar. Aplicá el código o borralo para continuar.',
+          'KN-BEN-PENDING',
+        ),
+      );
       return;
     }
     if (isV2 || isFiveSteps) {
@@ -1556,7 +1639,12 @@ export function Booking({
     const normalizedPhone = normalizePhone(contact.phone, phoneCountry);
     if (!normalizedPhone) {
       move(4);
-      setError('Ingresá un número de teléfono válido para el país seleccionado.');
+      setError(
+        formatUserErrorWithCode(
+          'Ingresá un número de teléfono válido para el país seleccionado.',
+          'KN-FORM-PHONE',
+        ),
+      );
       return;
     }
 
@@ -1679,7 +1767,12 @@ export function Booking({
           });
           return;
         }
-        setError(cause?.message || 'No pudimos iniciar el pago. Tus datos no se perdieron.');
+        setError(
+          formatUserErrorWithCode(
+            cause?.message || 'No pudimos iniciar el pago. Tus datos no se perdieron.',
+            'KN-PAY-INIT',
+          ),
+        );
       } finally {
         setSubmitting(false);
       }
@@ -1741,7 +1834,12 @@ export function Booking({
       // Conservar el identificador y el estado pendiente para reintentar sin duplicar la reserva
       const errorMsg = orderRes?.error || 'ORDER_CREATION_FAILED';
       console.error('[Mercado Pago] No se pudo inicializar la orden:', errorMsg);
-      setError('No pudimos iniciar el pago. Tus datos no se perdieron. Podés volver a intentarlo.');
+      setError(
+        formatUserErrorWithCode(
+          'No pudimos iniciar el pago. Tus datos no se perdieron. Podés volver a intentarlo.',
+          'KN-MP-ORDER',
+        ),
+      );
       setSubmitting(false);
     } catch (cause) {
       console.error('[Mercado Pago] Error durante el proceso de reserva/pago:', cause);
@@ -1760,9 +1858,14 @@ export function Booking({
         friendlyMsg === 'El correo electrónico del cliente es obligatorio y debe tener un formato válido.';
 
       if (isKnownValidationMessage) {
-        setError(friendlyMsg);
+        setError(formatUserErrorWithCode(friendlyMsg, 'KN-FORM-EMAIL'));
       } else {
-        setError('No pudimos iniciar el pago. Tus datos no se perdieron. Podés volver a intentarlo.');
+        setError(
+          formatUserErrorWithCode(
+            'No pudimos iniciar el pago. Tus datos no se perdieron. Podés volver a intentarlo.',
+            'KN-MP-ERR',
+          ),
+        );
       }
       setSubmitting(false);
     }

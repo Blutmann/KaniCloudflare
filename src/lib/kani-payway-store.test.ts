@@ -85,4 +85,45 @@ describe('durable Payway adapter',()=>{
     expect(await s.store.confirm(appointmentId,compact,'42',300000)).toBe(false);
     expect(s.rpc).toHaveBeenCalledWith('confirm_payway_attempt',{p_appointment_id:appointmentId,p_attempt_id:id,p_provider_id:'42',p_amount_minor:300000});
   });
+  it('retries Corte y barba with Corte + barba on CHECKOUT_RESERVATION_CHANGED and sanitizes providerCode on settle',async()=>{
+    const s=setup();
+    s.rpc
+      .mockResolvedValueOnce({data:null,error:{message:'CHECKOUT_RESERVATION_CHANGED'}})
+      .mockResolvedValueOnce({data:{...row,state:'CREATED'},error:null});
+    await s.store.prepare({...draft,serviceName:'Corte y barba'});
+    expect(s.rpc).toHaveBeenNthCalledWith(1,'prepare_payway_attempt',expect.objectContaining({p_service_name:'Corte y barba'}));
+    expect(s.rpc).toHaveBeenNthCalledWith(2,'prepare_payway_attempt',expect.objectContaining({p_service_name:'Corte + barba'}));
+
+    const s2=setup();
+    s2.rpc.mockResolvedValue({data:null,error:null});
+    await s2.store.settle(compact,'rejected','99','rejected','TimeoutError: network failed: more details beyond 40 chars');
+    const settleArgs=s2.rpc.mock.calls[0]![1];
+    expect(settleArgs.p_provider_code).toMatch(/^[A-Za-z0-9_-]{1,40}$/);
+    expect(s2.rpc).toHaveBeenNthCalledWith(2,'release_benefit_code_attempt',{p_code:'',p_attempt_id:id});
+  });
+
+  it('atomically releases an expired own unpaid hold on APPOINTMENT_NOT_PAYABLE or expired cookie before recreating checkout', async () => {
+    const expiredCookieSession = {
+      read: vi.fn().mockResolvedValue(null),
+      readExpired: vi.fn().mockResolvedValue({ appointmentId, accessToken: 'y'.repeat(64), expiresAt: Date.now() - 10_000 }),
+      write: vi.fn().mockResolvedValue(undefined),
+      clear: vi.fn().mockResolvedValue(undefined),
+    };
+    const rpc = vi.fn()
+      .mockResolvedValueOnce({ data: 'RELEASED', error: null })
+      .mockResolvedValueOnce({ data: { ...row, state: 'CREATED' }, error: null });
+    const store = createPaywayStore({ rpc } as unknown as Parameters<typeof createPaywayStore>[0], '12345678', expiredCookieSession);
+    await store.prepare(draft);
+    expect(rpc).toHaveBeenNthCalledWith(1, 'release_abandoned_unpaid_hold', { p_appointment_id: appointmentId });
+    expect(rpc).toHaveBeenNthCalledWith(2, 'prepare_payway_attempt', expect.objectContaining({ p_existing_appointment_id: null }));
+
+    const activeButTimedOut = setup();
+    activeButTimedOut.rpc
+      .mockResolvedValueOnce({ data: null, error: { message: 'APPOINTMENT_NOT_PAYABLE' } })
+      .mockResolvedValueOnce({ data: 'RELEASED', error: null })
+      .mockResolvedValueOnce({ data: { ...row, state: 'CREATED' }, error: null });
+    await activeButTimedOut.store.prepare(draft);
+    expect(activeButTimedOut.rpc).toHaveBeenNthCalledWith(2, 'release_abandoned_unpaid_hold', { p_appointment_id: appointmentId });
+    expect(activeButTimedOut.rpc).toHaveBeenNthCalledWith(3, 'prepare_payway_attempt', expect.objectContaining({ p_existing_appointment_id: null }));
+  });
 });

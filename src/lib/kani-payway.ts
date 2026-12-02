@@ -2,7 +2,7 @@ import { isPublicBookingBarber } from './kani-model';
 
 // Public contracts only. No credentials, runtime bindings or provider responses here.
 export type PaywayState = 'approved' | 'rejected' | 'unknown' | 'recoverable' | 'unavailable' | 'verifying' | 'review';
-export type PaywayResult = { state: PaywayState; message: string; appointmentConfirmed?: boolean };
+export type PaywayResult = { state: PaywayState; message: string; appointmentConfirmed?: boolean; errorCode?: string };
 export type PaywayDraft = {
   barber: string; serviceName: string; date: string; time: string;
   name: string; email: string; phone: string; notes: string;
@@ -14,10 +14,11 @@ export type PaywayCheckout = {
   methods: { id: number; label: string }[];
   benefitCode?: string;
   expiresAt?: string;
+  serverNow?: string;
 };
 export type PaywayPreparation =
   | { ready: true; checkout: PaywayCheckout }
-  | { ready: false; message: string; state?: 'unknown' | 'recoverable'; correlationId?: string; stage?: string };
+  | { ready: false; message: string; state?: 'unknown' | 'recoverable'; correlationId?: string; stage?: string; errorCode?: string };
 export type PaywayPaymentInput = {
   appointmentId: string; attemptId: string; accessToken: string;
   token: string; bin: string; paymentMethodId: number;
@@ -118,10 +119,21 @@ export function validatePaywayPayment(input: unknown): PaywayPaymentInput {
   return d as PaywayPaymentInput;
 }
 
+export function formatUserErrorWithCode(message: string, errorCode?: string | null): string {
+  const cleanCode = typeof errorCode === 'string'
+    ? errorCode.trim().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40)
+    : '';
+  if (!cleanCode) return message;
+  if (message.includes(`Cód: ${cleanCode}`) || message.includes(`[${cleanCode}]`)) {
+    return message;
+  }
+  return `${message} (Cód: ${cleanCode})`;
+}
+
 export function validatePaywayDraft(input: unknown): PaywayDraft {
   if (!input || typeof input !== 'object') throw new Error('PAYWAY_DRAFT_INVALID');
   const d = input as Partial<PaywayDraft> & Record<string, unknown>;
-  const limits: Record<string, number> = { barber: 100, serviceName: 100, date: 10, time: 5, name: 120, email: 254, phone: 30, notes: 500, benefitCode: 32 };
+  const limits: Record<string, number> = { barber: 100, serviceName: 100, date: 10, time: 8, name: 120, email: 254, phone: 30, notes: 500, benefitCode: 32 };
   const allowedOptionalKeys = new Set(['benefitQuote', 'serviceId', 'servicePriceArs', 'durationMin']);
   if (Object.keys(d).some(key => !(key in limits) && !allowedOptionalKeys.has(key))) throw new Error('PAYWAY_DRAFT_INVALID');
   for (const [key, max] of Object.entries(limits)) {
@@ -135,18 +147,24 @@ export function validatePaywayDraft(input: unknown): PaywayDraft {
       throw new Error('PAYWAY_DRAFT_INVALID');
     }
   }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d.date)) || !/^\d{2}:\d{2}$/.test(String(d.time)) ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(d.email)) ||
-    !isPublicBookingBarber(d.barber as string)) throw new Error('PAYWAY_DRAFT_INVALID');
+  const normalizedDate = String(d.date).trim();
+  const rawTime = String(d.time).trim();
+  const normalizedTime = /^\d{2}:\d{2}:\d{2}$/.test(rawTime) ? rawTime.slice(0, 5) : rawTime;
+  const trimmedBarber = String(d.barber).trim();
+  const trimmedService = String(d.serviceName).trim();
+  const trimmedEmail = String(d.email).trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(normalizedDate) || !/^\d{2}:\d{2}$/.test(normalizedTime) ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail) ||
+    !isPublicBookingBarber(trimmedBarber)) throw new Error('PAYWAY_DRAFT_INVALID');
   const normalizedBenefitCode = typeof d.benefitCode === 'string' && d.benefitCode.trim() ? d.benefitCode.trim() : undefined;
   return {
-    barber: d.barber as string,
-    serviceName: d.serviceName as string,
-    date: d.date as string,
-    time: d.time as string,
-    name: d.name as string,
-    email: d.email as string,
-    phone: d.phone as string,
+    barber: trimmedBarber,
+    serviceName: trimmedService,
+    date: normalizedDate,
+    time: normalizedTime,
+    name: (d.name as string).trim(),
+    email: trimmedEmail,
+    phone: (d.phone as string).trim(),
     notes: typeof d.notes === 'string' ? d.notes : '',
     ...(normalizedBenefitCode ? { benefitCode: normalizedBenefitCode } : {}),
   };

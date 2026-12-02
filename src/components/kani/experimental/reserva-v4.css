@@ -566,7 +566,85 @@
   line-height: 1.35;
 }
 
+.payway-funding-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.payway-funding-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.payway-funding-option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  background: color-mix(in srgb, var(--background) 65%, transparent);
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease, color 150ms ease;
+}
+
+.payway-funding-option:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--gold, #c9a45c) 65%, transparent);
+}
+
+.payway-funding-option[aria-pressed='true'] {
+  border: 1.5px solid var(--gold, #c9a45c);
+  background: color-mix(in srgb, var(--gold, #c9a45c) 16%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold, #c9a45c) 24%, transparent);
+  font-weight: 600;
+}
+
+.payway-funding-option:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.payway-funding-hint {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--muted-foreground);
+}
+
+.payway-funding-hint.is-error {
+  color: var(--destructive, #dc2626);
+  font-weight: 500;
+}
+
+.smart-confirm-code {
+  margin: 4px auto 0 !important;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px !important;
+  line-height: 1.4 !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  letter-spacing: 0.02em;
+  color: var(--muted-foreground);
+  background: color-mix(in srgb, var(--muted) 65%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  width: fit-content;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 640px) {
+  .payway-funding-option {
+    min-height: 38px;
+    font-size: 12.5px;
+    padding: 0 10px;
+  }
   .payway-checkout:has(.payway-card-form) {
     max-height: min(94dvh, calc(100dvh - max(16px, env(safe-area-inset-top, 8px)) - max(16px, env(safe-area-inset-bottom, 8px))));
     padding: 18px 16px max(14px, env(safe-area-inset-bottom, 14px));

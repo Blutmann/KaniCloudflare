@@ -5,6 +5,7 @@ import {
   formatDni,
   getYearOptions,
   MONTH_OPTIONS,
+  normalizeCardholderName,
   validateCardholder,
   validateCvv,
   validateDni,
@@ -102,8 +103,10 @@ describe('Card validation and detection utilities', () => {
     expect(validateCvv('123', 4).status).toBe('invalid');
   });
 
-  it('validates cardholder name', () => {
+  it('validates and normalizes cardholder name', () => {
     expect(validateCardholder('Juan Perez').status).toBe('valid');
+    expect(validateCardholder('Tomás Pérez').status).toBe('valid');
+    expect(normalizeCardholderName('  Tomás   D’Agostino-Núñez  ')).toBe("Tomas D'Agostino-Nunez");
     expect(validateCardholder('J').status).toBe('invalid');
     expect(validateCardholder('123456').status).toBe('invalid');
     expect(validateCardholder('---').status).toBe('invalid');
@@ -139,5 +142,97 @@ describe('Card validation and detection utilities', () => {
     expect(years[0].value).toBe('26');
     expect(years[20].label).toBe('2046');
     expect(years[20].value).toBe('46');
+  });
+
+  describe('Production Credit/Prepaid vs Debit, Maestro & Amex routing', () => {
+    const prodMethods = [
+      { id: 1, label: 'Visa' },
+      { id: 31, label: 'Visa Débito' },
+      { id: 104, label: 'Mastercard' },
+      { id: 105, label: 'Mastercard Débito' },
+      { id: 106, label: 'Maestro' },
+      { id: 63, label: 'Cabal' },
+      { id: 108, label: 'Cabal Débito' },
+      { id: 111, label: 'American Express' },
+    ];
+
+    it('requires funding selection for dual-mode brands instead of guessing Credit', () => {
+      const unresolvedVisa = detectCardNetwork('4507990000004905', prodMethods, null);
+      expect(unresolvedVisa.brand).toBe('visa');
+      expect(unresolvedVisa.isSupported).toBe(true);
+      expect(unresolvedVisa.supportsCredit).toBe(true);
+      expect(unresolvedVisa.supportsDebit).toBe(true);
+      expect(unresolvedVisa.requiresFundingSelection).toBe(true);
+      expect(unresolvedVisa.methodId).toBeNull();
+    });
+
+    it('routes Visa, Mastercard, and Cabal (including 627170, 603522, 604000, 604400) explicitly to Credit/Prepaid vs Debit IDs', () => {
+      expect(detectCardNetwork('4507990000004905', prodMethods, 'credit').methodId).toBe(1);
+      expect(detectCardNetwork('4507990000004905', prodMethods, 'debit').methodId).toBe(31);
+
+      expect(detectCardNetwork('5142850020531006', prodMethods, 'credit').methodId).toBe(104);
+      expect(detectCardNetwork('5142850020531006', prodMethods, 'debit').methodId).toBe(105);
+
+      const cabalBins = ['5896570000000008', '6271700000000001', '6035220000000002', '6040000000000003', '6044000000000004'];
+      for (const bin of cabalBins) {
+        const unresolved = detectCardNetwork(bin, prodMethods, null);
+        expect(unresolved.brand).toBe('cabal');
+        expect(unresolved.requiresFundingSelection).toBe(true);
+        expect(unresolved.methodId).toBeNull();
+
+        const credit = detectCardNetwork(bin, prodMethods, 'credit');
+        expect(credit.brand).toBe('cabal');
+        expect(credit.methodId).toBe(63);
+        expect(credit.requiresFundingSelection).toBe(false);
+
+        const debit = detectCardNetwork(bin, prodMethods, 'debit');
+        expect(debit.brand).toBe('cabal');
+        expect(debit.methodId).toBe(108);
+      }
+    });
+
+    it('routes Maestro to 106, American Express to 111, co-badged Naranja to Visa/MC, and blocks unsupported 589562 unless method 24 is configured', () => {
+      const maestro = detectCardNetwork('501041115715933002', prodMethods, null);
+      expect(maestro.brand).toBe('maestro');
+      expect(maestro.methodId).toBe(106);
+      expect(maestro.resolvedFundingType).toBe('debit');
+      expect(maestro.requiresFundingSelection).toBe(false);
+
+      // Mid-typing 14 digits of an 18-digit Maestro card stays idle instead of premature Luhn error
+      const midTyping = validatePan('50104111571593', detectCardNetwork('50104111571593', prodMethods, 'debit'), prodMethods);
+      expect(midTyping.status).toBe('idle');
+
+      const amex = detectCardNetwork('378282246310005', prodMethods, null);
+      expect(amex.brand).toBe('american-express');
+      expect(amex.methodId).toBe(111);
+      expect(amex.codeSize).toBe(4);
+      expect(amex.resolvedFundingType).toBe('credit');
+      expect(amex.requiresFundingSelection).toBe(false);
+
+      // Proprietary Tarjeta Naranja (589562) is unsupported on site 93086439 unless method 24 is explicitly configured
+      const naranjaClasica = detectCardNetwork('5895620000000002', prodMethods, null);
+      expect(naranjaClasica.brand).toBe('naranja');
+      expect(naranjaClasica.isSupported).toBe(false);
+      expect(naranjaClasica.methodId).toBeNull();
+      expect(validatePan('5895620000000002', naranjaClasica, prodMethods)).toEqual({
+        status: 'invalid',
+        errorMessage: 'Esta tarjeta no está disponible como medio de pago.',
+      });
+
+      const naranjaExplicit = detectCardNetwork('5895620000000002', [...prodMethods, { id: 24, label: 'Tarjeta Naranja' }], null);
+      expect(naranjaExplicit.brand).toBe('naranja');
+      expect(naranjaExplicit.isSupported).toBe(true);
+      expect(naranjaExplicit.methodId).toBe(24);
+      expect(naranjaExplicit.resolvedFundingType).toBe('credit');
+
+      // Co-badged Naranja X Visa/MC BINs route through Visa (1) and Mastercard (104)
+      const naranjaVisa = detectCardNetwork('4029180000000000', prodMethods, 'credit');
+      expect(naranjaVisa.brand).toBe('visa');
+      expect(naranjaVisa.methodId).toBe(1);
+
+      const naranjaMaster = detectCardNetwork('5275720000000000', prodMethods, 'credit');
+      expect(naranjaMaster.brand).toBe('mastercard');
+      expect(naranjaMaster.methodId).toBe(104);
+    });
   });
 });

@@ -9,7 +9,7 @@ if (typeof cct?.addCard === 'function') {
     cct.addCard({
       niceType: 'Cabal',
       type: 'cabal',
-      patterns: [589657, [604200, 604399], 6042, 6043],
+      patterns: [589657, 627170, 603522, 604000, [604200, 604400], 6042, 6043],
       gaps: [4, 8, 12],
       lengths: [16],
       code: { name: 'CVV', size: 3 },
@@ -20,7 +20,21 @@ if (typeof cct?.addCard === 'function') {
   }
 }
 
-export type SupportedCardBrand = 'visa' | 'mastercard' | 'cabal' | 'american-express';
+if (typeof cct?.updateCard === 'function') {
+  try {
+    // Co-badged Naranja Visa (402918) and Naranja Mastercard (527572) route over Visa/Mastercard on Payway,
+    // while proprietary Tarjeta Naranja (589562) stays isolated as 'naranja' (only accepted if method 24 is configured).
+    cct.updateCard('naranja', {
+      niceType: 'Tarjeta Naranja',
+      patterns: [589562],
+    });
+  } catch {
+    // Ignore if runtime card definition differs
+  }
+}
+
+export type SupportedCardBrand = 'visa' | 'mastercard' | 'cabal' | 'american-express' | 'maestro' | 'naranja';
+export type CardFundingType = 'credit' | 'debit';
 
 export interface CardDetectionResult {
   rawBrand: string | null;
@@ -28,6 +42,10 @@ export interface CardDetectionResult {
   brand: SupportedCardBrand | 'other' | null;
   isSupported: boolean;
   methodId: number | null;
+  supportsCredit: boolean;
+  supportsDebit: boolean;
+  requiresFundingSelection: boolean;
+  resolvedFundingType: CardFundingType | null;
   gaps: number[];
   lengths: number[];
   codeSize: number;
@@ -38,6 +56,71 @@ export interface ConfiguredPaymentMethod {
   label: string;
 }
 
+export function isDebitMethodLabel(label: string): boolean {
+  const lower = label.toLowerCase();
+  return (
+    /\bd[eé]bito?\b/i.test(lower) ||
+    /\bmaestro\b/i.test(lower) ||
+    lower.includes('debito') ||
+    lower.includes('débito')
+  );
+}
+
+export function hasCreditAndDebitOptions(configuredMethods: ConfiguredPaymentMethod[] = []): {
+  hasCredit: boolean;
+  hasDebit: boolean;
+} {
+  if (!Array.isArray(configuredMethods) || configuredMethods.length === 0) {
+    return { hasCredit: false, hasDebit: false };
+  }
+  const hasDebit = configuredMethods.some((method) => isDebitMethodLabel(method.label));
+  const hasCredit = configuredMethods.some((method) => !isDebitMethodLabel(method.label));
+  return { hasCredit, hasDebit };
+}
+
+function doesMethodMatchBrand(label: string, brand: SupportedCardBrand): boolean {
+  const lower = label.toLowerCase();
+  if (brand === 'visa') return /\bvisa\b/i.test(lower);
+  if (brand === 'mastercard') return /\b(master\s*-?\s*card|mc)\b/i.test(lower);
+  if (brand === 'maestro') return /\bmaestro\b/i.test(lower);
+  if (brand === 'cabal') return /\bcabal\b/i.test(lower);
+  if (brand === 'naranja') return /\bnaranja\b/i.test(lower);
+  if (brand === 'american-express') return /\b(amex|american\s*-?\s*express)\b/i.test(lower);
+  return false;
+}
+
+export function getBrandMethodCapabilities(
+  brand: SupportedCardBrand | 'other' | null,
+  configuredMethods: ConfiguredPaymentMethod[] = []
+): {
+  creditMethodId: number | null;
+  debitMethodId: number | null;
+  supportsCredit: boolean;
+  supportsDebit: boolean;
+} {
+  if (!brand || brand === 'other' || !Array.isArray(configuredMethods)) {
+    return {
+      creditMethodId: null,
+      debitMethodId: null,
+      supportsCredit: false,
+      supportsDebit: false,
+    };
+  }
+
+  const matching = configuredMethods.filter((method) => doesMethodMatchBrand(method.label, brand));
+  const creditMethods = matching
+    .filter((method) => !isDebitMethodLabel(method.label))
+    .sort((a, b) => Number(/prepaga/i.test(a.label)) - Number(/prepaga/i.test(b.label)));
+  const debitMethods = matching.filter((method) => isDebitMethodLabel(method.label));
+
+  return {
+    creditMethodId: creditMethods[0]?.id ?? null,
+    debitMethodId: debitMethods[0]?.id ?? null,
+    supportsCredit: creditMethods.length > 0,
+    supportsDebit: debitMethods.length > 0,
+  };
+}
+
 /**
  * Normalizes card brand string to supported brand or 'other'.
  */
@@ -46,28 +129,43 @@ export function normalizeCardBrand(type: string | null | undefined): SupportedCa
   const lower = type.toLowerCase();
   if (lower.includes('visa')) return 'visa';
   if (lower.includes('mastercard') || lower.includes('master-card')) return 'mastercard';
+  if (lower.includes('maestro')) return 'maestro';
   if (lower.includes('cabal')) return 'cabal';
-  if (lower.includes('american-express') || lower.includes('amex')) return 'american-express';
+  if (lower.includes('naranja')) return 'naranja';
+  if (
+    lower.includes('american-express') ||
+    lower.includes('american express') ||
+    lower.includes('amex')
+  ) {
+    return 'american-express';
+  }
   return 'other';
 }
 
 /**
- * Finds matching payment_method_id from configured methods for a given card brand.
+ * Finds matching payment_method_id from configured methods for a given card brand and optional funding type.
  */
 export function matchPaymentMethodId(
   brand: SupportedCardBrand | 'other' | null,
-  configuredMethods: ConfiguredPaymentMethod[]
+  configuredMethods: ConfiguredPaymentMethod[],
+  fundingType: CardFundingType | null = null
 ): number | null {
-  if (!brand || brand === 'other' || !Array.isArray(configuredMethods)) return null;
+  const { creditMethodId, debitMethodId } = getBrandMethodCapabilities(brand, configuredMethods);
+  if (creditMethodId === null && debitMethodId === null) return null;
 
-  for (const method of configuredMethods) {
-    const label = method.label.toLowerCase();
-    if (brand === 'visa' && /\bvisa\b/i.test(label)) return method.id;
-    if (brand === 'mastercard' && /\bmastercard\b/i.test(label)) return method.id;
-    if (brand === 'cabal' && /\bcabal\b/i.test(label)) return method.id;
-    if (brand === 'american-express' && /\b(amex|american\s*express)\b/i.test(label)) return method.id;
+  if (fundingType === 'credit') {
+    return creditMethodId;
+  }
+  if (fundingType === 'debit') {
+    return debitMethodId;
   }
 
+  // When only one funding type exists for this brand (e.g. Maestro=Debit, Amex=Credit,
+  // or legacy setups without debit entries), resolve unambiguously without requiring selection.
+  if (creditMethodId !== null && debitMethodId === null) return creditMethodId;
+  if (debitMethodId !== null && creditMethodId === null) return debitMethodId;
+
+  // Both Credit and Debit exist for this brand: require explicit funding selection instead of guessing Credit.
   return null;
 }
 
@@ -76,7 +174,8 @@ export function matchPaymentMethodId(
  */
 export function detectCardNetwork(
   panOrDigits: string,
-  configuredMethods: ConfiguredPaymentMethod[] = []
+  configuredMethods: ConfiguredPaymentMethod[] = [],
+  fundingType: CardFundingType | null = null
 ): CardDetectionResult {
   const digits = panOrDigits.replace(/\D/g, '');
   const numberValidation = cardValidator.number(digits);
@@ -85,8 +184,21 @@ export function detectCardNetwork(
   const rawBrand = card?.type ?? null;
   const niceType = card?.niceType ?? (digits.length >= 1 ? 'Tarjeta' : '');
   const brand = normalizeCardBrand(rawBrand);
-  const methodId = matchPaymentMethodId(brand, configuredMethods);
-  const isSupported = methodId !== null;
+  const { creditMethodId, debitMethodId, supportsCredit, supportsDebit } = getBrandMethodCapabilities(
+    brand,
+    configuredMethods
+  );
+  const methodId = matchPaymentMethodId(brand, configuredMethods, fundingType);
+  const isSupported = supportsCredit || supportsDebit;
+  const requiresFundingSelection = supportsCredit && supportsDebit && fundingType === null;
+  const resolvedFundingType: CardFundingType | null =
+    methodId !== null
+      ? methodId === debitMethodId
+        ? 'debit'
+        : methodId === creditMethodId
+          ? 'credit'
+          : fundingType
+      : null;
 
   return {
     rawBrand,
@@ -94,6 +206,10 @@ export function detectCardNetwork(
     brand,
     isSupported,
     methodId,
+    supportsCredit,
+    supportsDebit,
+    requiresFundingSelection,
+    resolvedFundingType,
     gaps: card?.gaps ?? [4, 8, 12],
     lengths: card?.lengths ?? [16],
     codeSize: card?.code?.size ?? 3,
@@ -132,7 +248,7 @@ export function formatCardPan(value: string, gaps: number[] = [4, 8, 12]): strin
 export function validatePan(
   pan: string,
   detected: CardDetectionResult,
-  configuredMethods: ConfiguredPaymentMethod[]
+  _configuredMethods: ConfiguredPaymentMethod[]
 ): {
   status: 'idle' | 'valid' | 'invalid';
   errorMessage: string | null;
@@ -149,6 +265,11 @@ export function validatePan(
   const maxLength = detected.lengths[detected.lengths.length - 1] ?? 19;
 
   if (digits.length < minLength) {
+    return { status: 'idle', errorMessage: null };
+  }
+
+  // Maestro allows 12-19 digits, most commonly 16-19; avoid premature invalid error while still typing <16 digits
+  if (detected.brand === 'maestro' && digits.length < 16 && !numberValidation.isValid) {
     return { status: 'idle', errorMessage: null };
   }
 
@@ -209,18 +330,30 @@ export function validateCvv(cvv: string, expectedLength = 3): {
 }
 
 /**
+ * Normalizes a cardholder name for Payway /tokens (strips Spanish diacritics, smart quotes, extra whitespace).
+ */
+export function normalizeCardholderName(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[’‘`´]/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
  * Validates Cardholder Name.
  */
 export function validateCardholder(name: string): {
   status: 'idle' | 'valid' | 'invalid';
   errorMessage: string | null;
 } {
-  const trimmed = name.trim();
+  const trimmed = normalizeCardholderName(name);
   if (!trimmed) return { status: 'idle', errorMessage: null };
   if (
     trimmed.length < 3 ||
     trimmed.length > 60 ||
-    !/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/.test(trimmed) ||
+    !/[A-Za-z]/.test(trimmed) ||
     /\d/.test(trimmed)
   ) {
     return { status: 'invalid', errorMessage: 'Ingresá el nombre como figura en la tarjeta.' };
