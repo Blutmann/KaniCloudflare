@@ -652,18 +652,37 @@
 
 .smart-confirm-code {
   margin: 4px auto 0 !important;
-  padding: 3px 10px;
+  padding: 7px 14px;
   border-radius: 999px;
-  font-size: 11.5px !important;
-  line-height: 1.4 !important;
+  font-size: 13px !important;
+  line-height: 1.35 !important;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   letter-spacing: 0.02em;
-  color: var(--muted-foreground);
-  background: color-mix(in srgb, var(--muted) 65%, transparent);
-  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--muted) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
   width: fit-content;
   max-width: 100%;
   overflow-wrap: anywhere;
+}
+
+.smart-confirm-code-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  cursor: pointer;
+}
+
+.smart-confirm-code-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-sans, sans-serif);
+  font-size: 11.5px;
+  font-weight: 500;
+  opacity: 0.85;
 }
 
 @media (max-width: 640px) {

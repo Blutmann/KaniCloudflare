@@ -388,9 +388,22 @@ describe('Payway Debit/Maestro/Amex selection, synced 7m timer, and visible erro
       fireEvent.submit(panAfterTokErr.closest('form')!);
     });
     expect(await screen.findByText('PW-PAY-BANK-51')).toBeInTheDocument();
+    expect(screen.getByText('No pudimos procesar el pago')).toBeInTheDocument();
     expect(screen.getByText('Saldo o límite insuficiente en tu tarjeta.')).toBeInTheDocument();
     expect(screen.getByRole('note')).toHaveTextContent(/Si tu tarjeta es de débito.*elegí «Débito»/i);
     expect(screen.getByRole('button', { name: 'Volver a intentar' })).toHaveClass('action-positive');
+
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: writeTextMock },
+    });
+    const copyCodeBtn = screen.getByRole('button', { name: /Copiar código de error PW-PAY-BANK-51/i });
+    await act(async () => {
+      fireEvent.click(copyCodeBtn);
+    });
+    expect(writeTextMock).toHaveBeenCalledWith('PW-PAY-BANK-51');
+    expect(await screen.findByText('Copiado')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Volver a intentar' }));
     const panSecondTry = await screen.findByLabelText('Número de tarjeta');

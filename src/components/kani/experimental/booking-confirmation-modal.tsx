@@ -1,4 +1,5 @@
-import { AlertTriangle, Info, Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { AlertTriangle, Check, Copy, Info, Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DialogDescription, DialogTitle } from '@/components/ui/dialog';
 
@@ -28,13 +29,69 @@ export type SmartConfirmationStatusProps = {
   onBackToBooking?: () => void;
 };
 
+function CopyableErrorCodeBadge({ errorCode }: { errorCode: string }) {
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setCopied(false);
+    return () => {
+      if (timerRef.current !== null && typeof window !== 'undefined') {
+        window.clearTimeout(timerRef.current);
+      }
+    };
+  }, [errorCode]);
+
+  const handleCopy = async () => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(errorCode);
+      }
+      setCopied(true);
+      if (timerRef.current !== null && typeof window !== 'undefined') {
+        window.clearTimeout(timerRef.current);
+      }
+      if (typeof window !== 'undefined') {
+        timerRef.current = window.setTimeout(() => setCopied(false), 1800);
+      }
+    } catch {
+      /* Clipboard optional in restricted contexts */
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      className="smart-confirm-code smart-confirm-code-btn"
+      data-error-code={errorCode}
+      onClick={() => void handleCopy()}
+      aria-label={copied ? `Código ${errorCode} copiado` : `Copiar código de error ${errorCode}`}
+      title="Tocá para copiar el código"
+    >
+      <span>
+        Cód: <strong>{errorCode}</strong>
+      </span>
+      <span className="smart-confirm-code-action" aria-live="polite">
+        {copied ? (
+          <>
+            <Check size={13} strokeWidth={2.5} aria-hidden="true" />
+            <span>Copiado</span>
+          </>
+        ) : (
+          <Copy size={13} aria-hidden="true" />
+        )}
+      </span>
+    </button>
+  );
+}
+
 /**
  * V12.47.23 · Smart Booking Confirmation Status View
  *
  * Estados reales conectados a la operación en curso:
  * - A (`processing`): "Estamos confirmando tu turno"
  * - B (`prolonged`): "Estamos verificando tu reserva"
- * - D (`error`): "No pudimos completar la confirmación" + acciones contextuales seguras
+ * - D (`error`): Título específico de 1 línea según etapa + motivo + código copiable
  */
 export function BookingConfirmationStatusView({
   phase,
@@ -95,11 +152,7 @@ export function BookingConfirmationStatusView({
           <p className="smart-confirm-secondary">
             Estamos comprobando el resultado para evitar reservas o cobros duplicados.
           </p>
-          {errorCode && (
-            <p className="smart-confirm-code" data-error-code={errorCode}>
-              Cód: <strong>{errorCode}</strong>
-            </p>
-          )}
+          {errorCode && <CopyableErrorCodeBadge errorCode={errorCode} />}
         </div>
         {(canCheckStatus || onBackToBooking) && (
           <div className="smart-confirm-actions">
@@ -132,6 +185,18 @@ export function BookingConfirmationStatusView({
 
   const isReview = errorKind === 'payment_review';
   const isPendingUnknown = errorKind === 'pending_unknown';
+  const isPaymentRejected = errorKind === 'payment_rejected';
+  const isTokenizeError = errorKind === 'tokenize';
+
+  const errorTitle = isReview
+    ? 'Pago registrado en revisión'
+    : isPendingUnknown
+      ? 'Verificación de reserva pendiente'
+      : isPaymentRejected
+        ? 'No pudimos procesar el pago'
+        : isTokenizeError
+          ? 'No pudimos validar tu tarjeta'
+          : 'No pudimos completar la confirmación';
 
   return (
     <div
@@ -144,13 +209,7 @@ export function BookingConfirmationStatusView({
         <AlertTriangle className="smart-confirm-error-icon" size={24} />
       </div>
       <div className="smart-confirm-copy">
-        <DialogTitle className="smart-confirm-title">
-          {isReview
-            ? 'Pago registrado en revisión'
-            : isPendingUnknown
-              ? 'Verificación de reserva pendiente'
-              : 'No pudimos completar la confirmación'}
-        </DialogTitle>
+        <DialogTitle className="smart-confirm-title">{errorTitle}</DialogTitle>
         <DialogDescription className="smart-confirm-description">
           {errorSubtitle
             ? errorSubtitle
@@ -167,11 +226,7 @@ export function BookingConfirmationStatusView({
             <span>{errorTip}</span>
           </div>
         )}
-        {errorCode && (
-          <p className="smart-confirm-code" data-error-code={errorCode}>
-            Cód: <strong>{errorCode}</strong>
-          </p>
-        )}
+        {errorCode && <CopyableErrorCodeBadge errorCode={errorCode} />}
       </div>
       <div className="smart-confirm-actions">
         {canCheckStatus && onCheckStatus && (

@@ -179,11 +179,33 @@ export function describePaywayRejectionReason(
       detail: 'No se realizó ningún cobro ni se confirmó el turno. Revisá número, vencimiento y CVV o probá con otra tarjeta.',
     };
   }
+  if (suffix === '55' || suffix === '75' || suffix === '82' || suffix === 'N7' || suffix.includes('CVV')) {
+    return {
+      subtitle: 'El código de seguridad (CVV) es incorrecto.',
+      detail: 'No se realizó ningún cobro ni se confirmó el turno. Revisá el CVV de tu tarjeta o probá con otra.',
+    };
+  }
+  if (suffix === '41' || suffix === '43' || suffix.includes('LOST') || suffix.includes('STOLEN')) {
+    return {
+      subtitle: 'Tu tarjeta figura bloqueada o denunciada.',
+      detail: 'No se realizó ningún cobro ni se confirmó el turno. Contactá a tu banco o probá con otra tarjeta.',
+    };
+  }
+  if (suffix === '12' || suffix === '13') {
+    return {
+      subtitle: 'Operación no habilitada para esta tarjeta.',
+      detail: 'No se realizó ningún cobro ni se confirmó el turno. Probá con otra tarjeta.',
+    };
+  }
+  if (suffix === '91' || suffix === '96' || suffix.includes('ISSUER') || suffix.includes('SWITCH')) {
+    return {
+      subtitle: 'El banco no respondió a tiempo.',
+      detail: 'No se realizó ningún cobro ni se confirmó el turno. Podés reintentar en unos segundos o usar otra tarjeta.',
+    };
+  }
   if (
     suffix === '05' ||
     suffix === '5' ||
-    suffix === '91' ||
-    suffix === '96' ||
     code.startsWith('PW-PAY-REJ') ||
     code.startsWith('PW-PAY-BANK') ||
     code.startsWith('PW-CHK-REJ')
