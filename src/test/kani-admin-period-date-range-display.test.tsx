@@ -204,7 +204,7 @@ describe("Admin Period / Fecha / Rango filter display", () => {
     );
   });
 
-  it("v2.css hides the overlaid native date input (including Safari/WebKit pseudo-elements) on top of the formatted trigger", () => {
+  it("v2.css hides the overlaid native date input (including Safari/WebKit pseudo-elements) and defines mobile (< 768px) filter order for Turnos & Horarios", async () => {
     const v2Css = fs.readFileSync(
       path.resolve(process.cwd(), "src/components/kani/v2/v2.css"),
       "utf8",
@@ -213,5 +213,59 @@ describe("Admin Period / Fecha / Rango filter display", () => {
     expect(v2Css).toContain("v2-admin-date-trigger-native::-webkit-date-and-time-value");
     expect(v2Css).toContain("v2-admin-date-trigger-native::-webkit-calendar-picker-indicator");
     expect(v2Css).toContain("opacity: 0 !important");
+
+    // Mobile (< 768px) responsive ordering:
+    // Row 1: Período (1) | Barbero (2)
+    // Row 2: Fecha/Rango/Fecha desde (3) | Fecha hasta (4) or Estado (5)
+    // Row 3 (CUSTOM): Estado (5, grid-column: 1 / -1)
+    expect(v2Css).toContain(
+      ":is(.v2-turnos-filter-panel, .v2-horarios-filter-panel) .v2-filter-cell-period",
+    );
+    expect(v2Css).toContain("order: 1 !important;");
+    expect(v2Css).toContain(
+      ":is(.v2-turnos-filter-panel, .v2-horarios-filter-panel) .v2-filter-cell-barber",
+    );
+    expect(v2Css).toContain("order: 2 !important;");
+    expect(v2Css).toContain(
+      ":is(.v2-turnos-filter-panel, .v2-horarios-filter-panel) .v2-filter-cell-date",
+    );
+    expect(v2Css).toContain("order: 3 !important;");
+    expect(v2Css).toContain(
+      ":is(.v2-turnos-filter-panel, .v2-horarios-filter-panel) .v2-filter-cell-date-end",
+    );
+    expect(v2Css).toContain("order: 4 !important;");
+    expect(v2Css).toContain(
+      ":is(.v2-turnos-filter-panel, .v2-horarios-filter-panel) .v2-filter-cell-status",
+    );
+    expect(v2Css).toContain("order: 5 !important;");
+    expect(v2Css).toContain(".v2-turnos-filter-panel.is-custom-range .v2-filter-cell-status");
+
+    // Verify Turnos attaches all semantic classes in 4-filter and 5-filter (CUSTOM) modes
+    const turnosRender = render(<V2Appointments />);
+    expect(turnosRender.container.querySelector(".v2-turnos-filter-panel")).not.toBeNull();
+    expect(turnosRender.container.querySelector(".v2-filter-cell-period")).not.toBeNull();
+    expect(turnosRender.container.querySelector(".v2-filter-cell-barber")).not.toBeNull();
+    expect(turnosRender.container.querySelector(".v2-filter-cell-date")).not.toBeNull();
+    expect(turnosRender.container.querySelector(".v2-filter-cell-status")).not.toBeNull();
+
+    fireEvent.change(screen.getByLabelText("Período"), { target: { value: "CUSTOM" } });
+    expect(
+      turnosRender.container.querySelector(".v2-turnos-filter-panel.is-custom-range"),
+    ).not.toBeNull();
+    expect(turnosRender.container.querySelector(".v2-filter-cell-date-end")).not.toBeNull();
+    expect(
+      turnosRender.container.querySelector(".v2-filter-cell-status.v2-turnos-status-full"),
+    ).not.toBeNull();
+    turnosRender.unmount();
+
+    // Verify Horarios attaches v2-horarios-filter-panel and all 4 semantic cell classes
+    const horariosRender = render(<AdminScheduleManager />);
+    await waitFor(() => {
+      expect(horariosRender.container.querySelector(".v2-horarios-filter-panel")).not.toBeNull();
+    });
+    expect(horariosRender.container.querySelector(".v2-filter-cell-period")).not.toBeNull();
+    expect(horariosRender.container.querySelector(".v2-filter-cell-barber")).not.toBeNull();
+    expect(horariosRender.container.querySelector(".v2-filter-cell-date")).not.toBeNull();
+    expect(horariosRender.container.querySelector(".v2-filter-cell-status")).not.toBeNull();
   });
 });

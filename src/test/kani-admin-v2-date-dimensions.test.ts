@@ -17,14 +17,14 @@ describe('KANI — Dimensiones de filtros en Admin V2 Mobile (Referencia Cliente
     });
 
     it('Turnos tiene control Período (select) y Fecha/Rango (AdminFilterDateTrigger) en la misma fila', () => {
-      expect(agendaTsx).toContain('<AdminFilterCell label="Período" htmlFor="v2-appointments-period">');
+      expect(agendaTsx).toContain('htmlFor="v2-appointments-period"');
       expect(agendaTsx).toContain('htmlFor="v2-appointments-date"');
       expect(agendaTsx).toContain('id="v2-appointments-date"');
       expect(agendaTsx).toContain('<AdminFilterDateTrigger');
     });
 
     it('Horarios tiene control Período (select) y Fecha/Rango (AdminFilterDateTrigger) en la misma fila', () => {
-      expect(scheduleTsx).toContain('<AdminFilterCell label="Período" htmlFor="schedule-date-preset">');
+      expect(scheduleTsx).toContain('htmlFor="schedule-date-preset"');
       expect(scheduleTsx).toContain('htmlFor="schedule-specific-date"');
       expect(scheduleTsx).toContain('id="schedule-specific-date"');
       expect(scheduleTsx).toContain('<AdminFilterDateTrigger');

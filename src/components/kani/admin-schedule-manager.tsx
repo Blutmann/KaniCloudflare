@@ -456,6 +456,7 @@ export function AdminScheduleManager() {
       {/* 1. Card unificada de Filtros y Estados de horarios */}
       <AdminFilterPanel
         ariaLabel="Filtros de horarios"
+        className="v2-horarios-filter-panel"
         mobileExpanded={showFilters}
         mobileQuickBar={
           <>
@@ -510,7 +511,11 @@ export function AdminScheduleManager() {
         }
       >
         {/* 1. Período */}
-        <AdminFilterCell label="Período" htmlFor="schedule-date-preset">
+        <AdminFilterCell
+          label="Período"
+          htmlFor="schedule-date-preset"
+          className="v2-filter-cell-period"
+        >
           <select
             id="schedule-date-preset"
             value={datePreset}
@@ -528,6 +533,7 @@ export function AdminScheduleManager() {
         <AdminFilterCell
           label={isAdminFilterDateRange(dateRange?.start, dateRange?.end) ? "Rango" : "Fecha"}
           htmlFor="schedule-specific-date"
+          className="v2-filter-cell-date"
         >
           <AdminFilterDateTrigger
             id="schedule-specific-date"
@@ -544,7 +550,11 @@ export function AdminScheduleManager() {
         </AdminFilterCell>
 
         {/* 3. Barbero */}
-        <AdminFilterCell label="Barbero" htmlFor="schedule-barber-filter">
+        <AdminFilterCell
+          label="Barbero"
+          htmlFor="schedule-barber-filter"
+          className="v2-filter-cell-barber"
+        >
           {isStaffOperator(profile.role) ? (
             <select
               id="schedule-barber-filter"
@@ -565,7 +575,11 @@ export function AdminScheduleManager() {
         </AdminFilterCell>
 
         {/* 4. Estado (Fila 2 Col 2 en Mobile / Fila 1 Col 4 en Desktop) */}
-        <AdminFilterCell label="Estado" htmlFor="schedule-status-filter">
+        <AdminFilterCell
+          label="Estado"
+          htmlFor="schedule-status-filter"
+          className="v2-filter-cell-status"
+        >
           <select
             id="schedule-status-filter"
             value={statusFilter}

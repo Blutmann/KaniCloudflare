@@ -7853,3 +7853,34 @@ html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active)
   opacity: 0 !important;
   cursor: pointer !important;
 }
+
+/* Orden responsive de filtros en Mobile (< 768px) para Turnos y Horarios:
+ * - Modo 4 filtros: Fila 1 (Período | Barbero), Fila 2 (Fecha/Rango | Estado)
+ * - Modo 5 filtros (Rango personalizado en Turnos):
+ *   Fila 1 (Período | Barbero), Fila 2 (Fecha desde | Fecha hasta), Fila 3 (Estado 100%)
+ * En Desktop (>= 768px) se conserva el flujo horizontal en orden natural del DOM. */
+@media (max-width: 767px) {
+  :is(.v2-turnos-filter-panel, .v2-horarios-filter-panel) .v2-filter-cell-period {
+    order: 1 !important;
+  }
+
+  :is(.v2-turnos-filter-panel, .v2-horarios-filter-panel) .v2-filter-cell-barber {
+    order: 2 !important;
+  }
+
+  :is(.v2-turnos-filter-panel, .v2-horarios-filter-panel) .v2-filter-cell-date {
+    order: 3 !important;
+  }
+
+  :is(.v2-turnos-filter-panel, .v2-horarios-filter-panel) .v2-filter-cell-date-end {
+    order: 4 !important;
+  }
+
+  :is(.v2-turnos-filter-panel, .v2-horarios-filter-panel) .v2-filter-cell-status {
+    order: 5 !important;
+  }
+
+  .v2-turnos-filter-panel.is-custom-range .v2-filter-cell-status {
+    grid-column: 1 / -1 !important;
+  }
+}

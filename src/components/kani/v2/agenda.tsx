@@ -969,7 +969,11 @@ export function V2Appointments({
           ) : null
         }
       >
-        <AdminFilterCell label="Período" htmlFor="v2-appointments-period">
+        <AdminFilterCell
+          label="Período"
+          htmlFor="v2-appointments-period"
+          className="v2-filter-cell-period"
+        >
           <select
             id="v2-appointments-period"
             value={period}
@@ -991,6 +995,7 @@ export function V2Appointments({
                 : "Fecha"
           }
           htmlFor="v2-appointments-date"
+          className="v2-filter-cell-date"
         >
           <AdminFilterDateTrigger
             id="v2-appointments-date"
@@ -1005,7 +1010,11 @@ export function V2Appointments({
           />
         </AdminFilterCell>
         {period === "CUSTOM" && (
-          <AdminFilterCell label="Fecha hasta" htmlFor="v2-appointments-custom-end">
+          <AdminFilterCell
+            label="Fecha hasta"
+            htmlFor="v2-appointments-custom-end"
+            className="v2-filter-cell-date-end"
+          >
             <AdminFilterDateTrigger
               id="v2-appointments-custom-end"
               value={customEndDate}
@@ -1014,7 +1023,11 @@ export function V2Appointments({
             />
           </AdminFilterCell>
         )}
-        <AdminFilterCell label="Barbero" htmlFor="v2-appointments-barber">
+        <AdminFilterCell
+          label="Barbero"
+          htmlFor="v2-appointments-barber"
+          className="v2-filter-cell-barber"
+        >
           <select
             id="v2-appointments-barber"
             value={isStaffOperator(staff.profile.role) ? data.barberId : (staff.profile.barber_id ?? "")}
@@ -1032,7 +1045,11 @@ export function V2Appointments({
         <AdminFilterCell
           label="Estado"
           htmlFor="v2-appointments-status"
-          className={period === "CUSTOM" ? "v2-turnos-status-full" : undefined}
+          className={
+            period === "CUSTOM"
+              ? "v2-filter-cell-status v2-turnos-status-full"
+              : "v2-filter-cell-status"
+          }
         >
           <select
             id="v2-appointments-status"
