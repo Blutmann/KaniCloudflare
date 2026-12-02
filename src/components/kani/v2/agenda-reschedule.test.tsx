@@ -312,6 +312,8 @@ describe("V2Appointments — Reschedule modals & in-place flow", () => {
     await waitFor(() => {
       const liveRegion = dialog.querySelector('[aria-live="polite"]');
       expect(liveRegion).toHaveTextContent("Ese horario ya no está disponible");
+      const alertNode = within(dialog).getByRole("alert");
+      expect(alertNode).toHaveTextContent("Ese horario ya no está disponible");
     });
 
     // Automatically reloaded available slots and removed taken 16:00 slot
@@ -362,5 +364,181 @@ describe("V2Appointments — Reschedule modals & in-place flow", () => {
     } finally {
       window.matchMedia = originalMatchMedia;
     }
+  });
+
+  it("renders polished anatomy: pinned header/footer, scrollable body, clean summary, unified date trigger, aria-pressed, and logical tab order", async () => {
+    const futureDate = "2026-12-09";
+    mocks.appointments = [
+      makeAppt({
+        id: "apt-polish",
+        date: futureDate,
+        time: "15:00",
+        name: "Sebastián Alejandro Domínguez Villalobos",
+        serviceName: "Corte + barba",
+        barber: "Lautaro",
+      }),
+    ];
+
+    // 20 slots to verify many_slots scrolls inside the central body
+    const manySlots = Array.from({ length: 20 }, (_, idx) => {
+      const totalMinutes = 9 * 60 + idx * 30;
+      const hh = String(Math.floor(totalMinutes / 60)).padStart(2, "0");
+      const mm = String(totalMinutes % 60).padStart(2, "0");
+      return {
+        barber_id: "barber-lautaro",
+        slot_date: futureDate,
+        start_time: `${hh}:${mm}:00`,
+        is_exception: false,
+        compatible_services: ["Corte y barba"],
+      };
+    });
+    mocks.readAvailabilityStartsForRange.mockResolvedValue(manySlots);
+
+    render(<V2Appointments />);
+    fireEvent.change(screen.getByLabelText("Fecha"), { target: { value: futureDate } });
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar turno" }));
+
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Reprogramar turno" }));
+
+    // Pinned flex modal container
+    expect(dialog).toHaveClass("v2-reschedule-dialog", "flex", "flex-col", "overflow-hidden");
+
+    // Fixed header with icon-only ghost Volver and Cerrar
+    const backBtn = within(dialog).getByRole("button", { name: "Volver" });
+    const closeBtn = within(dialog).getByRole("button", { name: "Cerrar" });
+    expect(backBtn).toHaveClass("v2-reschedule-icon-btn");
+    expect(backBtn.textContent?.trim()).toBe("");
+    expect(closeBtn).toHaveClass("v2-reschedule-icon-btn");
+    expect(backBtn.closest(".v2-reschedule-header")).toHaveClass("shrink-0");
+
+    // Clean summary without inner box, with compact previous schedule and non-wrapping hs
+    const scrollBody = within(dialog).getByTestId("reschedule-scroll-body");
+    expect(scrollBody).toHaveClass("overflow-y-auto", "min-h-0", "flex-1");
+    expect(dialog.querySelector(".v2-cancel-appointment-summary")).toBeNull();
+    expect(
+      within(scrollBody).getByText("Sebastián Alejandro Domínguez Villalobos"),
+    ).toBeInTheDocument();
+    expect(within(scrollBody).getByText("Corte y barba · Lautaro")).toBeInTheDocument();
+    expect(within(scrollBody).getByText(/Anterior: Mié 9 de dic ·/)).toBeInTheDocument();
+    const hsSpan = within(scrollBody).getByText("15:00 hs");
+    expect(hsSpan).toHaveClass("whitespace-nowrap");
+
+    // Unified date field showing long readable date with no duplicated date label below
+    expect(within(scrollBody).getByText("9 de diciembre de 2026")).toBeInTheDocument();
+    expect(within(scrollBody).getByText("Horarios disponibles · Lautaro")).toBeInTheDocument();
+
+    // Many slots rendered inside scrollable body with responsive 3/4-col grid
+    const firstSlot = await within(scrollBody).findByRole("button", { name: "09:00" });
+    const secondSlot = within(scrollBody).getByRole("button", { name: "09:30" });
+    const slotsGrid = firstSlot.parentElement;
+    expect(slotsGrid).toHaveClass("grid-cols-3", "sm:grid-cols-4", "gap-2");
+    expect(within(scrollBody).getAllByRole("button").length).toBeGreaterThanOrEqual(19);
+
+    // aria-pressed toggling
+    expect(firstSlot).toHaveAttribute("aria-pressed", "false");
+    expect(secondSlot).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(firstSlot);
+    expect(firstSlot).toHaveAttribute("aria-pressed", "true");
+    expect(secondSlot).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(secondSlot);
+    expect(firstSlot).toHaveAttribute("aria-pressed", "false");
+    expect(secondSlot).toHaveAttribute("aria-pressed", "true");
+
+    // Pinned footer with CTA outside scroll body
+    const confirmBtn = within(dialog).getByRole("button", { name: "Confirmar reprogramación" });
+    expect(scrollBody.contains(confirmBtn)).toBe(false);
+    expect(confirmBtn.closest(".v2-reschedule-footer")).toHaveClass("shrink-0");
+
+    // Logical Tab order: Volver -> Cerrar -> Nueva fecha -> Horarios -> Confirmar
+    const tabbables = Array.from(
+      dialog.querySelectorAll<HTMLElement>("button:not([disabled]), input:not([disabled])"),
+    );
+    const backIdx = tabbables.indexOf(backBtn);
+    const closeIdx = tabbables.indexOf(closeBtn);
+    const dateIdx = tabbables.indexOf(within(dialog).getByLabelText("Nueva fecha"));
+    const slotIdx = tabbables.indexOf(firstSlot);
+    const confirmIdx = tabbables.indexOf(confirmBtn);
+    expect(backIdx).toBeGreaterThanOrEqual(0);
+    expect(backIdx).toBeLessThan(closeIdx);
+    expect(closeIdx).toBeLessThan(dateIdx);
+    expect(dateIdx).toBeLessThan(slotIdx);
+    expect(slotIdx).toBeLessThan(confirmIdx);
+  });
+
+  it("shows empty_slots state when a date has no available times and locks controls during submitting", async () => {
+    const futureDate = nextWeekdayAfter(businessDateToday(), 2);
+    const emptyDate = nextWeekdayAfter(businessDateToday(), 4);
+    mocks.appointments = [makeAppt({ id: "apt-states", date: futureDate, time: "11:00" })];
+
+    mocks.readAvailabilityStartsForRange
+      .mockResolvedValueOnce([]) // initial empty
+      .mockResolvedValueOnce([
+        {
+          barber_id: "barber-lautaro",
+          slot_date: emptyDate,
+          start_time: "16:30:00",
+          is_exception: false,
+          compatible_services: ["Corte de cabello"],
+        },
+      ]);
+
+    let resolveSubmit: ((val: unknown) => void) | undefined;
+    mocks.rescheduleAppointment.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveSubmit = resolve;
+        }),
+    );
+
+    render(<V2Appointments />);
+    fireEvent.change(screen.getByLabelText("Fecha"), { target: { value: futureDate } });
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar turno" }));
+    const dialog = screen.getByRole("dialog");
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Reprogramar turno" }));
+
+    // Empty state
+    const emptyBox = await within(dialog).findByTestId("reschedule-slots-empty");
+    expect(emptyBox).toHaveTextContent("No hay horarios disponibles para esta fecha");
+    expect(within(dialog).getByRole("button", { name: "Confirmar reprogramación" })).toBeDisabled();
+
+    // Switch to date with available slot and submit
+    fireEvent.change(within(dialog).getByLabelText("Nueva fecha"), {
+      target: { value: emptyDate },
+    });
+    const slotBtn = await within(dialog).findByRole("button", { name: "16:30" });
+    fireEvent.click(slotBtn);
+
+    const confirmBtn = within(dialog).getByRole("button", { name: "Confirmar reprogramación" });
+    fireEvent.click(confirmBtn);
+
+    // Submitting state locks CTA, Volver, Cerrar and prevents double submit
+    await waitFor(() => {
+      expect(within(dialog).getByRole("button", { name: "Reprogramando…" })).toBeDisabled();
+    });
+    expect(within(dialog).getByRole("button", { name: "Volver" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Cerrar" })).toBeDisabled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Reprogramando…" }));
+    expect(mocks.rescheduleAppointment).toHaveBeenCalledTimes(1);
+
+    resolveSubmit?.({
+      ok: true,
+      appointmentId: "apt-states",
+      barberId: "barber-lautaro",
+      barberName: "Lautaro",
+      previousBookingDate: futureDate,
+      previousStartTime: "11:00",
+      newBookingDate: emptyDate,
+      newStartTime: "16:30",
+      newEndTime: "17:15",
+      rescheduleCount: 1,
+      rescheduledAt: new Date().toISOString(),
+      warnings: [],
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
   });
 });

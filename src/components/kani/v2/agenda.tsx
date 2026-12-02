@@ -72,6 +72,54 @@ function capitalizeFirst(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+const SHORT_WEEKDAYS_ES = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"] as const;
+const SHORT_MONTHS_ES = [
+  "ene",
+  "feb",
+  "mar",
+  "abr",
+  "may",
+  "jun",
+  "jul",
+  "ago",
+  "sep",
+  "oct",
+  "nov",
+  "dic",
+] as const;
+const LONG_MONTHS_ES = [
+  "enero",
+  "febrero",
+  "marzo",
+  "abril",
+  "mayo",
+  "junio",
+  "julio",
+  "agosto",
+  "septiembre",
+  "octubre",
+  "noviembre",
+  "diciembre",
+] as const;
+
+function formatRescheduleShortDate(isoDate: string): string {
+  const parsed = parseDate(isoDate);
+  if (Number.isNaN(parsed.getTime())) return isoDate;
+  const weekday = SHORT_WEEKDAYS_ES[parsed.getDay()] ?? "";
+  const day = parsed.getDate();
+  const month = SHORT_MONTHS_ES[parsed.getMonth()] ?? "";
+  return `${weekday} ${day} de ${month}`;
+}
+
+function formatRescheduleLongDate(isoDate: string): string {
+  const parsed = parseDate(isoDate);
+  if (Number.isNaN(parsed.getTime())) return isoDate;
+  const day = parsed.getDate();
+  const month = LONG_MONTHS_ES[parsed.getMonth()] ?? "";
+  const year = parsed.getFullYear();
+  return `${day} de ${month} de ${year}`;
+}
+
 export function V2Home({
   basePath = "/panel-administracion",
 }: { basePath?: "/panel-administracion" | "/panel-administracion-old" | "/admin-liquid" } = {}) {
@@ -1534,7 +1582,31 @@ export function V2Appointments({
           }
         }}
       >
-        <DialogContent className="v2-dialog max-w-[calc(100vw-24px)] max-h-[calc(100dvh-32px)] overflow-y-auto" transitionMode="container-transform">
+        <DialogContent
+          showCloseButton={action?.step !== "RESCHEDULE"}
+          closeLabel="Cerrar"
+          className={
+            action?.step === "RESCHEDULE"
+              ? "v2-dialog v2-reschedule-dialog max-w-[calc(100vw-24px)] flex flex-col overflow-hidden"
+              : "v2-dialog max-w-[calc(100vw-24px)] max-h-[calc(100dvh-32px)] overflow-y-auto"
+          }
+          transitionMode="container-transform"
+          onEscapeKeyDown={(event) => {
+            if (busy) {
+              event.preventDefault();
+            }
+          }}
+          onPointerDownOutside={(event) => {
+            if (busy) {
+              event.preventDefault();
+            }
+          }}
+          onInteractOutside={(event) => {
+            if (busy) {
+              event.preventDefault();
+            }
+          }}
+        >
           {action && (() => {
             const appt = action.appointment;
             const isRecurring = Boolean(appt.recurringRuleId);
@@ -1544,138 +1616,179 @@ export function V2Appointments({
 
             if (isRescheduleStep) {
               const isSundaySelected = Boolean(rescheduleDate) && parseDate(rescheduleDate).getDay() === 0;
+              const closeRescheduleDialog = () => {
+                if (busy) return;
+                setAction(null);
+                setRescheduleTime("");
+                setRescheduleSlots([]);
+                setRescheduleFeedback(null);
+              };
+
               return (
                 <>
-                  <div className="v2-reschedule-header">
+                  {/* Header fijo: Volver -> Título -> Cerrar (orden lógico de Tab) */}
+                  <div className="v2-reschedule-header shrink-0">
                     <button
                       type="button"
-                      className="v2-reschedule-back-btn"
+                      className="v2-reschedule-icon-btn"
+                      aria-label="Volver"
                       disabled={busy}
                       onClick={() => {
                         setRescheduleFeedback(null);
                         setAction({ ...action, step: "MENU" });
                       }}
                     >
-                      <ArrowLeft size={15} aria-hidden="true" />
-                      <span>Volver</span>
+                      <ArrowLeft size={18} aria-hidden="true" />
                     </button>
-                    <DialogTitle className="m-0">Reprogramar turno</DialogTitle>
+                    <DialogTitle className="v2-reschedule-title m-0">Reprogramar turno</DialogTitle>
+                    <button
+                      type="button"
+                      className="v2-reschedule-icon-btn"
+                      aria-label="Cerrar"
+                      disabled={busy}
+                      onClick={closeRescheduleDialog}
+                    >
+                      <X size={18} aria-hidden="true" />
+                    </button>
                   </div>
                   <DialogDescription className="sr-only">
                     Elegí una nueva fecha y horario disponible para reprogramar este turno con el mismo barbero y servicio.
                   </DialogDescription>
 
-                  {/* Mini-resumen del turno actual */}
-                  <div className="v2-cancel-appointment-summary flex flex-col gap-1 rounded-lg border border-border/60 bg-muted/30 px-3 py-2.5 text-sm">
-                    <strong className="font-semibold text-foreground">{appt.name}</strong>
-                    <span className="text-muted-foreground">
-                      {formatServiceName(appt.serviceName)} · {appt.barber}
-                    </span>
-                    <span className="text-muted-foreground">
-                      Horario anterior:{" "}
-                      {appt.date
-                        ? `${capitalizeFirst(dateLabel(appt.date).replace(",", ""))} · `
-                        : ""}
-                      {appt.time} hs.
-                    </span>
-                  </div>
-
-                  {/* Selector de nueva fecha */}
-                  <div className="v2-reschedule-date-field">
-                    <label htmlFor="v2-reschedule-date">Nueva fecha</label>
-                    <input
-                      id="v2-reschedule-date"
-                      type="date"
-                      className="v2-reschedule-date-input"
-                      min={today}
-                      value={rescheduleDate}
-                      disabled={busy}
-                      onChange={(e) => handleRescheduleDateChange(e.target.value)}
-                    />
-                    {rescheduleDate && (
-                      <span className="text-xs text-muted-foreground">
-                        {capitalizeFirst(dateLabel(rescheduleDate))}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Grilla de horarios disponibles reales del mismo barbero y servicio */}
-                  <div className="flex flex-col gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      Horarios disponibles · {appt.barber}
-                    </span>
-                    {rescheduleSlotsLoading ? (
-                      <div
-                        className="v2-reschedule-slots-grid"
-                        aria-label="Cargando horarios disponibles"
-                        aria-busy="true"
-                        data-testid="reschedule-slots-loading"
-                      >
-                        {Array.from({ length: 8 }).map((_, idx) => (
-                          <div key={idx} className="v2-reschedule-slot-skeleton" />
-                        ))}
-                      </div>
-                    ) : rescheduleSlots.length > 0 ? (
-                      <div
-                        className="v2-reschedule-slots-grid"
-                        role="group"
-                        aria-label="Horarios disponibles para reprogramar"
-                      >
-                        {rescheduleSlots.map((slot) => {
-                          const selected = rescheduleTime === slot;
-                          return (
-                            <button
-                              key={slot}
-                              type="button"
-                              className={`v2-reschedule-slot-btn${selected ? " is-selected" : ""}`}
-                              aria-pressed={selected}
-                              disabled={busy}
-                              onClick={() => {
-                                setRescheduleTime(slot);
-                                setRescheduleFeedback(null);
-                              }}
-                            >
-                              {slot}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <div className="v2-reschedule-empty">
-                        {isSundaySelected
-                          ? "El estudio permanece cerrado los domingos. Elegí otro día."
-                          : `No hay horarios disponibles para ${appt.barber} en esta fecha. Probá con otro día.`}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Región aria-live para conflictos de slot o errores */}
-                  <div aria-live="polite" aria-atomic="true">
-                    {rescheduleFeedback && (
-                      <div
-                        role={rescheduleFeedback.kind === "error" ? "alert" : "status"}
-                        className={`v2-reschedule-feedback${rescheduleFeedback.kind === "slot_conflict" ? " is-conflict" : ""}`}
-                      >
-                        {rescheduleFeedback.message}
-                      </div>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    className="v2-primary w-full"
-                    disabled={!rescheduleTime || busy || rescheduleSlotsLoading}
-                    onClick={() => void confirmRescheduleAppointment()}
+                  {/* Cuerpo central scrolleable */}
+                  <div
+                    className="v2-reschedule-body overflow-y-auto min-h-0 flex-1"
+                    data-testid="reschedule-scroll-body"
                   >
-                    {busy ? (
-                      <>
-                        <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-                        <span>Reprogramando…</span>
-                      </>
-                    ) : (
-                      "Confirmar reprogramación"
-                    )}
-                  </button>
+                    {/* Resumen limpio sin caja interna (solo divisor inferior sutil) */}
+                    <div className="v2-reschedule-summary border-b">
+                      <strong className="v2-reschedule-summary-client font-semibold text-foreground">
+                        {appt.name}
+                      </strong>
+                      <span className="v2-reschedule-summary-meta">
+                        {formatServiceName(appt.serviceName)} · {appt.barber}
+                      </span>
+                      <span className="v2-reschedule-summary-prev">
+                        Anterior:{" "}
+                        {appt.date ? `${formatRescheduleShortDate(appt.date)} · ` : ""}
+                        <span className="whitespace-nowrap">{appt.time} hs</span>
+                      </span>
+                    </div>
+
+                    {/* Campo Nueva fecha unificado */}
+                    <div className="v2-reschedule-field">
+                      <label htmlFor="v2-reschedule-date" className="v2-reschedule-label text-xs font-medium">
+                        Nueva fecha
+                      </label>
+                      <div className={`v2-reschedule-date-trigger${busy ? " is-disabled" : ""}`}>
+                        <span className="v2-reschedule-date-display">
+                          {rescheduleDate ? formatRescheduleLongDate(rescheduleDate) : "Seleccionar fecha"}
+                        </span>
+                        <CalendarDays size={16} className="v2-reschedule-date-icon" aria-hidden="true" />
+                        <input
+                          id="v2-reschedule-date"
+                          type="date"
+                          className="v2-reschedule-date-native"
+                          min={today}
+                          value={rescheduleDate}
+                          disabled={busy}
+                          onClick={(e) => {
+                            try {
+                              (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
+                            } catch {
+                              // Fallback al comportamiento nativo del navegador
+                            }
+                          }}
+                          onChange={(e) => handleRescheduleDateChange(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Grilla de horarios disponibles reales del mismo barbero y servicio */}
+                    <div className="v2-reschedule-field">
+                      <span className="v2-reschedule-label text-xs font-medium">
+                        Horarios disponibles · {appt.barber}
+                      </span>
+                      {rescheduleSlotsLoading ? (
+                        <div
+                          className="v2-reschedule-slots-grid grid grid-cols-3 sm:grid-cols-4 gap-2"
+                          aria-label="Cargando horarios disponibles"
+                          aria-busy="true"
+                          data-testid="reschedule-slots-loading"
+                        >
+                          {Array.from({ length: 8 }).map((_, idx) => (
+                            <div key={idx} className="v2-reschedule-slot-skeleton" />
+                          ))}
+                        </div>
+                      ) : rescheduleSlots.length > 0 ? (
+                        <div
+                          className="v2-reschedule-slots-grid grid grid-cols-3 sm:grid-cols-4 gap-2"
+                          role="group"
+                          aria-label="Horarios disponibles para reprogramar"
+                        >
+                          {rescheduleSlots.map((slot) => {
+                            const selected = rescheduleTime === slot;
+                            return (
+                              <button
+                                key={slot}
+                                type="button"
+                                className={`v2-reschedule-slot-btn${selected ? " is-selected" : ""}`}
+                                aria-pressed={selected}
+                                disabled={busy}
+                                onClick={() => {
+                                  setRescheduleTime(slot);
+                                  setRescheduleFeedback(null);
+                                }}
+                              >
+                                {slot}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className="v2-reschedule-empty" data-testid="reschedule-slots-empty">
+                          <p className="v2-reschedule-empty-title">
+                            No hay horarios disponibles para esta fecha
+                          </p>
+                          <p className="v2-reschedule-empty-hint">
+                            {isSundaySelected
+                              ? "El estudio permanece cerrado los domingos. Elegí otro día."
+                              : "Elegí otro día para ver horarios libres."}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Footer fijo con feedback aria-live y CTA siempre visible */}
+                  <div className="v2-reschedule-footer shrink-0">
+                    <div aria-live="polite" aria-atomic="true">
+                      {rescheduleFeedback && (
+                        <div
+                          role="alert"
+                          className={`v2-reschedule-feedback${rescheduleFeedback.kind === "slot_conflict" ? " is-conflict" : ""}`}
+                        >
+                          {rescheduleFeedback.message}
+                        </div>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      className="v2-primary v2-reschedule-submit-btn w-full"
+                      disabled={!rescheduleTime || busy || rescheduleSlotsLoading}
+                      onClick={() => void confirmRescheduleAppointment()}
+                    >
+                      {busy ? (
+                        <>
+                          <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                          <span>Reprogramando…</span>
+                        </>
+                      ) : (
+                        "Confirmar reprogramación"
+                      )}
+                    </button>
+                  </div>
                 </>
               );
             }
