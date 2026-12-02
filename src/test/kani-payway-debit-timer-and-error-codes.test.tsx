@@ -164,7 +164,13 @@ describe('Payway Debit/Maestro/Amex selection, synced 7m timer, and visible erro
     expect(submitBtn).toBeDisabled();
     expect(screen.getByText(/Elegí si tu tarjeta es Crédito \/ Prepaga o Débito.*PW-FORM-TYPE/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Débito' }));
+    const debitBtn = screen.getByRole('button', { name: 'Débito' });
+    const creditBtn = screen.getByRole('button', { name: 'Crédito / Prepaga' });
+    fireEvent.click(debitBtn);
+    expect(debitBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(creditBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(debitBtn.querySelector('svg')).not.toBeNull();
+    expect(creditBtn.querySelector('svg')).toBeNull();
     const hiddenMethod = document.querySelector('input[name="paymentMethod"]') as HTMLInputElement;
     expect(hiddenMethod.value).toBe('31');
     expect(submitBtn).not.toBeDisabled();
@@ -320,6 +326,8 @@ describe('Payway Debit/Maestro/Amex selection, synced 7m timer, and visible erro
       fireEvent.submit(panRetry.closest('form')!);
     });
     expect(await screen.findByText('PW-PAY-PARAM-PAYMENT_METHOD_ID')).toBeInTheDocument();
+    expect(screen.getByText(/El tipo de tarjeta seleccionado.*no coincide con tu plástico/i)).toBeInTheDocument();
+    expect(screen.getByText(/probá seleccionando «Débito»/i)).toBeInTheDocument();
   });
 
   it('preserves non-CVV card fields on tokenization error while clearing only CVV, and shows guidance tip after 2 consecutive rejections', async () => {
