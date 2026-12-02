@@ -554,6 +554,9 @@ describe("V2Appointments — Reschedule modals & in-place flow", () => {
       "utf8",
     );
 
+    // 0. Roomier pinned modal max-height for full days
+    expect(v2Css).toContain("max-height: min(88dvh, 700px) !important;");
+
     // 1. Invisible native date input overlay including WebKit/Safari pseudo-elements
     expect(v2Css).toContain('input[type="date"].v2-reschedule-date-native');
     expect(v2Css).toContain("::-webkit-date-and-time-value");

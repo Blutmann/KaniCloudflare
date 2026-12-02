@@ -7340,7 +7340,7 @@ html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active)
   display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
-  max-height: min(85dvh, 560px) !important;
+  max-height: min(88dvh, 700px) !important;
   padding: 0 !important;
   gap: 0 !important;
 }
