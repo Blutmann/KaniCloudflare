@@ -5,6 +5,8 @@ export const DEFAULT_PONTIUN_CLIENT_CONFIRMED_V2_TEMPLATE_NAME = "kani_cliente_t
 export const DEFAULT_PONTIUN_BARBER_CONFIRMED_TEMPLATE_NAME = "kani_barbero_turno_confirmado";
 export const DEFAULT_PONTIUN_CLIENT_CANCELLED_TEMPLATE_NAME = "kani_cliente_turno_cancelado";
 export const DEFAULT_PONTIUN_BARBER_CANCELLED_TEMPLATE_NAME = "kani_barbero_turno_cancelado";
+export const DEFAULT_PONTIUN_CLIENT_RESCHEDULED_TEMPLATE_NAME = "kani_cliente_turno_reprogramado";
+export const DEFAULT_PONTIUN_BARBER_RESCHEDULED_TEMPLATE_NAME = "kani_barbero_turno_reprogramado";
 export const DEFAULT_PONTIUN_CLIENT_RECURRING_CREATED_TEMPLATE_NAME = "kani_cliente_turno_fijo_creado";
 export const DEFAULT_PONTIUN_BARBER_RECURRING_CREATED_TEMPLATE_NAME = "kani_barbero_turno_fijo_creado";
 export const DEFAULT_PONTIUN_CLIENT_RECURRING_CANCELLED_TEMPLATE_NAME = "kani_cliente_turno_fijo_cancelado";
@@ -57,6 +59,34 @@ export type PontiunBarberCancellationPayload = {
   clientName: string;
   bookingDate?: string | null;
   startTime?: string | null;
+  clientWhatsApp?: string | null;
+  clientEmail?: string | null;
+  idempotencySuffix?: string | null;
+};
+
+export type PontiunClientRescheduledPayload = {
+  appointmentId: string;
+  clientName: string;
+  clientPhone?: string | null;
+  previousBookingDate?: string | null;
+  previousStartTime?: string | null;
+  newBookingDate?: string | null;
+  newStartTime?: string | null;
+  serviceName?: string | null;
+  barberName?: string | null;
+  idempotencySuffix?: string | null;
+};
+
+export type PontiunBarberRescheduledPayload = {
+  appointmentId: string;
+  barberName?: string | null;
+  barberPhone?: string | null;
+  clientName: string;
+  previousBookingDate?: string | null;
+  previousStartTime?: string | null;
+  newBookingDate?: string | null;
+  newStartTime?: string | null;
+  serviceName?: string | null;
   clientWhatsApp?: string | null;
   clientEmail?: string | null;
   idempotencySuffix?: string | null;
@@ -1146,6 +1176,108 @@ export async function sendPontiunBarberAppointmentCancellation(
       params.idempotencySuffix,
     ),
     logContext: "cancelación al barbero",
+  });
+}
+
+/**
+ * Envía el WhatsApp de reprogramación de turno al CLIENTE (7 parámetros).
+ * Plantilla por defecto: kani_cliente_turno_reprogramado (es_AR)
+ * Orden de variables:
+ *   1: Cliente, 2: Fecha anterior DD/MM/YYYY, 3: Horario anterior HH:MM,
+ *   4: Nueva fecha DD/MM/YYYY, 5: Nuevo horario HH:MM,
+ *   6: Servicio normalizado, 7: Barbero
+ */
+export async function sendPontiunClientAppointmentRescheduled(
+  params: PontiunClientRescheduledPayload,
+): Promise<PontiunSendResult> {
+  const barberName = params.barberName?.trim();
+  if (!barberName) {
+    return {
+      success: false,
+      error: "BARBER_MISSING",
+      retryable: false,
+      attempts: 0,
+    };
+  }
+
+  const templateName =
+    getPontiunRuntimeEnv("PONTIUN_CLIENT_RESCHEDULED_TEMPLATE_NAME") ??
+    DEFAULT_PONTIUN_CLIENT_RESCHEDULED_TEMPLATE_NAME;
+
+  const newDateKey = (params.newBookingDate ?? "").trim();
+  const newTimeKey = formatPontiunStartTime(params.newStartTime).replace(":", "");
+
+  return sendPontiunTemplateMessage({
+    appointmentId: params.appointmentId,
+    recipientPhone: params.clientPhone,
+    templateName,
+    templateLanguage: DEFAULT_PONTIUN_TEMPLATE_LANGUAGE,
+    parameters: [
+      params.clientName?.trim() || "Cliente",
+      formatPontiunBookingDate(params.previousBookingDate),
+      formatPontiunStartTime(params.previousStartTime),
+      formatPontiunBookingDate(params.newBookingDate),
+      formatPontiunStartTime(params.newStartTime),
+      normalizePontiunServiceName(params.serviceName),
+      barberName,
+    ],
+    idempotencyKey: buildPontiunIdempotencyKey(
+      `kani-appointment-${params.appointmentId}-rescheduled-${newDateKey}-${newTimeKey}-client`,
+      params.idempotencySuffix,
+    ),
+    logContext: "reprogramación al cliente",
+  });
+}
+
+/**
+ * Envía el WhatsApp de reprogramación de turno al BARBERO asignado (9 parámetros).
+ * Plantilla por defecto: kani_barbero_turno_reprogramado (es_AR)
+ * Orden de variables:
+ *   1: Barbero, 2: Cliente, 3: Fecha anterior DD/MM/YYYY, 4: Horario anterior HH:MM,
+ *   5: Nueva fecha DD/MM/YYYY, 6: Nuevo horario HH:MM,
+ *   7: Servicio normalizado, 8: WhatsApp cliente, 9: Email cliente
+ */
+export async function sendPontiunBarberAppointmentRescheduled(
+  params: PontiunBarberRescheduledPayload,
+): Promise<PontiunSendResult> {
+  const barberName = params.barberName?.trim();
+  if (!barberName) {
+    return {
+      success: false,
+      error: "BARBER_MISSING",
+      retryable: false,
+      attempts: 0,
+    };
+  }
+
+  const templateName =
+    getPontiunRuntimeEnv("PONTIUN_BARBER_RESCHEDULED_TEMPLATE_NAME") ??
+    DEFAULT_PONTIUN_BARBER_RESCHEDULED_TEMPLATE_NAME;
+
+  const newDateKey = (params.newBookingDate ?? "").trim();
+  const newTimeKey = formatPontiunStartTime(params.newStartTime).replace(":", "");
+
+  return sendPontiunTemplateMessage({
+    appointmentId: params.appointmentId,
+    recipientPhone: params.barberPhone,
+    templateName,
+    templateLanguage: DEFAULT_PONTIUN_TEMPLATE_LANGUAGE,
+    parameters: [
+      barberName,
+      params.clientName?.trim() || "Cliente",
+      formatPontiunBookingDate(params.previousBookingDate),
+      formatPontiunStartTime(params.previousStartTime),
+      formatPontiunBookingDate(params.newBookingDate),
+      formatPontiunStartTime(params.newStartTime),
+      normalizePontiunServiceName(params.serviceName),
+      params.clientWhatsApp?.trim() || "No informado",
+      params.clientEmail?.trim() || "No informado",
+    ],
+    idempotencyKey: buildPontiunIdempotencyKey(
+      `kani-appointment-${params.appointmentId}-rescheduled-${newDateKey}-${newTimeKey}-barber`,
+      params.idempotencySuffix,
+    ),
+    logContext: "reprogramación al barbero",
   });
 }
 

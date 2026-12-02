@@ -150,6 +150,10 @@ export type Database = {
           balance_paid?: boolean
           no_show_decision?: "RETAIN" | "WAIVE" | "REFUND" | null
           no_show_refund_amount_ars?: number
+          rescheduled_at?: string | null
+          previous_booking_date?: string | null
+          previous_start_time?: string | null
+          reschedule_count?: number
         }
         Insert: {
           id?: string
@@ -175,6 +179,10 @@ export type Database = {
           balance_paid?: boolean
           no_show_decision?: "RETAIN" | "WAIVE" | "REFUND" | null
           no_show_refund_amount_ars?: number
+          rescheduled_at?: string | null
+          previous_booking_date?: string | null
+          previous_start_time?: string | null
+          reschedule_count?: number
         }
         Update: {
           id?: string
@@ -200,6 +208,10 @@ export type Database = {
           balance_paid?: boolean
           no_show_decision?: "RETAIN" | "WAIVE" | "REFUND" | null
           no_show_refund_amount_ars?: number
+          rescheduled_at?: string | null
+          previous_booking_date?: string | null
+          previous_start_time?: string | null
+          reschedule_count?: number
         }
         Relationships: []
       }
@@ -284,7 +296,7 @@ export type Database = {
       admin_activity_notifications: {
         Row: {
           id: string
-          event_type: "AVAILABILITY_UNAVAILABLE" | "AVAILABILITY_AVAILABLE" | "APPOINTMENT_REQUESTED" | "APPOINTMENT_CONFIRMED" | "APPOINTMENT_CANCELLED"
+          event_type: "AVAILABILITY_UNAVAILABLE" | "AVAILABILITY_AVAILABLE" | "APPOINTMENT_REQUESTED" | "APPOINTMENT_CONFIRMED" | "APPOINTMENT_CANCELLED" | "APPOINTMENT_RESCHEDULED"
           actor_user_id: string | null
           actor_display_name: string
           barber_id: string | null
@@ -296,10 +308,12 @@ export type Database = {
           event_time: string | null
           created_at: string
           read_at: string | null
+          previous_event_date?: string | null
+          previous_event_time?: string | null
         }
         Insert: {
           id?: string
-          event_type: "AVAILABILITY_UNAVAILABLE" | "AVAILABILITY_AVAILABLE" | "APPOINTMENT_REQUESTED" | "APPOINTMENT_CONFIRMED" | "APPOINTMENT_CANCELLED"
+          event_type: "AVAILABILITY_UNAVAILABLE" | "AVAILABILITY_AVAILABLE" | "APPOINTMENT_REQUESTED" | "APPOINTMENT_CONFIRMED" | "APPOINTMENT_CANCELLED" | "APPOINTMENT_RESCHEDULED"
           actor_user_id?: string | null
           actor_display_name: string
           barber_id?: string | null
@@ -311,10 +325,12 @@ export type Database = {
           event_time?: string | null
           created_at?: string
           read_at?: string | null
+          previous_event_date?: string | null
+          previous_event_time?: string | null
         }
         Update: {
           id?: string
-          event_type?: "AVAILABILITY_UNAVAILABLE" | "AVAILABILITY_AVAILABLE" | "APPOINTMENT_REQUESTED" | "APPOINTMENT_CONFIRMED" | "APPOINTMENT_CANCELLED"
+          event_type?: "AVAILABILITY_UNAVAILABLE" | "AVAILABILITY_AVAILABLE" | "APPOINTMENT_REQUESTED" | "APPOINTMENT_CONFIRMED" | "APPOINTMENT_CANCELLED" | "APPOINTMENT_RESCHEDULED"
           actor_user_id?: string | null
           actor_display_name?: string
           barber_id?: string | null
@@ -326,6 +342,8 @@ export type Database = {
           event_time?: string | null
           created_at?: string
           read_at?: string | null
+          previous_event_date?: string | null
+          previous_event_time?: string | null
         }
         Relationships: []
       }
@@ -918,12 +936,37 @@ export type Database = {
           appointment_id: string | null
         }[]
       }
+      reschedule_appointment_by_staff: {
+        Args: {
+          p_appointment_id: string
+          p_new_booking_date: string
+          p_new_start_time: string
+        }
+        Returns: {
+          appointment_id: string
+          barber_id: string
+          barber_name: string
+          client_name: string
+          client_phone: string | null
+          client_email: string | null
+          service_name: string
+          service_duration_minutes: number
+          previous_booking_date: string
+          previous_start_time: string
+          booking_date: string
+          start_time: string
+          end_time: string
+          reschedule_count: number
+          rescheduled_at: string
+          notification_claim_token: string | null
+        }[]
+      }
     }
     Enums: {
       appointment_status: "PENDING" | "CONFIRMED" | "CANCELLED" | "COMPLETED" | "NO_SHOW"
-      notification_type: "NEW_REQUEST" | "CONFIRMED" | "CANCELLED"
+      notification_type: "NEW_REQUEST" | "CONFIRMED" | "CANCELLED" | "RESCHEDULED"
       notification_delivery_status: "PENDING" | "SENDING" | "SENT" | "FAILED"
-      admin_activity_event_type: "AVAILABILITY_UNAVAILABLE" | "AVAILABILITY_AVAILABLE" | "APPOINTMENT_REQUESTED" | "APPOINTMENT_CONFIRMED" | "APPOINTMENT_CANCELLED"
+      admin_activity_event_type: "AVAILABILITY_UNAVAILABLE" | "AVAILABILITY_AVAILABLE" | "APPOINTMENT_REQUESTED" | "APPOINTMENT_CONFIRMED" | "APPOINTMENT_CANCELLED" | "APPOINTMENT_RESCHEDULED"
     }
     CompositeTypes: {
       [_ in never]: never

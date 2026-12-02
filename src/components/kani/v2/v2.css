@@ -7301,3 +7301,174 @@ html[data-theme="dark"] .kani-v2-toast.is-error .kani-v2-toast-icon,
   color: var(--muted-foreground);
   white-space: nowrap;
 }
+
+/* ==========================================================================
+   Reprogramación de turnos desde Agenda (Modales Gestionar / Cerrar pasado)
+   ========================================================================== */
+.v2-modal-subtitle-compact {
+  line-height: 1.35 !important;
+  font-size: 13.5px;
+}
+
+.v2-reschedule-row-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.v2-reschedule-row-pair > button {
+  width: 100%;
+  min-width: 0;
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+
+.v2-reschedule-neutral-btn {
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--gold) 12%, var(--v2-inset));
+  border-color: color-mix(in srgb, var(--gold) 38%, var(--border));
+}
+
+.v2-reschedule-neutral-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--gold) 20%, var(--v2-inset));
+  border-color: var(--gold);
+}
+
+.v2-reschedule-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 36px;
+}
+
+.v2-reschedule-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  background: var(--v2-inset);
+  color: var(--foreground);
+  font-size: 12.5px !important;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.16s, border-color 0.16s;
+}
+
+.v2-reschedule-back-btn:hover:not(:disabled) {
+  border-color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 10%, var(--v2-inset));
+}
+
+.v2-reschedule-date-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.v2-reschedule-date-field label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.v2-reschedule-date-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  background: var(--v2-inset);
+  color: var(--foreground);
+  font-size: 14px;
+}
+
+.v2-reschedule-slots-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 480px) {
+  .v2-reschedule-slots-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.v2-reschedule-slot-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 8px 6px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  background: var(--v2-inset);
+  color: var(--foreground);
+  font-size: 13px !important;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.v2-reschedule-slot-btn:hover:not(:disabled) {
+  border-color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 10%, var(--v2-inset));
+}
+
+.v2-reschedule-slot-btn.is-selected {
+  background: var(--button-primary-bg);
+  color: var(--button-primary-text);
+  border-color: var(--button-primary-border);
+  font-weight: 600;
+}
+
+.v2-reschedule-slot-skeleton {
+  height: 42px;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+  animation: v2-reschedule-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes v2-reschedule-pulse {
+  0%, 100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+.v2-reschedule-feedback {
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.1);
+  color: #ef4444;
+  font-size: 12.5px;
+  line-height: 1.45 !important;
+}
+
+.v2-reschedule-feedback.is-conflict {
+  border-color: rgba(234, 179, 8, 0.45);
+  background: rgba(234, 179, 8, 0.12);
+  color: var(--foreground);
+}
+
+.v2-reschedule-empty {
+  padding: 14px 12px;
+  border-radius: var(--radius-control);
+  border: 1px dashed var(--border);
+  background: var(--v2-inset);
+  color: var(--muted-foreground);
+  font-size: 13px;
+  text-align: center;
+  line-height: 1.45 !important;
+}

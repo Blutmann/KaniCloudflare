@@ -510,3 +510,129 @@ export async function deleteAllAdminActivityNotificationsGlobal(knownIds: string
 export function notifyActivityChanged() {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('kani-activity-changed'));
 }
+
+function formatShortActivityDate(isoDate?: string | null): string {
+  const raw = (isoDate ?? '').trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  if (!match) return raw || '--/--';
+  return `${match[3]}/${match[2]}`;
+}
+
+/**
+ * Formatea el mensaje visible en el feed/campanita de actividad de la Agenda
+ * para cualquier evento (`APPOINTMENT_CONFIRMED`, `APPOINTMENT_CANCELLED`,
+ * `APPOINTMENT_RESCHEDULED`, disponibilidad, etc.).
+ */
+export function formatAdminActivityMessage(event: AdminActivityEvent): string {
+  const date = formatShortActivityDate(event.event_date);
+  const time = event.event_time?.slice(0, 5) ?? '--:--';
+  const client = event.client_name ?? 'cliente';
+  const rawActor = (event.actor_display_name || '').trim();
+  const actor =
+    rawActor === 'KANI Admin'
+      ? 'Kani Admin'
+      : rawActor.replace('Personal KANI', 'Kani Barber Studio');
+  const isSystemOrClientActor =
+    !rawActor ||
+    rawActor === 'Personal KANI' ||
+    rawActor === 'KANI Admin' ||
+    rawActor === 'Kani Admin' ||
+    rawActor === 'Kani Barber Studio' ||
+    rawActor.toLowerCase() === client.toLowerCase();
+
+  if (event.event_type === 'AVAILABILITY_UNAVAILABLE') {
+    return `${actor} bloqueó el horario del ${date} a las ${time}`;
+  }
+  if (event.event_type === 'AVAILABILITY_AVAILABLE') {
+    return `${actor} liberó el horario del ${date} a las ${time}`;
+  }
+
+  if (event.event_type === 'APPOINTMENT_RESCHEDULED') {
+    const prevDate = event.previous_event_date ? formatShortActivityDate(event.previous_event_date) : null;
+    const prevTime = event.previous_event_time?.slice(0, 5) ?? null;
+    const subject = isSystemOrClientActor
+      ? `Se reprogramó el turno de ${client}`
+      : `${actor} reprogramó el turno de ${client}`;
+    if (prevDate && prevTime) {
+      return `${subject}: ${prevDate} ${prevTime} hs → ${date} ${time} hs.`;
+    }
+    return `${subject} al ${date} a las ${time} hs.`;
+  }
+
+  const isCancelOrReject =
+    event.event_type.includes('CANCEL') || event.event_type.includes('REJECT');
+
+  if (isSystemOrClientActor) {
+    return isCancelOrReject
+      ? `${client} canceló su turno del ${date} a las ${time} hs.`
+      : `${client} reservó un turno el ${date} a las ${time} hs.`;
+  }
+
+  return isCancelOrReject
+    ? `${actor} canceló el turno de ${client} del ${date} a las ${time} hs.`
+    : `${actor} reservó un turno para ${client} el ${date} a las ${time} hs.`;
+}
+
+export type RecordAppointmentRescheduledActivityInput = {
+  appointmentId: string;
+  barberId: string;
+  barberName: string;
+  clientName: string;
+  actorUserId?: string | null;
+  actorDisplayName?: string | null;
+  previousDate: string;
+  previousTime: string;
+  newDate: string;
+  newTime: string;
+  rescheduleCount?: number;
+};
+
+/**
+ * Registra (de forma idempotente mediante `event_key`) la reprogramación de un turno
+ * en `admin_activity_notifications` usando un cliente con privilegios de servidor.
+ */
+export async function recordAppointmentRescheduledActivity(
+  dbClient: any,
+  input: RecordAppointmentRescheduledActivityInput,
+): Promise<{ recorded: boolean; eventKey: string }> {
+  const eventKey = `APPOINTMENT_RESCHEDULED:${input.appointmentId}:${input.rescheduleCount ?? 1}`;
+  if (!dbClient || typeof dbClient.from !== 'function') {
+    return { recorded: false, eventKey };
+  }
+
+  try {
+    const { data: existing } = await dbClient
+      .from('admin_activity_notifications')
+      .select('id')
+      .eq('event_key', eventKey)
+      .maybeSingle();
+
+    if (existing?.id) {
+      return { recorded: true, eventKey };
+    }
+
+    const { error } = await dbClient.from('admin_activity_notifications').insert({
+      event_type: 'APPOINTMENT_RESCHEDULED',
+      actor_user_id: input.actorUserId ?? null,
+      actor_display_name: input.actorDisplayName?.trim() || 'Personal KANI',
+      barber_id: input.barberId,
+      appointment_id: input.appointmentId,
+      barber_name: input.barberName,
+      client_name: input.clientName || 'Cliente',
+      event_date: input.newDate,
+      event_time: input.newTime.length === 5 ? `${input.newTime}:00` : input.newTime,
+      previous_event_date: input.previousDate,
+      previous_event_time: input.previousTime.length === 5 ? `${input.previousTime}:00` : input.previousTime,
+      event_key: eventKey,
+    });
+
+    if (error) {
+      console.warn('[KaniNotifications] No se pudo insertar actividad de reprogramación:', error.message ?? error);
+      return { recorded: false, eventKey };
+    }
+    return { recorded: true, eventKey };
+  } catch (err) {
+    console.warn('[KaniNotifications] Error inesperado registrando actividad de reprogramación:', err);
+    return { recorded: false, eventKey };
+  }
+}

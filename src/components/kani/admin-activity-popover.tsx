@@ -15,6 +15,7 @@ import {
   dismissAllAdminActivityNotificationsPersonal,
   dismissAdminActivityNotificationPersonal,
   extractErrorMessage,
+  formatAdminActivityMessage,
   markAllAdminActivityNotificationsRead,
   markAllAdminActivityNotificationsUnread,
   readAdminActivityNotifications,
@@ -54,32 +55,8 @@ function dedupeActivityEvents(events: AdminActivityEvent[]): AdminActivityEvent[
 }
 
 function toAdminNotification(event: AdminActivityEvent, useLiquidPaths: boolean): AdminNotification {
-  const date = new Date(`${event.event_date}T12:00:00`).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' });
-  const time = event.event_time?.slice(0, 5) ?? '--:--';
-  const client = event.client_name ?? 'cliente';
-  const rawActor = (event.actor_display_name || '').trim();
-  const actor = rawActor === 'KANI Admin' ? 'Kani Admin' : rawActor.replace('Personal KANI', 'Kani Barber Studio');
-  const isSystemOrClientActor =
-    !rawActor ||
-    rawActor === 'Personal KANI' ||
-    rawActor === 'KANI Admin' ||
-    rawActor === 'Kani Admin' ||
-    rawActor === 'Kani Barber Studio' ||
-    rawActor.toLowerCase() === client.toLowerCase();
   const isAvailability = event.event_type.startsWith('AVAILABILITY');
-  const isCancelOrReject = event.event_type.includes('CANCEL') || event.event_type.includes('REJECT');
-
-  const message = event.event_type === 'AVAILABILITY_UNAVAILABLE'
-    ? `${actor} bloqueó el horario del ${date} a las ${time}`
-    : event.event_type === 'AVAILABILITY_AVAILABLE'
-      ? `${actor} liberó el horario del ${date} a las ${time}`
-      : isSystemOrClientActor
-        ? (isCancelOrReject
-            ? `${client} canceló su turno del ${date} a las ${time} hs.`
-            : `${client} reservó un turno el ${date} a las ${time} hs.`)
-        : (isCancelOrReject
-            ? `${actor} canceló el turno de ${client} del ${date} a las ${time} hs.`
-            : `${actor} reservó un turno para ${client} el ${date} a las ${time} hs.`);
+  const message = formatAdminActivityMessage(event);
 
   let href: NotificationHref;
   if (useLiquidPaths) {

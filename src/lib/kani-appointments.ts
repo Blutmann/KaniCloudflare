@@ -85,6 +85,10 @@ export type RealAppointment = Appointment & {
   cancellationReason?: string | null;
   isIncompleteCheckout?: boolean;
   latestPaymentAttempt?: IncompletePaymentAttemptSummary | null;
+  rescheduledAt?: string | null;
+  previousBookingDate?: string | null;
+  previousStartTime?: string | null;
+  rescheduleCount?: number;
 };
 
 export type IncompletePaymentAttemptSummary = {
@@ -330,9 +334,18 @@ export function appointmentErrorMessage(error: unknown) {
   if (message.includes('BARBER_CANNOT_CANCEL_MANUAL_APPOINTMENT')) return 'No tenés permisos para cancelar turnos manuales.';
   if (message.includes('BARBER_CANNOT_REASSIGN_APPOINTMENT')) return 'No podés reasignar un turno a otro barbero.';
   if (message.includes('MANUAL_APPOINTMENT_NOT_ALLOWED')) return 'No tenés permisos para agendar en la agenda de otro barbero.';
+  if (message.includes('RESCHEDULE_ONLY_CONFIRMED_ALLOWED')) return 'Solo se pueden reprogramar turnos en estado Confirmado.';
+  if (message.includes('RECURRING_APPOINTMENT_RESCHEDULE_NOT_ALLOWED')) return 'Los turnos fijos no se pueden reprogramar desde aquí.';
+  if (message.includes('RESCHEDULE_PAST_SLOT_NOT_ALLOWED')) return 'La nueva fecha y horario deben ser futuros.';
+  if (message.includes('RESCHEDULE_SAME_SLOT')) return 'Elegí una fecha u horario distinto al actual.';
+  if (message.includes('APPOINTMENT_NOT_ALLOWED') || message.includes('STAFF_REQUIRED')) return 'No tenés permisos para gestionar este turno.';
+  if (message.includes('APPOINTMENT_NOT_FOUND')) return 'No encontramos el turno seleccionado.';
   if (message.includes('STATUS_TRANSITION_NOT_ALLOWED')) return 'No se puede cambiar el estado actual de este turno.';
   if (message.includes('STATUS_NOT_ALLOWED')) return 'El estado solicitado no está habilitado para este turno.';
-  if (message.includes('AUTH_REQUIRED')) return 'Tenés que iniciar sesión para realizar esta acción.';
+  if (message.includes('AUTH_REQUIRED') || message.includes('SESSION_INVALID')) return 'Tenés que iniciar sesión para realizar esta acción.';
+  if (message.includes('reschedule_appointment_by_staff')) {
+    return 'La base de datos aún no tiene aplicada la migración de reprogramación de turnos (reschedule_appointment_by_staff).';
+  }
   if (message.includes('create_manual_appointment') || message.includes('PGRST202')) {
     return 'La base de datos aún no tiene aplicada la migración de turnos manuales (create_manual_appointment). Aplicá la migración pendiente en Supabase.';
   }
@@ -819,6 +832,12 @@ async function executeReadRealAppointments(options?: { bypassCache?: boolean; ba
       cancellationReason,
       isIncompleteCheckout,
       latestPaymentAttempt: latestAttemptByApt.get(row.id) ?? null,
+      rescheduledAt: (row as any).rescheduled_at ?? null,
+      previousBookingDate: (row as any).previous_booking_date ?? null,
+      previousStartTime: (row as any).previous_start_time
+        ? String((row as any).previous_start_time).slice(0, 5)
+        : null,
+      rescheduleCount: Number((row as any).reschedule_count ?? 0),
     } satisfies RealAppointment];
   });
 }
@@ -832,6 +851,42 @@ export async function readStaffAppointments(staff: AuthenticatedStaff): Promise<
     throw new Error('No pudimos determinar el barbero asociado a tu usuario.');
   }
   return executeReadRealAppointments({ bypassCache: true, barberId: staff.profile.barber_id });
+}
+
+export async function rescheduleRealAppointment(input: {
+  appointmentId: string;
+  newBookingDate: string;
+  newStartTime: string;
+}) {
+  let token: string | undefined;
+  try {
+    const { data: sessionData } = await supabase.auth.getSession();
+    token = sessionData.session?.access_token;
+  } catch {
+    // Fallback to cookie/header auth
+  }
+
+  const { rescheduleAppointmentByStaffServerFn } = await import('@/lib/kani-reschedule.functions');
+  const result = await rescheduleAppointmentByStaffServerFn({
+    data: {
+      appointmentId: input.appointmentId,
+      newBookingDate: input.newBookingDate,
+      newStartTime: input.newStartTime,
+      token,
+    },
+  });
+
+  if (!result.ok) {
+    const err = new Error(result.code || result.error || 'RESCHEDULE_FAILED') as Error & {
+      code?: string;
+      status?: number;
+    };
+    err.code = result.code;
+    err.status = result.status;
+    throw err;
+  }
+
+  return result;
 }
 
 export async function updateRealAppointmentStatus(id: string, status: 'CONFIRMED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW') {

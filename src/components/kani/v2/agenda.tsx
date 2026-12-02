@@ -1,9 +1,9 @@
 import { isStaffOperator } from "@/lib/kani-permissions";
 import { formatPhoneDisplay, formatPhoneWithCountryAndWhatsApp, getWhatsAppDirectSendUrl } from "@/lib/kani-phone";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
-import { AlertCircle, ArrowRight, CalendarDays, Check, ChevronDown, Clock3, Copy, Info, Mail, Pencil, Plus, SlidersHorizontal, X } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, CalendarDays, Check, ChevronDown, Clock3, Copy, Info, Loader2, Mail, Pencil, Plus, SlidersHorizontal, X } from "lucide-react";
 import { useAdminStaff } from "@/lib/kani-admin-context";
 import {
   businessDateToday,
@@ -16,16 +16,21 @@ import {
   sortV2AgendaAppointments,
 } from "@/lib/kani-mobile-appointments";
 import { businessTimeNow } from "@/lib/kani-payments";
-import { money, dateLabel, formatAdminV2Date, formatAdminV2Range, formatServiceName } from "@/lib/kani-model";
+import { money, dateLabel, formatAdminV2Date, formatAdminV2Range, formatServiceName, parseDate } from "@/lib/kani-model";
 import { paymentSummary, scopeV2 } from "@/lib/kani-v2";
 import {
   appointmentErrorMessage,
   formatIncompleteCheckoutDetails,
   isIncompleteCheckoutAppointment,
+  rescheduleRealAppointment,
   updateRealAppointmentStatus,
   type RealAppointment,
   type NotificationChannelDispatch,
 } from "@/lib/kani-appointments";
+import { readAvailabilityStartsForRange } from "@/lib/kani-availability";
+import { isAvailabilityConflictError } from "@/lib/kani-booking-slots";
+import { notifyActivityChanged } from "@/lib/kani-admin-activity";
+import { checkRescheduleEligibility, filterRescheduleAvailableTimes } from "@/lib/kani-reschedule";
 import { retryNotificationChannelServerFn } from "@/lib/kani-notifications.functions";
 import { modifyRecurringAppointmentSeries } from "@/lib/kani-recurrences-memberships";
 import { sendRecurringSeriesCancelledNotificationsServerFn } from "@/lib/kani-recurring-notifications";
@@ -280,7 +285,17 @@ export function V2Appointments({
   const [action, setAction] = useState<{
     appointment: RealAppointment;
     mode: "CANCEL" | "CLOSE_PAST";
+    step?: "MENU" | "RESCHEDULE";
   } | null>(null);
+  const [rescheduleDate, setRescheduleDate] = useState<string>(() => today);
+  const [rescheduleTime, setRescheduleTime] = useState<string>("");
+  const [rescheduleSlots, setRescheduleSlots] = useState<string[]>([]);
+  const [rescheduleSlotsLoading, setRescheduleSlotsLoading] = useState(false);
+  const [rescheduleFeedback, setRescheduleFeedback] = useState<{
+    kind: "slot_conflict" | "error";
+    message: string;
+  } | null>(null);
+  const rescheduleFetchEpochRef = useRef(0);
   const [manualDialog, setManualDialog] = useState<{
     open: boolean;
     mode: "CREATE" | "EDIT";
@@ -514,6 +529,113 @@ export function V2Appointments({
       setMessageTone("error");
       setMessage(errMsg);
       showToast(errMsg, "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const loadRescheduleSlots = useCallback(
+    async (appointment: RealAppointment, targetDate: string) => {
+      const epoch = ++rescheduleFetchEpochRef.current;
+      setRescheduleSlotsLoading(true);
+      try {
+        const starts = await readAvailabilityStartsForRange(appointment.barberId, {
+          start: targetDate,
+          end: targetDate,
+        });
+        if (epoch !== rescheduleFetchEpochRef.current) return;
+        const times = filterRescheduleAvailableTimes(starts, {
+          barberId: appointment.barberId,
+          targetDate,
+          serviceName: appointment.customServiceName || appointment.serviceName || appointment.service,
+          serviceDuration: appointment.serviceDuration ?? 45,
+          currentBookingDate: appointment.date,
+          currentStartTime: appointment.time,
+        });
+        setRescheduleSlots(times);
+      } catch (err) {
+        if (epoch !== rescheduleFetchEpochRef.current) return;
+        setRescheduleSlots([]);
+        setRescheduleFeedback({
+          kind: "error",
+          message: appointmentErrorMessage(err),
+        });
+      } finally {
+        if (epoch === rescheduleFetchEpochRef.current) {
+          setRescheduleSlotsLoading(false);
+        }
+      }
+    },
+    [],
+  );
+
+  function openRescheduleStep() {
+    if (!action || busy) return;
+    const appt = action.appointment;
+    const defaultDate =
+      appt.date && appt.date >= today && parseDate(appt.date).getDay() !== 0
+        ? appt.date
+        : parseDate(today).getDay() === 0
+          ? addCalendarDays(today, 1)
+          : today;
+    setRescheduleDate(defaultDate);
+    setRescheduleTime("");
+    setRescheduleSlots([]);
+    setRescheduleFeedback(null);
+    setAction({ ...action, step: "RESCHEDULE" });
+    void loadRescheduleSlots(appt, defaultDate);
+  }
+
+  function handleRescheduleDateChange(nextDate: string) {
+    if (!action || !nextDate) return;
+    const safeDate = nextDate < today ? today : nextDate;
+    setRescheduleDate(safeDate);
+    setRescheduleTime("");
+    setRescheduleFeedback(null);
+    void loadRescheduleSlots(action.appointment, safeDate);
+  }
+
+  async function confirmRescheduleAppointment() {
+    if (!action || busy || !rescheduleDate || !rescheduleTime) return;
+    const appt = action.appointment;
+    setBusy(true);
+    setRescheduleFeedback(null);
+    setMessage("");
+    try {
+      const res = await rescheduleRealAppointment({
+        appointmentId: appt.id,
+        newBookingDate: rescheduleDate,
+        newStartTime: rescheduleTime,
+      });
+      notifyActivityChanged();
+      setAction(null);
+      setRescheduleTime("");
+      setRescheduleSlots([]);
+      setRescheduleFeedback(null);
+      await data.refresh({ silent: true });
+      const shortDate = rescheduleDate.split("-").reverse().slice(0, 2).join("/");
+      const baseMsg = `Turno reprogramado al ${shortDate} a las ${rescheduleTime} hs.`;
+      const finalMsg =
+        res.warnings?.length > 0 ? `${baseMsg} (${res.warnings[0]})` : baseMsg;
+      setMessageTone("success");
+      setMessage(finalMsg);
+      showToast(baseMsg, "success");
+    } catch (e) {
+      const isConflict = isAvailabilityConflictError(e);
+      if (isConflict) {
+        setRescheduleTime("");
+        setRescheduleFeedback({
+          kind: "slot_conflict",
+          message:
+            "Ese horario ya no está disponible. Actualizamos los horarios libres para que elijas otro.",
+        });
+        void loadRescheduleSlots(appt, rescheduleDate);
+      } else {
+        setRescheduleFeedback({
+          kind: "error",
+          message: appointmentErrorMessage(e),
+        });
+      }
     } finally {
       setBusy(false);
     }
@@ -1404,100 +1526,308 @@ export function V2Appointments({
       <Dialog
         open={!!action}
         onOpenChange={(open) => {
-          if (!open && !busy) setAction(null);
+          if (!open && !busy) {
+            setAction(null);
+            setRescheduleTime("");
+            setRescheduleSlots([]);
+            setRescheduleFeedback(null);
+          }
         }}
       >
         <DialogContent className="v2-dialog max-w-[calc(100vw-24px)] max-h-[calc(100dvh-32px)] overflow-y-auto" transitionMode="container-transform">
-          <DialogTitle className="pr-10">
-            {action?.mode === "CLOSE_PAST" ? "Cerrar turno pasado" : "Cancelar turno"}
-          </DialogTitle>
-          <DialogDescription>
-            {action?.mode === "CLOSE_PAST"
-              ? "¿El cliente no asistió o necesitás cancelarlo?"
-              : action?.appointment.recurringRuleId
-                ? "Este turno pertenece a una serie fija. Elegí si querés cancelar solo esta fecha o finalizar toda la serie:"
-                : "¿Estás seguro que querés cancelar el turno?"}
-          </DialogDescription>
-          {action && (
-            <div className="v2-cancel-appointment-summary flex flex-col gap-1 rounded-lg border border-border/60 bg-muted/30 px-3 py-2.5 text-sm">
-              <strong className="font-semibold text-foreground">{action.appointment.name}</strong>
-              {action.appointment.date && (
-                <span className="text-muted-foreground">
-                  {capitalizeFirst(dateLabel(action.appointment.date).replace(",", ""))}
-                </span>
-              )}
-              <span className="text-muted-foreground">{action.appointment.time} hs.</span>
-            </div>
-          )}
-          {action?.mode === "CLOSE_PAST" ? (
-            <div className="flex flex-col gap-2">
-              <button
-                type="button"
-                className="v2-primary"
-                disabled={busy}
-                onClick={() => void updateAppointmentActionStatus("NO_SHOW")}
-              >
-                {busy ? "Guardando…" : "Marcar inasistencia"}
-              </button>
-              {action.appointment.recurringRuleId ? (
+          {action && (() => {
+            const appt = action.appointment;
+            const isRecurring = Boolean(appt.recurringRuleId);
+            const eligibility = checkRescheduleEligibility(staff.profile, appt);
+            const canReschedule = eligibility.allowed;
+            const isRescheduleStep = action.step === "RESCHEDULE";
+
+            if (isRescheduleStep) {
+              const isSundaySelected = Boolean(rescheduleDate) && parseDate(rescheduleDate).getDay() === 0;
+              return (
                 <>
+                  <div className="v2-reschedule-header">
+                    <button
+                      type="button"
+                      className="v2-reschedule-back-btn"
+                      disabled={busy}
+                      onClick={() => {
+                        setRescheduleFeedback(null);
+                        setAction({ ...action, step: "MENU" });
+                      }}
+                    >
+                      <ArrowLeft size={15} aria-hidden="true" />
+                      <span>Volver</span>
+                    </button>
+                    <DialogTitle className="m-0">Reprogramar turno</DialogTitle>
+                  </div>
+                  <DialogDescription className="sr-only">
+                    Elegí una nueva fecha y horario disponible para reprogramar este turno con el mismo barbero y servicio.
+                  </DialogDescription>
+
+                  {/* Mini-resumen del turno actual */}
+                  <div className="v2-cancel-appointment-summary flex flex-col gap-1 rounded-lg border border-border/60 bg-muted/30 px-3 py-2.5 text-sm">
+                    <strong className="font-semibold text-foreground">{appt.name}</strong>
+                    <span className="text-muted-foreground">
+                      {formatServiceName(appt.serviceName)} · {appt.barber}
+                    </span>
+                    <span className="text-muted-foreground">
+                      Horario anterior:{" "}
+                      {appt.date
+                        ? `${capitalizeFirst(dateLabel(appt.date).replace(",", ""))} · `
+                        : ""}
+                      {appt.time} hs.
+                    </span>
+                  </div>
+
+                  {/* Selector de nueva fecha */}
+                  <div className="v2-reschedule-date-field">
+                    <label htmlFor="v2-reschedule-date">Nueva fecha</label>
+                    <input
+                      id="v2-reschedule-date"
+                      type="date"
+                      className="v2-reschedule-date-input"
+                      min={today}
+                      value={rescheduleDate}
+                      disabled={busy}
+                      onChange={(e) => handleRescheduleDateChange(e.target.value)}
+                    />
+                    {rescheduleDate && (
+                      <span className="text-xs text-muted-foreground">
+                        {capitalizeFirst(dateLabel(rescheduleDate))}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Grilla de horarios disponibles reales del mismo barbero y servicio */}
+                  <div className="flex flex-col gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      Horarios disponibles · {appt.barber}
+                    </span>
+                    {rescheduleSlotsLoading ? (
+                      <div
+                        className="v2-reschedule-slots-grid"
+                        aria-label="Cargando horarios disponibles"
+                        aria-busy="true"
+                        data-testid="reschedule-slots-loading"
+                      >
+                        {Array.from({ length: 8 }).map((_, idx) => (
+                          <div key={idx} className="v2-reschedule-slot-skeleton" />
+                        ))}
+                      </div>
+                    ) : rescheduleSlots.length > 0 ? (
+                      <div
+                        className="v2-reschedule-slots-grid"
+                        role="group"
+                        aria-label="Horarios disponibles para reprogramar"
+                      >
+                        {rescheduleSlots.map((slot) => {
+                          const selected = rescheduleTime === slot;
+                          return (
+                            <button
+                              key={slot}
+                              type="button"
+                              className={`v2-reschedule-slot-btn${selected ? " is-selected" : ""}`}
+                              aria-pressed={selected}
+                              disabled={busy}
+                              onClick={() => {
+                                setRescheduleTime(slot);
+                                setRescheduleFeedback(null);
+                              }}
+                            >
+                              {slot}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="v2-reschedule-empty">
+                        {isSundaySelected
+                          ? "El estudio permanece cerrado los domingos. Elegí otro día."
+                          : `No hay horarios disponibles para ${appt.barber} en esta fecha. Probá con otro día.`}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Región aria-live para conflictos de slot o errores */}
+                  <div aria-live="polite" aria-atomic="true">
+                    {rescheduleFeedback && (
+                      <div
+                        role={rescheduleFeedback.kind === "error" ? "alert" : "status"}
+                        className={`v2-reschedule-feedback${rescheduleFeedback.kind === "slot_conflict" ? " is-conflict" : ""}`}
+                      >
+                        {rescheduleFeedback.message}
+                      </div>
+                    )}
+                  </div>
+
                   <button
                     type="button"
-                    className="v2-secondary"
-                    disabled={busy}
-                    onClick={() => void updateAppointmentActionStatus("CANCELLED")}
+                    className="v2-primary w-full"
+                    disabled={!rescheduleTime || busy || rescheduleSlotsLoading}
+                    onClick={() => void confirmRescheduleAppointment()}
                   >
-                    {busy ? "Guardando…" : "Cancelar solo esta fecha"}
-                  </button>
-                  <button
-                    type="button"
-                    className="v2-destructive action-reject"
-                    disabled={busy}
-                    onClick={() => void cancelRecurringSeries()}
-                  >
-                    {busy ? "Guardando…" : "Finalizar toda la serie fija"}
+                    {busy ? (
+                      <>
+                        <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                        <span>Reprogramando…</span>
+                      </>
+                    ) : (
+                      "Confirmar reprogramación"
+                    )}
                   </button>
                 </>
-              ) : (
-                <button
-                  type="button"
-                  className="v2-destructive action-reject"
-                  disabled={busy}
-                  onClick={() => void updateAppointmentActionStatus("CANCELLED")}
-                >
-                  {busy ? "Guardando…" : "Cancelar turno"}
-                </button>
-              )}
-            </div>
-          ) : action?.appointment.recurringRuleId ? (
-            <div className="flex flex-col gap-2">
-              <button
-                type="button"
-                className="v2-secondary"
-                disabled={busy}
-                onClick={() => void updateAppointmentActionStatus("CANCELLED")}
-              >
-                {busy ? "Guardando…" : "Cancelar solo esta fecha"}
-              </button>
-              <button
-                type="button"
-                className="v2-destructive action-reject"
-                disabled={busy}
-                onClick={() => void cancelRecurringSeries()}
-              >
-                {busy ? "Guardando…" : "Finalizar toda la serie fija"}
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              className="v2-destructive action-reject"
-              disabled={busy}
-              onClick={() => void updateAppointmentActionStatus("CANCELLED")}
-            >
-              {busy ? "Guardando…" : "Cancelar turno"}
-            </button>
-          )}
+              );
+            }
+
+            // Paso MENU: Modal "Cerrar turno pasado" o Modal "Gestionar turno"
+            return (
+              <>
+                <DialogTitle className="pr-10">
+                  {action.mode === "CLOSE_PAST" ? "Cerrar turno pasado" : "Gestionar turno"}
+                </DialogTitle>
+                <DialogDescription className="v2-modal-subtitle-compact">
+                  {action.mode === "CLOSE_PAST"
+                    ? "¿Qué querés hacer con este turno?"
+                    : isRecurring
+                      ? "Este turno pertenece a una serie fija. Elegí qué querés cancelar:"
+                      : appt.statusCode === "CONFIRMED"
+                        ? "¿Querés reprogramarlo o cancelarlo?"
+                        : "¿Estás seguro que querés cancelar el turno?"}
+                </DialogDescription>
+                <div className="v2-cancel-appointment-summary flex flex-col gap-1 rounded-lg border border-border/60 bg-muted/30 px-3 py-2.5 text-sm">
+                  <strong className="font-semibold text-foreground">{appt.name}</strong>
+                  {appt.date && (
+                    <span className="text-muted-foreground">
+                      {capitalizeFirst(dateLabel(appt.date).replace(",", ""))}
+                    </span>
+                  )}
+                  <span className="text-muted-foreground">{appt.time} hs.</span>
+                </div>
+
+                {action.mode === "CLOSE_PAST" ? (
+                  <div className="flex flex-col gap-2">
+                    {/* Fila 1: grid 2 columnas 50% / 50% */}
+                    <div className="v2-reschedule-row-pair">
+                      <button
+                        type="button"
+                        className="v2-secondary v2-reschedule-neutral-btn"
+                        disabled={busy}
+                        onClick={() => void updateAppointmentActionStatus("NO_SHOW")}
+                      >
+                        {busy
+                          ? "Guardando…"
+                          : isMobileCard
+                            ? "No asistió"
+                            : "Marcar inasistencia"}
+                      </button>
+                      <button
+                        type="button"
+                        className="v2-primary"
+                        disabled={busy || !canReschedule}
+                        title={
+                          isRecurring
+                            ? "Los turnos fijos no se pueden reprogramar"
+                            : undefined
+                        }
+                        onClick={() => openRescheduleStep()}
+                      >
+                        {isMobileCard ? "Reprogramar" : "Reprogramar turno"}
+                      </button>
+                    </div>
+
+                    {isRecurring && (
+                      <p className="text-xs text-muted-foreground">
+                        Los turnos fijos no se pueden reprogramar en esta versión.
+                      </p>
+                    )}
+
+                    {/* Fila 2: 100% ancho abajo */}
+                    {isRecurring ? (
+                      <>
+                        <button
+                          type="button"
+                          className="v2-secondary w-full"
+                          disabled={busy}
+                          onClick={() => void updateAppointmentActionStatus("CANCELLED")}
+                        >
+                          {busy ? "Guardando…" : "Cancelar solo esta fecha"}
+                        </button>
+                        <button
+                          type="button"
+                          className="v2-destructive action-reject w-full"
+                          disabled={busy}
+                          onClick={() => void cancelRecurringSeries()}
+                        >
+                          {busy ? "Guardando…" : "Finalizar toda la serie fija"}
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        className="v2-destructive action-reject w-full"
+                        disabled={busy}
+                        onClick={() => void updateAppointmentActionStatus("CANCELLED")}
+                      >
+                        {busy ? "Guardando…" : "Cancelar turno"}
+                      </button>
+                    )}
+                  </div>
+                ) : isRecurring ? (
+                  <div className="flex flex-col gap-2">
+                    <button
+                      type="button"
+                      className="v2-primary w-full"
+                      disabled
+                      title="Los turnos fijos no se pueden reprogramar"
+                    >
+                      Reprogramar turno
+                    </button>
+                    <p className="text-xs text-muted-foreground">
+                      Los turnos fijos no se pueden reprogramar en esta versión.
+                    </p>
+                    <button
+                      type="button"
+                      className="v2-secondary w-full"
+                      disabled={busy}
+                      onClick={() => void updateAppointmentActionStatus("CANCELLED")}
+                    >
+                      {busy ? "Guardando…" : "Cancelar solo esta fecha"}
+                    </button>
+                    <button
+                      type="button"
+                      className="v2-destructive action-reject w-full"
+                      disabled={busy}
+                      onClick={() => void cancelRecurringSeries()}
+                    >
+                      {busy ? "Guardando…" : "Finalizar toda la serie fija"}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    {canReschedule && (
+                      <button
+                        type="button"
+                        className="v2-primary w-full"
+                        disabled={busy}
+                        onClick={() => openRescheduleStep()}
+                      >
+                        Reprogramar turno
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="v2-destructive action-reject w-full"
+                      disabled={busy}
+                      onClick={() => void updateAppointmentActionStatus("CANCELLED")}
+                    >
+                      {busy ? "Guardando…" : "Cancelar turno"}
+                    </button>
+                  </div>
+                )}
+              </>
+            );
+          })()}
         </DialogContent>
       </Dialog>
       <Dialog
