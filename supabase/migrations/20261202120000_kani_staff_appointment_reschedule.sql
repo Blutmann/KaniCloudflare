@@ -56,7 +56,11 @@ DROP INDEX IF EXISTS public.appointment_notification_events_appointment_type_uni
 
 CREATE UNIQUE INDEX IF NOT EXISTS appointment_notification_events_appointment_type_unique
   ON public.appointment_notification_events (appointment_id, notification_type)
-  WHERE notification_type::text <> 'RESCHEDULED';
+  WHERE notification_type IN (
+    'NEW_REQUEST'::public.notification_type,
+    'CONFIRMED'::public.notification_type,
+    'CANCELLED'::public.notification_type
+  );
 
 CREATE OR REPLACE FUNCTION public.create_appointment_notification_event(
   p_appointment_id uuid,
@@ -173,7 +177,13 @@ BEGIN
     encode(digest(v_token, 'sha256'), 'hex')
   )
   ON CONFLICT (appointment_id, notification_type)
-  WHERE (notification_type::text <> 'RESCHEDULED')
+  WHERE (
+    notification_type IN (
+      'NEW_REQUEST'::public.notification_type,
+      'CONFIRMED'::public.notification_type,
+      'CANCELLED'::public.notification_type
+    )
+  )
   DO NOTHING;
 
   IF FOUND THEN
