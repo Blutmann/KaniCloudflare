@@ -38,6 +38,8 @@ type AdminNotification = {
   time: string;
   readAt: string | null;
   href: NotificationHref;
+  appointmentId?: string | null;
+  eventDate?: string | null;
 };
 
 function dedupeActivityEvents(events: AdminActivityEvent[]): AdminActivityEvent[] {
@@ -101,6 +103,8 @@ function toAdminNotification(event: AdminActivityEvent, useLiquidPaths: boolean)
     time: new Date(event.created_at).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }),
     readAt: event.read_at,
     href,
+    appointmentId: event.appointment_id ?? null,
+    eventDate: event.event_date ?? null,
   };
 }
 
@@ -553,7 +557,19 @@ export function AdminActivityPopover({
                       to={notification.href}
                       className="notification-link"
                       aria-label={notification.message}
-                      onClick={() => setOpen(false)}
+                      onClick={() => {
+                        setOpen(false);
+                        if (notification.appointmentId && typeof window !== 'undefined') {
+                          window.dispatchEvent(
+                            new CustomEvent('kani:focus-appointment', {
+                              detail: {
+                                appointmentId: notification.appointmentId,
+                                date: notification.eventDate ?? null,
+                              },
+                            }),
+                          );
+                        }
+                      }}
                     >
                       <p className="notification-message">{notification.message}</p>
                       <div className="notification-time-row">

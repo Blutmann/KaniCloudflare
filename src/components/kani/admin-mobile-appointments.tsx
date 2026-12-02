@@ -9,7 +9,7 @@ import { formatPhoneDisplay, formatPhoneWithCountryAndWhatsApp, normalizePhone, 
 const PhoneInput = lazy(() => import('@/components/kani/phone-input').then(m => ({ default: m.PhoneInput })));
 import { cn } from '@/lib/utils';
 import { useAdminStaff } from '@/lib/kani-admin-context';
-import { appointmentErrorMessage, completeRealAppointment, createManualAppointment, formatIncompleteCheckoutReason, isIncompleteCheckoutAppointment, readRealAppointments, recordNoShowException, retryRealAppointmentNotification, shortenFrequencyText, updateRealAppointmentStatus, type ManualFrequency, MANUAL_FREQUENCY_LABELS, type NoShowDecision, type RealAppointment, type RealAppointmentStatus } from '@/lib/kani-appointments';
+import { appointmentErrorMessage, completeRealAppointment, createManualAppointment, formatIncompleteCheckoutDetails, isIncompleteCheckoutAppointment, readRealAppointments, recordNoShowException, retryRealAppointmentNotification, shortenFrequencyText, updateRealAppointmentStatus, type ManualFrequency, MANUAL_FREQUENCY_LABELS, type NoShowDecision, type RealAppointment, type RealAppointmentStatus } from '@/lib/kani-appointments';
 import { addCalendarDays, businessDateToday, dateRangeForAppointmentsPreset, filterMobileAppointments, appointmentsPresets, appointmentsPresetLabels, type AppointmentsDatePreset, type MobileStatusFilter } from '@/lib/kani-mobile-appointments';
 import { permittedBarberNames } from '@/lib/kani-role-scope';
 import { isStaffOperator } from '@/lib/kani-permissions';
@@ -750,9 +750,10 @@ export function AdminMobileAppointments() {
           const whatsAppUrl = getWhatsAppUrl(appointment.phone);
           const isManual = Boolean(appointment.isManual || appointment.origin === 'MANUAL');
           const isIncomplete = isIncompleteCheckoutAppointment(appointment);
-          const incompleteReasonText = isIncomplete
-            ? formatIncompleteCheckoutReason(appointment.cancellationReason)
-            : null;
+          const incompleteDetails = isIncomplete ? formatIncompleteCheckoutDetails(appointment) : null;
+          const incompleteReasonText = incompleteDetails?.reasonText ?? null;
+          const incompleteAttemptTimeText = incompleteDetails?.attemptTimeText ?? null;
+          const incompletePaywayText = incompleteDetails?.paywaySummaryText ?? null;
 
           return <article className="p-4 rounded-xl border border-border bg-surface shadow-xs space-y-3" key={appointment.id}>
             <div className="flex items-start justify-between gap-3">
@@ -772,8 +773,15 @@ export function AdminMobileAppointments() {
 
             <div className="pt-2 border-t border-border/60">
               <h3 className="font-semibold text-foreground text-sm">{appointment.name}</h3>
-              {incompleteReasonText && (
-                <p className="text-xs text-muted-foreground mt-1">{incompleteReasonText}</p>
+              {(incompleteReasonText || incompleteAttemptTimeText) && (
+                <p className="text-xs text-muted-foreground mt-1">
+                  {incompleteReasonText}
+                  {incompleteReasonText && incompleteAttemptTimeText ? ' · ' : ''}
+                  {incompleteAttemptTimeText}
+                </p>
+              )}
+              {incompletePaywayText && (
+                <p className="text-xs text-amber-600 dark:text-amber-400 mt-0.5">{incompletePaywayText}</p>
               )}
               <div className="admin-card-info-grid grid grid-cols-[minmax(0,7fr)_minmax(0,3fr)] md:grid-cols-2 gap-2 mt-2 text-xs">
                 {/* Fila 1: Servicio | Barbero */}
