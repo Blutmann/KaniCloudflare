@@ -204,7 +204,7 @@ describe('V12.47.25 — UI /admin/turnos (V2Appointments)', () => {
     render(<V2Appointments />);
 
     const periodSelect = screen.getByLabelText('Período') as HTMLSelectElement;
-    const fechaInput = screen.getByLabelText('Fecha') as HTMLInputElement;
+    const fechaInput = screen.getByLabelText(/^(Fecha|Rango)$/) as HTMLInputElement;
 
     // Seleccionar fecha manualmente cambia a Fecha exacta
     fireEvent.change(fechaInput, { target: { value: tomorrow } });
@@ -268,7 +268,7 @@ describe('V12.47.25 — UI /admin/turnos (V2Appointments)', () => {
     ];
 
     const { container } = render(<V2Appointments />);
-    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: yesterday } });
+    fireEvent.change(screen.getByLabelText(/^(Fecha|Rango)$/), { target: { value: yesterday } });
 
     const card = container.querySelector('.v2-appointment');
     expect(card).toHaveClass('v2-appointment--past');

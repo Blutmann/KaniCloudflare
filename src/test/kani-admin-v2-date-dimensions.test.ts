@@ -16,18 +16,18 @@ describe('KANI — Dimensiones de filtros en Admin V2 Mobile (Referencia Cliente
       expect(clientsTsx).toContain('<label className="v2-field v2-client-order">');
     });
 
-    it('Turnos tiene control Período (select) y Fecha (input[type="date"]) en la misma fila', () => {
+    it('Turnos tiene control Período (select) y Fecha/Rango (AdminFilterDateTrigger) en la misma fila', () => {
       expect(agendaTsx).toContain('<AdminFilterCell label="Período" htmlFor="v2-appointments-period">');
-      expect(agendaTsx).toContain('<AdminFilterCell label="Fecha" htmlFor="v2-appointments-date">');
+      expect(agendaTsx).toContain('htmlFor="v2-appointments-date"');
       expect(agendaTsx).toContain('id="v2-appointments-date"');
-      expect(agendaTsx).toContain('type="date"');
+      expect(agendaTsx).toContain('<AdminFilterDateTrigger');
     });
 
-    it('Horarios tiene control Período (select) y Fecha (input[type="date"]) en la misma fila', () => {
+    it('Horarios tiene control Período (select) y Fecha/Rango (AdminFilterDateTrigger) en la misma fila', () => {
       expect(scheduleTsx).toContain('<AdminFilterCell label="Período" htmlFor="schedule-date-preset">');
-      expect(scheduleTsx).toContain('<AdminFilterCell label="Fecha" htmlFor="schedule-specific-date">');
+      expect(scheduleTsx).toContain('htmlFor="schedule-specific-date"');
       expect(scheduleTsx).toContain('id="schedule-specific-date"');
-      expect(scheduleTsx).toContain('type="date"');
+      expect(scheduleTsx).toContain('<AdminFilterDateTrigger');
     });
 
     it('Datos tiene controles Fecha desde y Fecha hasta (ambos input[type="date"]) para rango personalizado', () => {

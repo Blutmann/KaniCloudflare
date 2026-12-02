@@ -18,6 +18,9 @@ import {
   addCalendarDays,
   businessDateToday,
   dateRangeForSchedulePreset,
+  formatAdminFilterDateOrRange,
+  formatAdminFilterSingleDate,
+  isAdminFilterDateRange,
   schedulePresetLabels,
   schedulePresets,
   type ScheduleDatePreset,
@@ -26,6 +29,7 @@ import { dateLabel, minutes, formatAdminV2Date, type Barber } from "@/lib/kani-m
 import {
   AdminFilterPanel,
   AdminFilterCell,
+  AdminFilterDateTrigger,
   AdminV2FiltersPanel,
   AdminV2FilterField,
   AdminV2SectionToolbar,
@@ -520,14 +524,22 @@ export function AdminScheduleManager() {
           </select>
         </AdminFilterCell>
 
-        {/* 2. Fecha */}
-        <AdminFilterCell label="Fecha" htmlFor="schedule-specific-date">
-          <input
+        {/* 2. Fecha / Rango */}
+        <AdminFilterCell
+          label={isAdminFilterDateRange(dateRange?.start, dateRange?.end) ? "Rango" : "Fecha"}
+          htmlFor="schedule-specific-date"
+        >
+          <AdminFilterDateTrigger
             id="schedule-specific-date"
-            type="date"
             min={businessToday}
             value={specificDate}
-            onChange={(event) => selectSpecificDate(event.target.value)}
+            isRange={isAdminFilterDateRange(dateRange?.start, dateRange?.end)}
+            displayText={
+              dateRange
+                ? formatAdminFilterDateOrRange(dateRange.start, dateRange.end)
+                : formatAdminFilterSingleDate(specificDate || businessToday)
+            }
+            onChange={selectSpecificDate}
           />
         </AdminFilterCell>
 

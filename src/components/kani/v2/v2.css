@@ -7718,3 +7718,138 @@ html[data-theme="dark"] .v2-reschedule-footer {
   color: var(--muted-foreground);
   line-height: 1.4 !important;
 }
+
+/* ==========================================================================
+   Filtros Admin (Turnos y Horarios): Trigger unificado Fecha / Rango
+   ========================================================================== */
+.v2-admin-date-trigger {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: 38px;
+  min-height: 38px;
+  max-height: 38px;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: #F9F9F9;
+  color: #191919;
+  box-sizing: border-box;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+html[data-theme="light"] .v2-admin-date-trigger {
+  background: #FBFAF9;
+  color: #252323;
+}
+
+.v2-admin-date-trigger:hover:not(.is-disabled) {
+  border-color: color-mix(in srgb, var(--gold) 65%, var(--border));
+}
+
+.v2-admin-date-trigger:has(.v2-admin-date-trigger-native:focus-visible) {
+  border-color: var(--gold) !important;
+  outline: 2px solid color-mix(in srgb, var(--gold) 45%, transparent);
+  outline-offset: 1px;
+}
+
+.v2-admin-date-trigger.is-disabled {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.v2-admin-date-trigger-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.v2-admin-date-trigger-icon {
+  flex: 0 0 auto;
+  color: #55524D;
+  opacity: 0.82;
+  pointer-events: none;
+}
+
+@media (max-width: 767px) {
+  .v2-admin-date-trigger {
+    height: 44px;
+    min-height: 44px;
+    max-height: 44px;
+    padding: 9px 10px;
+  }
+}
+
+@media (max-width: 400px) {
+  .v2-admin-date-trigger.is-range {
+    padding: 9px 8px;
+    gap: 4px;
+  }
+
+  .v2-admin-date-trigger.is-range .v2-admin-date-trigger-text {
+    font-size: 11.25px;
+    letter-spacing: -0.015em;
+  }
+}
+
+/* Input date nativo invisible superpuesto: vence las reglas globales de v2.css y liquid-glass-admin.css */
+.v2-admin-filter-control .v2-admin-date-trigger input[type="date"].v2-admin-date-trigger-native,
+:root .v2-admin-filter-control .v2-admin-date-trigger input[type="date"].v2-admin-date-trigger-native,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) .v2-admin-filter-control .v2-admin-date-trigger input[type="date"].v2-admin-date-trigger-native {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  opacity: 0 !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  cursor: pointer !important;
+  z-index: 2 !important;
+  -webkit-appearance: none !important;
+  appearance: none !important;
+}
+
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) .v2-admin-filter-control .v2-admin-date-trigger input[type="date"].v2-admin-date-trigger-native::-webkit-date-and-time-value,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) .v2-admin-filter-control .v2-admin-date-trigger input[type="date"].v2-admin-date-trigger-native::-webkit-datetime-edit,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) .v2-admin-filter-control .v2-admin-date-trigger input[type="date"].v2-admin-date-trigger-native::-webkit-datetime-edit-fields-wrapper,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) .v2-admin-filter-control .v2-admin-date-trigger input[type="date"].v2-admin-date-trigger-native::-webkit-datetime-edit-text,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) .v2-admin-filter-control .v2-admin-date-trigger input[type="date"].v2-admin-date-trigger-native::-webkit-datetime-edit-day-field,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) .v2-admin-filter-control .v2-admin-date-trigger input[type="date"].v2-admin-date-trigger-native::-webkit-datetime-edit-month-field,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) .v2-admin-filter-control .v2-admin-date-trigger input[type="date"].v2-admin-date-trigger-native::-webkit-datetime-edit-year-field {
+  opacity: 0 !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+}
+
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) .v2-admin-filter-control .v2-admin-date-trigger input[type="date"].v2-admin-date-trigger-native::-webkit-calendar-picker-indicator {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  opacity: 0 !important;
+  cursor: pointer !important;
+}

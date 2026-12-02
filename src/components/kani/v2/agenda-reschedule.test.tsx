@@ -213,7 +213,7 @@ describe("V2Appointments — Reschedule modals & in-place flow", () => {
     render(<V2Appointments />);
 
     // Open filters to navigate to yesterday
-    const dateInput = screen.getByLabelText("Fecha");
+    const dateInput = screen.getByLabelText(/^(Fecha|Rango)$/);
     fireEvent.change(dateInput, { target: { value: yesterday } });
 
     fireEvent.click(screen.getByRole("button", { name: "Cancelar turno" }));
@@ -352,7 +352,7 @@ describe("V2Appointments — Reschedule modals & in-place flow", () => {
       ];
 
       render(<V2Appointments />);
-      fireEvent.change(screen.getByLabelText("Fecha"), { target: { value: yesterday } });
+      fireEvent.change(screen.getByLabelText(/^(Fecha|Rango)$/), { target: { value: yesterday } });
       fireEvent.click(screen.getByRole("button", { name: "Cancelar turno" }));
 
       const dialog = screen.getByRole("dialog");
@@ -397,7 +397,7 @@ describe("V2Appointments — Reschedule modals & in-place flow", () => {
     mocks.readAvailabilityStartsForRange.mockResolvedValue(manySlots);
 
     render(<V2Appointments />);
-    fireEvent.change(screen.getByLabelText("Fecha"), { target: { value: futureDate } });
+    fireEvent.change(screen.getByLabelText(/^(Fecha|Rango)$/), { target: { value: futureDate } });
     fireEvent.click(screen.getByRole("button", { name: "Cancelar turno" }));
 
     const dialog = screen.getByRole("dialog");
@@ -494,7 +494,7 @@ describe("V2Appointments — Reschedule modals & in-place flow", () => {
     );
 
     render(<V2Appointments />);
-    fireEvent.change(screen.getByLabelText("Fecha"), { target: { value: futureDate } });
+    fireEvent.change(screen.getByLabelText(/^(Fecha|Rango)$/), { target: { value: futureDate } });
     fireEvent.click(screen.getByRole("button", { name: "Cancelar turno" }));
     const dialog = screen.getByRole("dialog");
 

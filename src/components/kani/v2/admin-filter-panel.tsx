@@ -1,5 +1,61 @@
 import type { ReactNode } from "react";
+import { CalendarDays } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+export interface AdminFilterDateTriggerProps {
+  id: string;
+  value: string;
+  displayText: string;
+  min?: string;
+  max?: string;
+  disabled?: boolean;
+  isRange?: boolean;
+  onChange: (nextDate: string) => void;
+}
+
+export function AdminFilterDateTrigger({
+  id,
+  value,
+  displayText,
+  min,
+  max,
+  disabled,
+  isRange = false,
+  onChange,
+}: AdminFilterDateTriggerProps) {
+  return (
+    <div
+      className={cn(
+        "v2-admin-date-trigger",
+        isRange && "is-range",
+        disabled && "is-disabled",
+      )}
+      data-date-mode={isRange ? "range" : "single"}
+    >
+      <span className="v2-admin-date-trigger-text" title={displayText}>
+        {displayText}
+      </span>
+      <CalendarDays size={14} className="v2-admin-date-trigger-icon" aria-hidden="true" />
+      <input
+        id={id}
+        type="date"
+        className="v2-admin-date-trigger-native"
+        min={min}
+        max={max}
+        value={value}
+        disabled={disabled}
+        onClick={(event) => {
+          try {
+            (event.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
+          } catch {
+            // Fallback al selector nativo del navegador
+          }
+        }}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </div>
+  );
+}
 
 export interface AdminFilterLabelProps {
   htmlFor?: string;

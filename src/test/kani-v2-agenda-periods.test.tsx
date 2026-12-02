@@ -231,10 +231,10 @@ describe('V2Appointments periods and historical queries', () => {
 
   it('switches to Fecha exacta when picking a date in Fecha and allows resetting to Hoy', () => {
     render(<V2Appointments />);
-    const fechaInput = screen.getByLabelText('Fecha');
+    const fechaInput = screen.getByLabelText(/^(Fecha|Rango)$/);
     const periodSelect = screen.getByLabelText('Período') as HTMLSelectElement;
 
-    // User chooses past date in Fecha
+    // User chooses past date in Fecha/Rango
     fireEvent.change(fechaInput, { target: { value: pastDate } });
     expect(periodSelect.value).toBe('DATE');
 
