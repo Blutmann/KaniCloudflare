@@ -12,7 +12,7 @@ import { createBookingOrderFn, getAppointmentPaymentStatusFn } from '@/lib/kani-
 import { createRealAppointment, appointmentErrorMessage } from '@/lib/kani-appointments';
 import { resolveBookingPaymentGateway } from '@/lib/kani-payment-routing';
 import { PaywayTokenizationError, tokenizePaywayForm } from '@/lib/kani-payway.browser';
-import { formatUserErrorWithCode, PAYWAY_MESSAGES, type PaywayCheckout, type PaywayDraft, type PaywayResult } from '@/lib/kani-payway';
+import { describePaywayRejectionReason, formatUserErrorWithCode, PAYWAY_MESSAGES, type PaywayCheckout, type PaywayDraft, type PaywayResult } from '@/lib/kani-payway';
 import { isAvailabilityConflictError, SlotUnavailableConflictError } from '@/lib/kani-booking-slots';
 import { readConfiguredServices, type ConfiguredService } from '@/lib/kani-availability';
 import { dateLabel, money, services, type Barber } from '@/lib/kani-model';
@@ -321,7 +321,9 @@ export function PaywayBooking({
   const [smartPhase, setSmartPhase] = useState<SmartConfirmationPhase>('idle');
   const [smartError, setSmartError] = useState<{
     kind: SmartConfirmationErrorKind;
+    subtitle?: string | null;
     detail: string;
+    tip?: string | null;
     code?: string | null;
     canRetry: boolean;
   } | null>(null);
@@ -1497,23 +1499,26 @@ export function PaywayBooking({
             : submittedFundingType === 'credit'
               ? '«Débito»'
               : 'la otra opción (Crédito / Prepaga o Débito)';
-        const baseDetail = isParamMethodMismatch
-          ? 'El tipo de tarjeta seleccionado (Crédito / Prepaga vs Débito) no coincide con tu plástico.'
-          : response.message || PAYWAY_MESSAGES.rejected;
+        const { subtitle: rejSubtitle, detail: rejDetail } = describePaywayRejectionReason(
+          response.errorCode,
+          response.message,
+        );
         const firstDualModeTip =
           submittedDualMode && submittedFundingType === 'debit'
-            ? ' Tip: Si tu tarjeta es de crédito o prepaga (Mercado Pago, Ualá, Prex, Lemon), tocá «Volver a intentar» y elegí «Crédito / Prepaga».'
+            ? 'Si tu tarjeta es de crédito o prepaga (Mercado Pago, Ualá, Prex, Lemon), tocá «Volver a intentar» y elegí «Crédito / Prepaga».'
             : submittedDualMode && submittedFundingType === 'credit'
-              ? ' Tip: Si tu tarjeta es de débito, tocá «Volver a intentar» y elegí «Débito».'
-              : '';
+              ? 'Si tu tarjeta es de débito, tocá «Volver a intentar» y elegí «Débito».'
+              : null;
         const retryTip = isParamMethodMismatch
-          ? ` Tocá «Volver a intentar» y probá seleccionando ${suggestedOtherOption}.`
+          ? `Tocá «Volver a intentar» y probá seleccionando ${suggestedOtherOption}.`
           : nextRej >= 2
-            ? ' Tip: Si usás Mercado Pago, Ualá, Prex, Lemon o Personal Pay, elegí «Crédito / Prepaga». Si el problema persiste, probá con otra tarjeta.'
+            ? 'Si usás Mercado Pago, Ualá, Prex, Lemon o Personal Pay, elegí «Crédito / Prepaga».'
             : firstDualModeTip;
         setSmartError({
           kind: 'payment_rejected',
-          detail: `${baseDetail}${retryTip}`,
+          subtitle: rejSubtitle,
+          detail: rejDetail,
+          tip: retryTip,
           code: response.errorCode || 'PW-PAY-REJ',
           canRetry: true,
         });
@@ -2000,7 +2005,9 @@ export function PaywayBooking({
               <BookingConfirmationStatusView
                 phase={activeSmartPhase}
                 errorKind={smartError?.kind ?? (result?.state === 'review' ? 'payment_review' : hasPendingPayment ? 'pending_unknown' : null)}
+                errorSubtitle={smartError?.subtitle ?? null}
                 errorDetail={smartError?.detail ?? result?.message ?? null}
+                errorTip={smartError?.tip ?? null}
                 errorCode={smartError?.code ?? (result?.state && result.state !== 'approved' ? result.errorCode ?? null : null)}
                 canRetry={Boolean(smartError?.canRetry && !hasPendingPayment && !isVerifying)}
                 canCheckStatus={Boolean(pendingCheck)}

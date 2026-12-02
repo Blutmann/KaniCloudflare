@@ -130,6 +130,99 @@ export function formatUserErrorWithCode(message: string, errorCode?: string | nu
   return `${message} (Cód: ${cleanCode})`;
 }
 
+export function describePaywayRejectionReason(
+  errorCode?: string | null,
+  fallbackMessage?: string | null,
+): { subtitle: string; detail: string } {
+  const code = String(errorCode ?? '').trim().toUpperCase();
+  const suffix = code.replace(/^PW-(?:PAY|CHK)-(?:REJ|BANK|PARAM)-?/, '');
+
+  if (code.startsWith('PW-PAY-PARAM-PAYMENT_METHOD')) {
+    return {
+      subtitle: 'El tipo de tarjeta seleccionado no coincide con tu plástico.',
+      detail: 'No se realizó ningún cobro ni se confirmó el turno.',
+    };
+  }
+  if (suffix === '51' || suffix.includes('INSUFFICIENT') || suffix.includes('FONDOS')) {
+    return {
+      subtitle: 'Saldo o límite insuficiente en tu tarjeta.',
+      detail: 'No se realizó ningún cobro ni se confirmó el turno. Verificá tu saldo disponible o probá con otra tarjeta.',
+    };
+  }
+  if (suffix === '57' || suffix.includes('NOT_PERMITTED')) {
+    return {
+      subtitle: 'Tu banco o billetera no habilitó esta operación.',
+      detail: 'No se realizó ningún cobro ni se confirmó el turno. Revisá en tu app que la tarjeta esté activa para compras online o probá con otra.',
+    };
+  }
+  if (suffix === '54' || suffix.includes('EXPIRED')) {
+    return {
+      subtitle: 'Tu tarjeta figura vencida.',
+      detail: 'No se realizó ningún cobro ni se confirmó el turno. Revisá la fecha de vencimiento o probá con otra tarjeta.',
+    };
+  }
+  if (suffix === '61' || suffix === '65' || suffix.includes('LIMIT') || suffix.includes('EXCEED')) {
+    return {
+      subtitle: 'Superaste el límite permitido por tu tarjeta.',
+      detail: 'No se realizó ningún cobro ni se confirmó el turno. Verificá tu límite diario o probá con otra tarjeta.',
+    };
+  }
+  if (suffix === '63' || suffix.includes('SECURITY') || suffix.includes('FRAUD')) {
+    return {
+      subtitle: 'Tu banco o billetera bloqueó el intento por seguridad.',
+      detail: 'No se realizó ningún cobro ni se confirmó el turno. Autorizá la compra en tu app o probá con otra tarjeta.',
+    };
+  }
+  if (suffix === '14' || suffix.includes('INVALID_CARD')) {
+    return {
+      subtitle: 'Los datos de la tarjeta no coinciden.',
+      detail: 'No se realizó ningún cobro ni se confirmó el turno. Revisá número, vencimiento y CVV o probá con otra tarjeta.',
+    };
+  }
+  if (suffix === '55' || suffix === '75' || suffix === '82' || suffix === 'N7' || suffix.includes('CVV')) {
+    return {
+      subtitle: 'El código de seguridad (CVV) es incorrecto.',
+      detail: 'No se realizó ningún cobro ni se confirmó el turno. Revisá el CVV de tu tarjeta o probá con otra.',
+    };
+  }
+  if (suffix === '41' || suffix === '43' || suffix.includes('LOST') || suffix.includes('STOLEN')) {
+    return {
+      subtitle: 'Tu tarjeta figura bloqueada o denunciada.',
+      detail: 'No se realizó ningún cobro ni se confirmó el turno. Contactá a tu banco o probá con otra tarjeta.',
+    };
+  }
+  if (suffix === '12' || suffix === '13') {
+    return {
+      subtitle: 'Operación no habilitada para esta tarjeta.',
+      detail: 'No se realizó ningún cobro ni se confirmó el turno. Probá con otra tarjeta.',
+    };
+  }
+  if (suffix === '91' || suffix === '96' || suffix.includes('ISSUER') || suffix.includes('SWITCH')) {
+    return {
+      subtitle: 'El banco no respondió a tiempo.',
+      detail: 'No se realizó ningún cobro ni se confirmó el turno. Podés reintentar en unos segundos o usar otra tarjeta.',
+    };
+  }
+  if (
+    suffix === '05' ||
+    suffix === '5' ||
+    code.startsWith('PW-PAY-REJ') ||
+    code.startsWith('PW-PAY-BANK') ||
+    code.startsWith('PW-CHK-REJ')
+  ) {
+    return {
+      subtitle: 'Tu banco o billetera rechazó el pago.',
+      detail: 'No se realizó ningún cobro ni se confirmó el turno. Podés reintentar o usar otra tarjeta.',
+    };
+  }
+
+  const trimmedFallback = typeof fallbackMessage === 'string' ? fallbackMessage.trim() : '';
+  return {
+    subtitle: 'Tu banco o billetera rechazó el pago.',
+    detail: trimmedFallback || 'No se realizó ningún cobro ni se confirmó el turno. Podés reintentar o usar otra tarjeta.',
+  };
+}
+
 export function validatePaywayDraft(input: unknown): PaywayDraft {
   if (!input || typeof input !== 'object') throw new Error('PAYWAY_DRAFT_INVALID');
   const d = input as Partial<PaywayDraft> & Record<string, unknown>;

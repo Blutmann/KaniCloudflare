@@ -8469,7 +8469,7 @@ html[data-theme] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .l
   .liquid-glass-reservation .confirmation-secondary:not(:disabled),
   .liquid-glass-reservation .confirmation a[class*="border"]:not(.action-brand):not(.action-positive),
   .payway-checkout button[type="button"]:not(:disabled):not(.right-4):not(.v2-dialog-close):not(.payway-modal-close):not(.payway-help-trigger):not(.payway-funding-option),
-  [role="dialog"]:not(.notification-popover) button:not(:disabled):not(.action-positive):not(.v2-primary):not(.v2-destructive):not(.v2-danger):not(.action-brand):not(.action-confirm):not([type="submit"]):not(.right-4):not(.v2-dialog-close):not(.kani-modal-close):not(.payway-modal-close):not(.kani-notif-confirm-cancel):not(.payway-help-trigger):not(.payway-funding-option):not(.kani-dcode-rotate-btn)
+  [role="dialog"]:not(.notification-popover) button:not(:disabled):not(.action-positive):not(.v2-primary):not(.v2-destructive):not(.v2-danger):not(.action-brand):not(.action-confirm):not([type="submit"]):not(.right-4):not(.v2-dialog-close):not(.kani-modal-close):not(.payway-modal-close):not(.kani-notif-confirm-cancel):not(.payway-help-trigger):not(.payway-funding-option):not(.kani-dcode-rotate-btn):not(.smart-confirm-primary-btn):not(.smart-confirm-secondary-btn):not(.smart-confirm-code-btn)
 ) {
   background: var(--lg-sys-btn-secondary-bg) !important;
   background-color: transparent !important;
@@ -8501,7 +8501,7 @@ html[data-theme] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .l
   .liquid-glass-reservation .confirmation-secondary:not(:disabled),
   .liquid-glass-reservation .confirmation a[class*="border"]:not(.action-brand):not(.action-positive),
   .payway-checkout button[type="button"]:not(:disabled):not(.right-4):not(.v2-dialog-close):not(.payway-modal-close):not(.payway-help-trigger):not(.payway-funding-option),
-  [role="dialog"]:not(.notification-popover) button:not(:disabled):not(.action-positive):not(.v2-primary):not(.v2-destructive):not(.v2-danger):not(.action-brand):not(.action-confirm):not([type="submit"]):not(.right-4):not(.v2-dialog-close):not(.kani-modal-close):not(.payway-modal-close):not(.kani-notif-confirm-cancel):not(.payway-help-trigger):not(.payway-funding-option):not(.kani-dcode-rotate-btn)
+  [role="dialog"]:not(.notification-popover) button:not(:disabled):not(.action-positive):not(.v2-primary):not(.v2-destructive):not(.v2-danger):not(.action-brand):not(.action-confirm):not([type="submit"]):not(.right-4):not(.v2-dialog-close):not(.kani-modal-close):not(.payway-modal-close):not(.kani-notif-confirm-cancel):not(.payway-help-trigger):not(.payway-funding-option):not(.kani-dcode-rotate-btn):not(.smart-confirm-primary-btn):not(.smart-confirm-secondary-btn):not(.smart-confirm-code-btn)
 ):hover {
   background: var(--lg-sys-btn-secondary-hover) !important;
   border-color: var(--lg-sys-border-strong) !important;
@@ -8512,7 +8512,7 @@ html[data-theme] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .l
   .liquid-glass-reservation .booking-back-button:not(:disabled),
   .liquid-glass-reservation .confirmation-secondary:not(:disabled),
   .payway-checkout button[type="button"]:not(:disabled):not(.right-4):not(.v2-dialog-close):not(.payway-modal-close):not(.payway-help-trigger):not(.payway-funding-option),
-  [role="dialog"]:not(.notification-popover) button:not(:disabled):not(.action-positive):not(.v2-primary):not(.v2-destructive):not(.v2-danger):not(.action-brand):not(.action-confirm):not([type="submit"]):not(.right-4):not(.v2-dialog-close):not(.kani-modal-close):not(.payway-modal-close):not(.kani-notif-confirm-cancel):not(.payway-help-trigger):not(.payway-funding-option):not(.kani-dcode-rotate-btn)
+  [role="dialog"]:not(.notification-popover) button:not(:disabled):not(.action-positive):not(.v2-primary):not(.v2-destructive):not(.v2-danger):not(.action-brand):not(.action-confirm):not([type="submit"]):not(.right-4):not(.v2-dialog-close):not(.kani-modal-close):not(.payway-modal-close):not(.kani-notif-confirm-cancel):not(.payway-help-trigger):not(.payway-funding-option):not(.kani-dcode-rotate-btn):not(.smart-confirm-primary-btn):not(.smart-confirm-secondary-btn):not(.smart-confirm-code-btn)
 ):active {
   background: var(--lg-sys-btn-secondary-active) !important;
   transform: scale(0.985) !important;
@@ -12370,8 +12370,8 @@ html[data-theme] body.liquid-glass-active [data-slot="dialog-content"].smart-con
   overflow-x: hidden !important;
   overflow-y: auto !important;
   overscroll-behavior: contain !important;
-  padding: 28px 26px !important;
-  padding-bottom: max(28px, env(safe-area-inset-bottom, 28px)) !important;
+  padding: 36px 28px !important;
+  padding-bottom: max(36px, env(safe-area-inset-bottom, 36px)) !important;
   border-radius: 24px !important;
   -webkit-backdrop-filter: blur(26px) saturate(155%) !important;
   backdrop-filter: blur(26px) saturate(155%) !important;
@@ -12409,8 +12409,8 @@ html[data-theme="dark"] body.liquid-glass-active [data-slot="dialog-content"].sm
       420px,
       calc(var(--kani-vv-width, 100vw) - max(32px, env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px)))
     ) !important;
-    padding: 24px 20px !important;
-    padding-bottom: max(24px, env(safe-area-inset-bottom, 24px)) !important;
+    padding: 40px 24px !important;
+    padding-bottom: max(36px, env(safe-area-inset-bottom, 36px)) !important;
   }
 }
 
@@ -12420,7 +12420,7 @@ html[data-theme="dark"] body.liquid-glass-active [data-slot="dialog-content"].sm
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 16px;
+  gap: 28px;
 }
 
 .smart-confirm-orb {
@@ -12496,13 +12496,15 @@ html[data-theme="dark"] .smart-confirm-orb--error {
 .smart-confirm-copy {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
   max-width: 100%;
 }
 
 .smart-confirm-title {
   font-size: 19px !important;
-  line-height: 1.25 !important;
+  line-height: 1.3 !important;
   font-weight: 600 !important;
   letter-spacing: -0.015em !important;
   margin: 0 !important;
@@ -12511,7 +12513,7 @@ html[data-theme="dark"] .smart-confirm-orb--error {
 
 .smart-confirm-description {
   font-size: 14.5px !important;
-  line-height: 1.45 !important;
+  line-height: 1.55 !important;
   margin: 0 !important;
   color: #4b5563 !important;
 }
@@ -12523,8 +12525,8 @@ html[data-theme="dark"] .smart-confirm-description {
 .smart-confirm-secondary,
 .smart-confirm-detail {
   font-size: 13px !important;
-  line-height: 1.45 !important;
-  margin: 2px 0 0 !important;
+  line-height: 1.55 !important;
+  margin: 4px 0 0 !important;
   color: #6b7280 !important;
   overflow-wrap: anywhere;
 }
@@ -12580,46 +12582,124 @@ html[data-theme="dark"] :is(body.liquid-glass-active, body:has(.liquid-glass-hea
   box-shadow: 0 0 0 2px rgba(223, 191, 120, 0.26) !important;
 }
 
+.smart-confirm-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  text-align: left;
+  width: 100%;
+  margin-top: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  background: rgba(196, 152, 72, 0.12);
+  border: 1px solid rgba(196, 152, 72, 0.34);
+  color: #5c4618;
+}
+
+.smart-confirm-tip-icon {
+  margin-top: 2px;
+  color: #b98e43;
+}
+
+html[data-theme="dark"] .smart-confirm-tip {
+  background: rgba(224, 188, 114, 0.12);
+  border-color: rgba(224, 188, 114, 0.32);
+  color: #f3e4c3;
+}
+
+html[data-theme="dark"] .smart-confirm-tip-icon {
+  color: #e7c882;
+}
+
+.smart-confirm-code-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  min-height: 40px !important;
+  margin-top: 8px !important;
+  padding: 9px 16px !important;
+  border-radius: 999px !important;
+  font-size: 13px !important;
+  line-height: 1.35 !important;
+  cursor: pointer !important;
+  position: relative !important;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease !important;
+}
+
+.smart-confirm-code-btn::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
+.smart-confirm-code-btn:active {
+  transform: scale(0.98) !important;
+}
+
+.smart-confirm-code-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--lg-font-ui, sans-serif);
+  font-size: 11.5px;
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+html[data-theme="light"] .smart-confirm-code {
+  color: #374151 !important;
+  background: rgba(15, 23, 42, 0.06) !important;
+  border: 1px solid rgba(15, 23, 42, 0.14) !important;
+}
+
 html[data-theme="dark"] .smart-confirm-code {
-  color: rgba(236, 234, 228, 0.82) !important;
-  background: rgba(255, 255, 255, 0.08) !important;
-  border-color: rgba(255, 255, 255, 0.16) !important;
+  color: rgba(236, 234, 228, 0.92) !important;
+  background: rgba(255, 255, 255, 0.09) !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
 }
 
 .smart-confirm-actions {
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 4px;
+  gap: 14px;
+  margin-top: 8px;
 }
 
 .smart-confirm-primary-btn,
 .smart-confirm-secondary-btn {
   width: 100% !important;
-  min-height: 44px !important;
+  min-height: 48px !important;
   border-radius: 14px !important;
-  font-weight: 500 !important;
   font-size: 14.5px !important;
 }
 
-html[data-theme] body.liquid-glass-active [data-slot="dialog-content"].smart-confirm-modal .smart-confirm-primary-btn {
-  background: linear-gradient(135deg, #d7b26d 0%, #b98e43 100%) !important;
+html[data-theme] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .liquid-glass-reservation)) [data-slot="dialog-content"].smart-confirm-modal .smart-confirm-primary-btn {
+  background: linear-gradient(135deg, #e2be79 0%, #c49645 100%) !important;
   color: #1c160d !important;
-  border: 1px solid rgba(255, 244, 214, 0.5) !important;
-  box-shadow: 0 8px 20px rgba(185, 142, 67, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
+  -webkit-text-fill-color: #1c160d !important;
+  font-weight: 600 !important;
+  border: 1px solid rgba(255, 244, 214, 0.58) !important;
+  box-shadow: 0 8px 20px rgba(185, 142, 67, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.48) !important;
 }
 
-html[data-theme="light"] body.liquid-glass-active [data-slot="dialog-content"].smart-confirm-modal .smart-confirm-secondary-btn {
+html[data-theme="light"] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .liquid-glass-reservation)) [data-slot="dialog-content"].smart-confirm-modal .smart-confirm-secondary-btn {
   background: rgba(255, 255, 255, 0.54) !important;
   border: 1px solid rgba(52, 56, 62, 0.16) !important;
   color: #1f2328 !important;
+  -webkit-text-fill-color: #1f2328 !important;
+  font-weight: 500 !important;
 }
 
-html[data-theme="dark"] body.liquid-glass-active [data-slot="dialog-content"].smart-confirm-modal .smart-confirm-secondary-btn {
+html[data-theme="dark"] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .liquid-glass-reservation)) [data-slot="dialog-content"].smart-confirm-modal .smart-confirm-secondary-btn {
   background: rgba(255, 255, 255, 0.08) !important;
   border: 1px solid rgba(255, 255, 255, 0.18) !important;
   color: #f4f2ee !important;
+  -webkit-text-fill-color: #f4f2ee !important;
+  font-weight: 500 !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
