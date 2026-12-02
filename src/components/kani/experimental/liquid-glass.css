@@ -12125,15 +12125,20 @@ html[data-theme] body.liquid-glass-active .payway-checkout:has(.payway-card-form
   }
 
   html[data-theme] body.liquid-glass-active .payway-checkout .payway-card-form {
-    margin-top: 8px !important;
+    margin-top: 10px !important;
   }
 
   html[data-theme] body.liquid-glass-active .payway-checkout .payway-card-form fieldset {
-    gap: 8px !important;
+    gap: 10px !important;
   }
 
   html[data-theme] body.liquid-glass-active .payway-checkout .payway-card-form :is(label, .payway-field-label, .payway-field-group) {
-    gap: 3px !important;
+    gap: 4px !important;
+  }
+
+  html[data-theme] body.liquid-glass-active .payway-checkout .payway-funding-group {
+    gap: 4px !important;
+    margin-bottom: 2px !important;
   }
 
   html[data-theme] body.liquid-glass-active .payway-checkout .payway-funding-option {
@@ -12142,7 +12147,7 @@ html[data-theme] body.liquid-glass-active .payway-checkout:has(.payway-card-form
   }
 
   html[data-theme] body.liquid-glass-active .payway-checkout .payway-legal-disclaimer {
-    margin: 0 !important;
+    margin: 4px 0 2px !important;
     font-size: 10.5px !important;
     line-height: 1.3 !important;
   }

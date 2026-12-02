@@ -1502,7 +1502,7 @@ export function PaywayBooking({
         const retryTip = isParamMethodMismatch
           ? ` Tocá «Volver a intentar» y probá seleccionando ${suggestedOtherOption}.`
           : nextRej >= 2
-            ? ' Tip: Si usás Mercado Pago, Ualá o Lemon, elegí «Crédito / Prepaga». Si el problema persiste, probá con otra tarjeta.'
+            ? ' Tip: Si usás Mercado Pago, Ualá, Prex, Lemon o Personal Pay, elegí «Crédito / Prepaga». Si el problema persiste, probá con otra tarjeta.'
             : '';
         setSmartError({
           kind: 'payment_rejected',
@@ -2038,7 +2038,7 @@ export function PaywayBooking({
                   >
                     <Clock size={14} className="shrink-0" aria-hidden="true" />
                     <span>
-                      Horario reservado por{' '}
+                      Tu horario queda reservado por{' '}
                       <strong className="tabular-nums text-foreground">{formatHoldCountdown(holdRemainingSec)}</strong>
                     </span>
                   </div>
@@ -2206,7 +2206,7 @@ export function PaywayBooking({
                         </p>
                       ) : (
                         <p className="payway-funding-hint">
-                          Mercado Pago / Ualá / Lemon → Crédito / Prepaga.
+                          Mercado Pago, Ualá, Prex o Lemon → Crédito / Prepaga.
                         </p>
                       )}
                     </div>

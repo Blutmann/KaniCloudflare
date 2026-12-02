@@ -643,7 +643,8 @@
 
 @media (max-width: 640px) {
   .payway-funding-group {
-    gap: 3px;
+    gap: 4px;
+    margin-bottom: 2px;
   }
   .payway-funding-option {
     min-height: 36px;
@@ -665,22 +666,22 @@
     margin-top: 0 !important;
   }
   .payway-card-form {
-    margin-top: 8px;
+    margin-top: 10px;
   }
   .payway-card-form fieldset {
-    gap: 8px;
+    gap: 10px;
   }
   .payway-card-form label,
   .payway-field-label,
   .payway-field-group {
-    gap: 3px;
+    gap: 4px;
     font-size: 12px;
   }
   .payway-field-label-text {
     font-size: 12px;
   }
   .payway-legal-disclaimer {
-    margin: 0 !important;
+    margin: 4px 0 2px !important;
     font-size: 10.5px !important;
     line-height: 1.3 !important;
   }
