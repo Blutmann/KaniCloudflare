@@ -2034,13 +2034,12 @@ export function PaywayBooking({
                   <div
                     role="status"
                     aria-live="off"
-                    className="payway-hold-countdown flex items-center gap-2 rounded-xl border border-border/70 bg-background/60 px-3 py-2 text-xs text-muted-foreground mb-3"
+                    className="payway-hold-countdown flex items-center gap-2 rounded-xl border border-border/70 bg-background/60 px-3 py-1.5 text-xs text-muted-foreground mb-2"
                   >
                     <Clock size={14} className="shrink-0" aria-hidden="true" />
                     <span>
-                      Tu horario queda reservado por{' '}
-                      <strong className="tabular-nums text-foreground">{formatHoldCountdown(holdRemainingSec)}</strong>{' '}
-                      mientras completás el pago
+                      Horario reservado por{' '}
+                      <strong className="tabular-nums text-foreground">{formatHoldCountdown(holdRemainingSec)}</strong>
                     </span>
                   </div>
                 )}
@@ -2207,7 +2206,7 @@ export function PaywayBooking({
                         </p>
                       ) : (
                         <p className="payway-funding-hint">
-                          Prepagas (Mercado Pago, Ualá, Lemon) van en Crédito / Prepaga. Si el plástico dice Débito, elegí Débito.
+                          Mercado Pago / Ualá / Lemon → Crédito / Prepaga.
                         </p>
                       )}
                     </div>
