@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, CheckCircle2, CircleAlert, Clock, HelpCircle, Instagram, Loader2, MapPin, X } from 'lucide-react';
-import { Booking, mapBenefitErrorMessage, type BookingPaymentDraft } from '@/components/kani/booking';
+import { Booking, getBenefitErrorCode, mapBenefitErrorMessage, type BookingPaymentDraft } from '@/components/kani/booking';
 import { clearBookingDraft } from '@/lib/kani-booking-draft';
 import { validateBenefitCodeQuoteFn } from '@/lib/kani-benefit-codes.functions';
 import { normalizeBenefitCode, type BenefitQuote } from '@/lib/kani-benefit-codes';
@@ -11,8 +11,8 @@ import { preparePaywayCheckoutFn, payPaywayDepositFn, checkPaywayPaymentStatusFn
 import { createBookingOrderFn, getAppointmentPaymentStatusFn } from '@/lib/kani-mercadopago.functions';
 import { createRealAppointment, appointmentErrorMessage } from '@/lib/kani-appointments';
 import { resolveBookingPaymentGateway } from '@/lib/kani-payment-routing';
-import { tokenizePaywayForm } from '@/lib/kani-payway.browser';
-import { PAYWAY_MESSAGES, type PaywayCheckout, type PaywayDraft, type PaywayResult } from '@/lib/kani-payway';
+import { PaywayTokenizationError, tokenizePaywayForm } from '@/lib/kani-payway.browser';
+import { formatUserErrorWithCode, PAYWAY_MESSAGES, type PaywayCheckout, type PaywayDraft, type PaywayResult } from '@/lib/kani-payway';
 import { isAvailabilityConflictError, SlotUnavailableConflictError } from '@/lib/kani-booking-slots';
 import { readConfiguredServices, type ConfiguredService } from '@/lib/kani-availability';
 import { dateLabel, money, services, type Barber } from '@/lib/kani-model';
@@ -21,12 +21,15 @@ import {
   formatCardPan,
   formatDni,
   getYearOptions,
+  hasCreditAndDebitOptions,
   MONTH_OPTIONS,
+  normalizeCardholderName,
   validateCardholder,
   validateCvv,
   validateDni,
   validateExpiry,
   validatePan,
+  type CardFundingType,
 } from '@/lib/kani-card-validation';
 import { KANI_MAPS_URL, KANI_MAPS_EMBED_URL } from '@/lib/kani-constants';
 import { BookingConfirmedScreen } from '@/components/kani/booking-confirmed-screen';
@@ -114,6 +117,19 @@ function formatHoldCountdown(totalSeconds: number): string {
   const mins = Math.floor(clamped / 60);
   const secs = clamped % 60;
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function computeSyncedHoldExpiryMs(expiresAt?: string, serverNow?: string): number {
+  const parsedExpiry = expiresAt ? Date.parse(expiresAt) : NaN;
+  if (!Number.isFinite(parsedExpiry)) {
+    return Date.now() + HOLD_WINDOW_MS;
+  }
+  const parsedServerNow = serverNow ? Date.parse(serverNow) : NaN;
+  if (Number.isFinite(parsedServerNow)) {
+    const remainingMs = Math.max(0, parsedExpiry - parsedServerNow);
+    return Date.now() + remainingMs;
+  }
+  return parsedExpiry > Date.now() ? parsedExpiry : Date.now() + HOLD_WINDOW_MS;
 }
 
 const MP_ACTIVE_ATTEMPT_STORAGE_KEY = 'kani:mercadopago:reservar-active-attempt';
@@ -293,11 +309,20 @@ export function PaywayBooking({
     code: string;
     quote: BenefitQuote | null;
   } | null>(null);
+  const [externalSlotConflictSync, setExternalSlotConflictSync] = useState<{
+    version: number;
+    requestedDate: string;
+    requestedTime: string;
+    requestedBarber: Barber;
+  } | null>(null);
+  const [consecutiveRejections, setConsecutiveRejections] = useState(0);
+  const [renewingHold, setRenewingHold] = useState(false);
   const modalDiscountInFlightRef = useRef(false);
   const [smartPhase, setSmartPhase] = useState<SmartConfirmationPhase>('idle');
   const [smartError, setSmartError] = useState<{
     kind: SmartConfirmationErrorKind;
     detail: string;
+    code?: string | null;
     canRetry: boolean;
   } | null>(null);
   const [manualStatusChecking, setManualStatusChecking] = useState(false);
@@ -327,6 +352,7 @@ export function PaywayBooking({
   }, [smartPhase]);
 
   // Modern Payway Form State
+  const [cardFundingType, setCardFundingType] = useState<CardFundingType | null>(null);
   const [cardNumber, setCardNumber] = useState('');
   const [month, setMonth] = useState('');
   const [year, setYear] = useState('');
@@ -441,6 +467,7 @@ export function PaywayBooking({
           setSmartError({
             kind: 'payment_rejected',
             detail: statusRes.message || PAYWAY_MESSAGES.rejected,
+            code: statusRes.errorCode || 'PW-CHK-REJ',
             canRetry: true,
           });
           setSmartPhase('error');
@@ -455,6 +482,7 @@ export function PaywayBooking({
           setSmartError({
             kind: 'payment_review',
             detail: statusRes.message || PAYWAY_MESSAGES.late_review,
+            code: statusRes.errorCode || 'PW-CHK-REV',
             canRetry: false,
           });
           setSmartPhase('error');
@@ -539,6 +567,7 @@ export function PaywayBooking({
           setSmartError({
             kind: 'payment_rejected',
             detail: statusRes.message || PAYWAY_MESSAGES.rejected,
+            code: statusRes.errorCode || 'PW-CHK-REJ',
             canRetry: true,
           });
           setSmartPhase('error');
@@ -549,6 +578,7 @@ export function PaywayBooking({
           setSmartError({
             kind: 'payment_review',
             detail: statusRes.message || PAYWAY_MESSAGES.late_review,
+            code: statusRes.errorCode || 'PW-CHK-REV',
             canRetry: false,
           });
           setSmartPhase('error');
@@ -615,6 +645,7 @@ export function PaywayBooking({
           setSmartError({
             kind: 'payment_rejected',
             detail: statusRes.message || PAYWAY_MESSAGES.rejected,
+            code: statusRes.errorCode || 'PW-CHK-REJ',
             canRetry: true,
           });
           setSmartPhase('error');
@@ -626,6 +657,7 @@ export function PaywayBooking({
           setSmartError({
             kind: 'payment_review',
             detail: statusRes.message || PAYWAY_MESSAGES.late_review,
+            code: statusRes.errorCode || 'PW-CHK-REV',
             canRetry: false,
           });
           setSmartPhase('error');
@@ -648,10 +680,28 @@ export function PaywayBooking({
   const yearOptions = useMemo(() => getYearOptions(now), [now]);
   const isCurrentYearSelected = Boolean(year && (year === currentYearShort || year === String(currentYear)));
 
-  const detected = useMemo(
-    () => detectCardNetwork(cardNumber, checkout?.methods ?? []),
+  const rawDetected = useMemo(
+    () => detectCardNetwork(cardNumber, checkout?.methods ?? [], null),
     [cardNumber, checkout?.methods]
   );
+
+  const effectiveFundingType: CardFundingType | null =
+    !rawDetected.supportsCredit && rawDetected.supportsDebit
+      ? 'debit'
+      : rawDetected.supportsCredit && !rawDetected.supportsDebit
+        ? 'credit'
+        : cardFundingType;
+
+  const detected = useMemo(
+    () => detectCardNetwork(cardNumber, checkout?.methods ?? [], effectiveFundingType),
+    [cardNumber, checkout?.methods, effectiveFundingType]
+  );
+
+  const fundingCapabilities = useMemo(
+    () => hasCreditAndDebitOptions(checkout?.methods ?? []),
+    [checkout?.methods]
+  );
+  const showFundingSelector = fundingCapabilities.hasCredit && fundingCapabilities.hasDebit;
 
   // Field validations
   const panValidation = useMemo(
@@ -664,7 +714,11 @@ export function PaywayBooking({
   const showPanInvalid =
     panValidation.status === 'invalid' ||
     ((touched.cardNumber || submitAttempted) && (isPanEmpty || isPanIncomplete));
-  const showPanValid = !isPanEmpty && panValidation.status === 'valid' && detected.isSupported && Boolean(detected.methodId);
+  const showPanValid =
+    !isPanEmpty &&
+    panValidation.status === 'valid' &&
+    detected.isSupported &&
+    (Boolean(detected.methodId) || detected.requiresFundingSelection);
   const panStatus = showPanValid ? 'valid' : showPanInvalid ? 'invalid' : 'idle';
   const panError = showPanInvalid
     ? isPanEmpty
@@ -674,6 +728,9 @@ export function PaywayBooking({
           ? 'Esta tarjeta no está disponible como medio de pago.'
           : 'Número de tarjeta inválido.')
     : null;
+
+  const isFundingMissing = showFundingSelector && !detected.methodId && (detected.requiresFundingSelection || effectiveFundingType === null);
+  const showFundingError = showFundingSelector && isFundingMissing && (Boolean(touched.fundingType) || submitAttempted || (!isPanEmpty && panValidation.status === 'valid'));
 
   const expiryValidation = useMemo(() => validateExpiry(month, year, now), [month, year, now]);
   const isExpiryIncomplete = !month || !year;
@@ -722,13 +779,15 @@ export function PaywayBooking({
     showHolderValid &&
     showDniValid &&
     detected.isSupported &&
-    Boolean(detected.methodId);
+    Boolean(detected.methodId) &&
+    !isFundingMissing;
 
   function markTouched(field: string) {
     setTouched(current => ({ ...current, [field]: true }));
   }
 
   function resetFormState() {
+    setCardFundingType(null);
     setCardNumber('');
     setMonth('');
     setYear('');
@@ -775,7 +834,7 @@ export function PaywayBooking({
     return () => window.removeEventListener('popstate', handlePopState);
   }, [confirmed]);
 
-  async function begin(draft: BookingPaymentDraft) {
+  async function begin(draft: BookingPaymentDraft, options?: { suppressSlotConflictThrow?: boolean }) {
     if (isApprovedConfirmed) return;
     if (opening.current || smartPhase === 'processing' || hasPendingPayment || result?.state === 'unknown' || result?.state === 'review') {
       setOpen(true);
@@ -859,20 +918,26 @@ export function PaywayBooking({
         setSmartError({
           kind: 'zero_deposit',
           detail: 'No pudimos confirmar la reserva con el beneficio. Tus datos no se perdieron.',
+          code: 'PW-ZERO-FAIL',
           canRetry: true,
         });
         setSmartPhase('error');
       } catch (err: any) {
         const rawMsg = err?.message || '';
         let friendlyMsg = 'No pudimos confirmar tu reserva. Tus datos no se perdieron.';
+        let zeroCode = 'PW-ZERO-ERR';
         if (rawMsg.includes('BENEFIT_CODE_ALREADY_CONSUMED') || rawMsg.includes('ya fue utilizado')) {
           friendlyMsg = 'Este código de beneficio ya fue utilizado.';
+          zeroCode = 'PW-ZERO-USED';
         } else if (rawMsg.includes('BENEFIT_CODE_DISABLED') || rawMsg.includes('desactivado')) {
           friendlyMsg = 'Este código de beneficio ha sido desactivado.';
+          zeroCode = 'PW-ZERO-DISABLED';
         } else if (rawMsg.includes('BENEFIT_CODE_LOCKED') || rawMsg.includes('bloqueado')) {
           friendlyMsg = 'El código está siendo utilizado en otra reserva en curso. Reintentá en unos minutos.';
+          zeroCode = 'PW-ZERO-LOCKED';
         } else if (rawMsg.includes('BENEFIT_CODE_NOT_FOUND') || rawMsg.includes('no existe')) {
           friendlyMsg = 'El código de beneficio no existe o es inválido.';
+          zeroCode = 'PW-ZERO-NOTFOUND';
         } else if (
           rawMsg.includes('SLOT_COLLISION') ||
           rawMsg.includes('no está disponible') ||
@@ -890,6 +955,7 @@ export function PaywayBooking({
           });
         } else if (isLikelyNetworkError(err)) {
           friendlyMsg = 'Detectamos un problema de conexión. Verificá tu red e intentá nuevamente; tus datos siguen guardados.';
+          zeroCode = 'PW-ZERO-NET';
         } else if (rawMsg) {
           friendlyMsg = rawMsg;
         }
@@ -897,6 +963,7 @@ export function PaywayBooking({
           setSmartError({
             kind: 'zero_deposit',
             detail: friendlyMsg,
+            code: zeroCode,
             canRetry: true,
           });
           setSmartPhase('error');
@@ -1044,26 +1111,31 @@ export function PaywayBooking({
           }
 
           const rawErr = orderRes?.error || 'ORDER_CREATION_FAILED';
-          const detail =
-            rawErr === 'BENEFIT_CODE_LOCKED_OR_INVALID' || rawErr === 'BENEFIT_CODE_NOT_FOUND'
-              ? 'No pudimos aplicar el código de beneficio. Revisalo o intentá nuevamente.'
-              : 'No pudimos iniciar el pago con Mercado Pago. Tus datos no se perdieron. Podés volver a intentarlo.';
-          setResult({ state: 'unavailable', message: detail });
+          const isBenefitErr = rawErr === 'BENEFIT_CODE_LOCKED_OR_INVALID' || rawErr === 'BENEFIT_CODE_NOT_FOUND';
+          const mpCode = isBenefitErr ? 'PW-MP-BEN' : 'PW-MP-ORDER';
+          const detail = isBenefitErr
+            ? 'No pudimos aplicar el código de beneficio. Revisalo o intentá nuevamente.'
+            : 'No pudimos iniciar el pago con Mercado Pago. Tus datos no se perdieron. Podés volver a intentarlo.';
+          setResult({ state: 'unavailable', message: detail, errorCode: mpCode });
           setSmartError({
             kind: 'prepare',
             detail,
+            code: mpCode,
             canRetry: true,
           });
           setSmartPhase('error');
         }
       } catch (err) {
-        const detail = isLikelyNetworkError(err)
+        const isNet = isLikelyNetworkError(err);
+        const mpCode = isNet ? 'PW-MP-NET' : 'PW-MP-ERR';
+        const detail = isNet
           ? 'No pudimos conectarnos con Mercado Pago para iniciar el pago. Verificá tu conexión e intentá nuevamente.'
           : 'No pudimos iniciar el pago con Mercado Pago. Tus datos no se perdieron. Podés volver a intentarlo.';
-        setResult({ state: 'unavailable', message: detail });
+        setResult({ state: 'unavailable', message: detail, errorCode: mpCode });
         setSmartError({
           kind: 'prepare',
           detail,
+          code: mpCode,
           canRetry: true,
         });
         setSmartPhase('error');
@@ -1078,7 +1150,7 @@ export function PaywayBooking({
     }
 
     if (draft.name && !cardHolder) {
-      setCardHolder(draft.name);
+      setCardHolder(normalizeCardholderName(draft.name));
     }
     opening.current = true;
     setMpRedirectNotice(false);
@@ -1110,10 +1182,7 @@ export function PaywayBooking({
           setOpen(false);
           return;
         }
-        const parsedExpiry = response.checkout.expiresAt ? Date.parse(response.checkout.expiresAt) : NaN;
-        const effectiveExpiry = Number.isFinite(parsedExpiry) && parsedExpiry > Date.now()
-          ? parsedExpiry
-          : Date.now() + HOLD_WINDOW_MS;
+        const effectiveExpiry = computeSyncedHoldExpiryMs(response.checkout.expiresAt, response.checkout.serverNow);
         setSmartPhase('idle');
         setSmartError(null);
         setCheckout(response.checkout);
@@ -1132,22 +1201,27 @@ export function PaywayBooking({
         });
       } else {
         const msg = response.message || PAYWAY_MESSAGES.unavailable;
-        setResult({ state: response.state ?? 'unavailable', message: msg });
+        const prepCode = response.errorCode || (response.correlationId ? `PW-PREP-${response.correlationId.toUpperCase()}` : 'PW-PREP-ERR');
+        setResult({ state: response.state ?? 'unavailable', message: msg, errorCode: prepCode });
         setSmartError({
           kind: 'prepare',
           detail: msg,
+          code: prepCode,
           canRetry: true,
         });
         setSmartPhase('error');
       }
     } catch (err) {
-      const msg = isLikelyNetworkError(err)
+      const isNet = isLikelyNetworkError(err);
+      const errCode = isNet ? 'PW-PREP-NET' : 'PW-PREP-EX';
+      const msg = isNet
         ? 'No pudimos conectarnos para iniciar la confirmación. Verificá tu conexión e intentá nuevamente.'
         : PAYWAY_MESSAGES.unavailable;
-      setResult({ state: 'unavailable', message: msg });
+      setResult({ state: 'unavailable', message: msg, errorCode: errCode });
       setSmartError({
         kind: 'prepare',
         detail: msg,
+        code: errCode,
         canRetry: true,
       });
       setSmartPhase('error');
@@ -1156,6 +1230,15 @@ export function PaywayBooking({
       setPreparing(false);
     }
     if (slotConflictToThrow) {
+      if (options?.suppressSlotConflictThrow) {
+        setExternalSlotConflictSync({
+          version: Date.now(),
+          requestedDate: draft.date,
+          requestedTime: draft.time,
+          requestedBarber: draft.barber,
+        });
+        return;
+      }
       throw slotConflictToThrow;
     }
   }
@@ -1165,7 +1248,7 @@ export function PaywayBooking({
     const cleanCode = modalDiscountCode.trim();
     if (!activeDraft || modalDiscountInFlightRef.current || stage !== 'idle') return;
     if (!normalizeBenefitCode(cleanCode)) {
-      setModalDiscountError('Ingresá un código de descuento válido.');
+      setModalDiscountError(formatUserErrorWithCode('Ingresá un código de descuento válido.', 'KN-BEN-FMT'));
       return;
     }
     modalDiscountInFlightRef.current = true;
@@ -1180,8 +1263,9 @@ export function PaywayBooking({
         },
       });
       if (!quote.valid) {
+        const rawReason = quote.message || quote.error;
         setModalDiscountApplied(null);
-        setModalDiscountError(mapBenefitErrorMessage(quote.message || quote.error));
+        setModalDiscountError(formatUserErrorWithCode(mapBenefitErrorMessage(rawReason), getBenefitErrorCode(rawReason)));
         return;
       }
 
@@ -1238,7 +1322,7 @@ export function PaywayBooking({
           return;
         }
         setSmartPhase('idle');
-        setModalDiscountError('No pudimos confirmar el turno con el beneficio. Intentá nuevamente.');
+        setModalDiscountError(formatUserErrorWithCode('No pudimos confirmar el turno con el beneficio. Intentá nuevamente.', 'PW-ZERO-FAIL'));
         return;
       }
 
@@ -1255,6 +1339,7 @@ export function PaywayBooking({
       };
       const response = await preparePaywayCheckoutFn({ data: sanitizedDraft });
       if (response.ready) {
+        const effectiveExpiry = computeSyncedHoldExpiryMs(response.checkout.expiresAt, response.checkout.serverNow);
         draftRef.current = {
           ...activeDraft,
           benefitCode: quote.code,
@@ -1262,18 +1347,25 @@ export function PaywayBooking({
           invalidBenefitNotice: undefined,
         };
         setCheckout(response.checkout);
+        setHoldExpiresAtMs(effectiveExpiry);
+        setHoldRemainingSec(Math.max(0, Math.ceil((effectiveExpiry - Date.now()) / 1000)));
         setModalDiscountApplied(quote);
         setModalDiscountCode(quote.code);
         setInvalidBenefitNotice(null);
         setModalDiscountError(null);
       } else {
         setModalDiscountApplied(null);
-        setModalDiscountError(response.message || 'No pudimos actualizar el importe con el descuento.');
+        setModalDiscountError(
+          formatUserErrorWithCode(
+            response.message || 'No pudimos actualizar el importe con el descuento.',
+            response.errorCode || 'PW-PREP-BEN',
+          ),
+        );
       }
     } catch (err: unknown) {
       setSmartPhase('idle');
       setModalDiscountApplied(null);
-      setModalDiscountError(mapBenefitErrorMessage(err));
+      setModalDiscountError(formatUserErrorWithCode(mapBenefitErrorMessage(err), getBenefitErrorCode(err)));
     } finally {
       modalDiscountInFlightRef.current = false;
       setModalDiscountLoading(false);
@@ -1290,15 +1382,25 @@ export function PaywayBooking({
 
     setSubmitAttempted(true);
 
-    const hasPanError = isPanEmpty || isPanIncomplete || panValidation.status === 'invalid' || !detected.isSupported || !detected.methodId;
+    const hasFundingError =
+      showFundingSelector &&
+      (isPanEmpty ? effectiveFundingType === null : detected.requiresFundingSelection || !detected.methodId);
+    const hasPanError =
+      isPanEmpty ||
+      isPanIncomplete ||
+      panValidation.status === 'invalid' ||
+      !detected.isSupported ||
+      (!hasFundingError && !detected.methodId);
     const hasExpiryError = isExpiryIncomplete || expiryValidation.status === 'invalid';
     const hasCvvError = isCvvEmpty || cvvValidation.status === 'invalid';
     const hasHolderError = isHolderEmpty || holderValidation.status === 'invalid';
     const hasDniError = isDniEmpty || dniValidation.status === 'invalid';
 
-    if (hasPanError || hasExpiryError || hasCvvError || hasHolderError || hasDniError) {
+    if (hasFundingError || hasPanError || hasExpiryError || hasCvvError || hasHolderError || hasDniError) {
       if (hasPanError) {
         (form.elements.namedItem('card_number') as HTMLElement | null)?.focus();
+      } else if (hasFundingError) {
+        (form.querySelector('.payway-funding-option') as HTMLElement | null)?.focus();
       } else if (hasExpiryError) {
         if (!month) {
           (form.elements.namedItem('card_expiration_month') as HTMLElement | null)?.focus();
@@ -1324,7 +1426,7 @@ export function PaywayBooking({
     try {
       const token = await tokenizePaywayForm(form, checkout);
       const paymentMethodEl = form.elements.namedItem('paymentMethod') as HTMLInputElement | HTMLSelectElement | null;
-      const paymentMethodId = Number(paymentMethodEl?.value ?? detected.methodId ?? 0);
+      const paymentMethodId = Number(paymentMethodEl?.value || detected.methodId || 0);
       form.reset(); // Clear all card values before calling Kani.
       resetFormState();
       setStage('paying'); sent = true;
@@ -1336,6 +1438,7 @@ export function PaywayBooking({
       if (response.state !== 'recoverable') setCheckout(null);
       if (response.state === 'approved' && response.appointmentConfirmed === true) {
         clearActiveAttempt();
+        setConsecutiveRejections(0);
         const activeDraft = draftRef.current;
         const confirmedBooking: ConfirmedPaywayBooking = {
           appointmentId: checkout.appointmentId,
@@ -1372,9 +1475,16 @@ export function PaywayBooking({
         clearActiveAttempt();
         setPendingCheck(null);
         setResult(response);
+        const nextRej = consecutiveRejections + 1;
+        setConsecutiveRejections(nextRej);
+        const baseDetail = response.message || PAYWAY_MESSAGES.rejected;
+        const retryTip = nextRej >= 2
+          ? ' Tip: Si usás Mercado Pago, Ualá o Lemon, elegí «Crédito / Prepaga». Si el problema persiste, probá con otra tarjeta.'
+          : '';
         setSmartError({
           kind: 'payment_rejected',
-          detail: response.message || PAYWAY_MESSAGES.rejected,
+          detail: `${baseDetail}${retryTip}`,
+          code: response.errorCode || 'PW-PAY-REJ',
           canRetry: true,
         });
         setSmartPhase('error');
@@ -1387,6 +1497,7 @@ export function PaywayBooking({
         setSmartError({
           kind: 'payment_review',
           detail: response.message || PAYWAY_MESSAGES.late_review,
+          code: response.errorCode || 'PW-PAY-REV',
           canRetry: false,
         });
         setSmartPhase('error');
@@ -1413,7 +1524,10 @@ export function PaywayBooking({
         });
         setIsVerifying(true);
         setPollExhausted(false);
-        setResult(response);
+        setResult({
+          ...response,
+          errorCode: response.errorCode || 'PW-PAY-UNK',
+        });
         setSmartPhase('prolonged');
         return;
       }
@@ -1421,6 +1535,7 @@ export function PaywayBooking({
       setSmartError({
         kind: 'payment_unavailable',
         detail: response.message || PAYWAY_MESSAGES.technical_error,
+        code: response.errorCode || 'PW-PAY-ERR',
         canRetry: true,
       });
       setSmartPhase('error');
@@ -1446,24 +1561,62 @@ export function PaywayBooking({
         });
         setIsVerifying(true);
         setPollExhausted(false);
-        setResult({ state: 'unknown', message: PAYWAY_MESSAGES.verifying });
+        const catchCode = isLikelyNetworkError(err) ? 'PW-PAY-NET' : 'PW-PAY-EX';
+        setResult({ state: 'unknown', message: PAYWAY_MESSAGES.verifying, errorCode: catchCode });
         setSmartPhase('prolonged');
         setCheckout(null);
       } else {
-        const detail = isLikelyNetworkError(err)
+        const isTokErr =
+          (typeof PaywayTokenizationError === 'function' && err instanceof PaywayTokenizationError) ||
+          (typeof err === 'object' &&
+            err !== null &&
+            (err as Record<string, unknown>).name === 'PaywayTokenizationError' &&
+            typeof (err as Record<string, unknown>).code === 'string');
+        const tokErr = isTokErr ? (err as PaywayTokenizationError) : null;
+        const tokCode = tokErr
+          ? tokErr.code
+          : isLikelyNetworkError(err)
+            ? 'PW-TOK-NET'
+            : 'PW-TOK-ERR';
+        let detail = isLikelyNetworkError(err)
           ? 'Se perdió la conexión antes de enviar el pago. Verificá tu red e intentá nuevamente.'
           : 'No pudimos validar la tarjeta. Revisá sus datos e intentá nuevamente.';
-        setResult({ state: 'recoverable', message: detail });
+        if (tokErr?.field) {
+          if (tokErr.field === 'expiry') {
+            detail = 'Payway rechazó la fecha de vencimiento de la tarjeta. Verificá mes y año e intentá nuevamente.';
+            markTouched('expiry');
+          } else if (tokErr.field === 'cvv') {
+            detail = 'Payway rechazó el código de seguridad (CVV). Revisalo e intentá nuevamente.';
+            markTouched('cvv');
+          } else if (tokErr.field === 'pan') {
+            detail = 'Payway rechazó el número de tarjeta ingresado. Revisalo o probá con otra tarjeta.';
+            markTouched('cardNumber');
+          } else if (tokErr.field === 'dni') {
+            detail = 'Payway rechazó el DNI ingresado. Verificalo e intentá nuevamente.';
+            markTouched('dni');
+          } else if (tokErr.field === 'holder') {
+            detail = 'Payway rechazó el nombre del titular ingresado. Verificalo e intentá nuevamente.';
+            markTouched('cardHolder');
+          }
+        }
+        setResult({ state: 'recoverable', message: detail, errorCode: tokCode });
         setSmartError({
           kind: 'tokenize',
           detail,
+          code: tokCode,
           canRetry: true,
         });
         setSmartPhase('error');
       }
     } finally {
-      form.reset();
-      resetFormState();
+      if (sent) {
+        form.reset();
+        resetFormState();
+      } else {
+        setCvv('');
+        const cvvEl = form.elements.namedItem('security_code') as HTMLInputElement | null;
+        if (cvvEl) cvvEl.value = '';
+      }
       paying.current = false;
       setStage('idle');
     }
@@ -1482,6 +1635,7 @@ export function PaywayBooking({
       });
       if (statusRes.state === 'approved' && statusRes.appointmentConfirmed) {
         clearActiveAttempt();
+        setConsecutiveRejections(0);
         setIsVerifying(false);
         const activeDraft = draftRef.current;
         const confirmedBooking: ConfirmedPaywayBooking = {
@@ -1518,6 +1672,7 @@ export function PaywayBooking({
         setSmartError({
           kind: 'payment_rejected',
           detail: statusRes.message || PAYWAY_MESSAGES.rejected,
+          code: statusRes.errorCode || 'PW-CHK-REJ',
           canRetry: true,
         });
         setSmartPhase('error');
@@ -1531,6 +1686,7 @@ export function PaywayBooking({
         setSmartError({
           kind: 'payment_review',
           detail: statusRes.message || PAYWAY_MESSAGES.late_review,
+          code: statusRes.errorCode || 'PW-CHK-REV',
           canRetry: false,
         });
         setSmartPhase('error');
@@ -1545,12 +1701,43 @@ export function PaywayBooking({
     }
   }
 
+  async function handleRenewExpiredHold() {
+    const activeDraft = draftRef.current;
+    if (renewingHold || paying.current || opening.current) return;
+    if (!activeDraft) {
+      setOpen(false);
+      resetFormState();
+      return;
+    }
+    setRenewingHold(true);
+    const expiredAppointmentId = checkout?.appointmentId;
+    try {
+      if (
+        expiredAppointmentId &&
+        typeof releaseUnpaidBookingHoldFn === 'function' &&
+        !paidAppointmentsRef.current.has(expiredAppointmentId)
+      ) {
+        await releaseUnpaidBookingHoldFn({ data: { appointmentId: expiredAppointmentId } }).catch(() => {});
+      }
+      clearActiveAttempt();
+      setCheckout(null);
+      setHoldExpiresAtMs(null);
+      setHoldRemainingSec(null);
+      await begin(activeDraft, { suppressSlotConflictThrow: true });
+    } finally {
+      setRenewingHold(false);
+    }
+  }
+
   function handleSmartRetry() {
     if (hasPendingPayment || isVerifying || paying.current || opening.current) return;
     if (smartError?.kind === 'tokenize' && checkout) {
       setSmartError(null);
       setSmartPhase('idle');
       setResult(null);
+      if (!cardHolder && draftRef.current?.name) {
+        setCardHolder(normalizeCardholderName(draftRef.current.name));
+      }
       return;
     }
     const activeDraft = draftRef.current;
@@ -1563,7 +1750,7 @@ export function PaywayBooking({
     setSmartError(null);
     setSmartPhase('idle');
     setResult(null);
-    void begin(activeDraft);
+    void begin(activeDraft, { suppressSlotConflictThrow: true });
   }
 
   function handleBackToBooking() {
@@ -1583,6 +1770,8 @@ export function PaywayBooking({
     clearBookingDraft();
     resetFormState();
     draftRef.current = null;
+    setConsecutiveRejections(0);
+    setRenewingHold(false);
     setPendingCheck(null);
     setIsVerifying(false);
     setPollExhausted(false);
@@ -1598,7 +1787,14 @@ export function PaywayBooking({
   function handleCardNumberChange(e: React.ChangeEvent<HTMLInputElement>) {
     const prevDigits = cardNumber.replace(/\D/g, '');
     const digits = e.target.value.replace(/\D/g, '');
-    const tempDetected = detectCardNetwork(digits, checkout?.methods ?? []);
+    const nextRaw = detectCardNetwork(digits, checkout?.methods ?? [], null);
+    const nextFunding =
+      !nextRaw.supportsCredit && nextRaw.supportsDebit
+        ? 'debit'
+        : nextRaw.supportsCredit && !nextRaw.supportsDebit
+          ? 'credit'
+          : cardFundingType;
+    const tempDetected = detectCardNetwork(digits, checkout?.methods ?? [], nextFunding);
     const maxDigits = tempDetected.lengths[tempDetected.lengths.length - 1] ?? 19;
     const truncated = digits.slice(0, maxDigits);
     const formatted = formatCardPan(truncated, tempDetected.gaps);
@@ -1680,6 +1876,7 @@ export function PaywayBooking({
         initialTime={initialAttempt?.time}
         initialContact={initialAttempt?.clientName ? { name: initialAttempt.clientName, email: '', phone: '', notes: '' } : undefined}
         externalBenefitSync={externalBenefitSync}
+        externalSlotConflictSync={externalSlotConflictSync}
       />
       {(() => {
         const activeSmartPhase: SmartConfirmationPhase =
@@ -1715,7 +1912,9 @@ export function PaywayBooking({
             !pollExhausted &&
             !paidAppointmentsRef.current.has(appointmentToRelease!);
           if (canReleaseUnpaidHold && appointmentToRelease) {
-            void releaseUnpaidBookingHoldFn({ data: { appointmentId: appointmentToRelease } }).catch(() => {});
+            if (typeof releaseUnpaidBookingHoldFn === 'function') {
+              void releaseUnpaidBookingHoldFn({ data: { appointmentId: appointmentToRelease } }).catch(() => {});
+            }
             clearActiveAttempt();
             setCheckout(null);
             setHoldExpiresAtMs(null);
@@ -1772,6 +1971,7 @@ export function PaywayBooking({
                 phase={activeSmartPhase}
                 errorKind={smartError?.kind ?? (result?.state === 'review' ? 'payment_review' : hasPendingPayment ? 'pending_unknown' : null)}
                 errorDetail={smartError?.detail ?? result?.message ?? null}
+                errorCode={smartError?.code ?? (result?.state && result.state !== 'approved' ? result.errorCode ?? null : null)}
                 canRetry={Boolean(smartError?.canRetry && !hasPendingPayment && !isVerifying)}
                 canCheckStatus={Boolean(pendingCheck)}
                 isCheckingStatus={manualStatusChecking}
@@ -1790,7 +1990,9 @@ export function PaywayBooking({
             </>
           )}
           {!isSmartStatusView && result && !isVerifying && !pollExhausted && result.state !== 'unknown' && result.state !== 'review' && (
-            <p role={result.state === 'approved' ? 'status' : 'alert'} className="payway-result">{result.message}</p>
+            <p role={result.state === 'approved' ? 'status' : 'alert'} className="payway-result">
+              {result.state === 'approved' ? result.message : formatUserErrorWithCode(result.message, result.errorCode)}
+            </p>
           )}
           {checkout && !terminal && (
             <form
@@ -1825,16 +2027,27 @@ export function PaywayBooking({
                     className="payway-hold-expired space-y-2 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-3 text-xs text-foreground mb-3"
                   >
                     <p className="font-medium">
-                      Venció la reserva temporal de 7 minutos. Elegí un horario nuevamente para continuar.
+                      Venció la reserva temporal de 7 minutos. Podés volver a reservar este mismo horario si sigue libre o elegir otro. (Cód: PW-HOLD-EXP)
                     </p>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={releaseHoldAndClose}
-                    >
-                      Elegir horario nuevamente
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={renewingHold || stage !== 'idle'}
+                        onClick={() => void handleRenewExpiredHold()}
+                      >
+                        {renewingHold ? 'Reservando…' : 'Volver a reservar este horario'}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={renewingHold}
+                        onClick={releaseHoldAndClose}
+                      >
+                        Elegir horario nuevamente
+                      </Button>
+                    </div>
                   </div>
                 )}
                 {modalDiscountOpen && !isApprovedConfirmed && (
@@ -1893,6 +2106,54 @@ export function PaywayBooking({
                   </div>
                 )}
                 <fieldset disabled={stage !== 'idle'}>
+                  {showFundingSelector && (
+                    <div className="payway-funding-group">
+                      <span className="payway-field-label-text" id="payway-funding-label">
+                        Tipo de tarjeta
+                      </span>
+                      <div className="payway-funding-options" role="group" aria-labelledby="payway-funding-label">
+                        <button
+                          type="button"
+                          className="payway-funding-option"
+                          aria-pressed={effectiveFundingType === 'credit'}
+                          disabled={!isPanEmpty && detected.brand !== null && detected.isSupported && !detected.supportsCredit}
+                          onClick={() => {
+                            setCardFundingType('credit');
+                            markTouched('fundingType');
+                          }}
+                        >
+                          Crédito / Prepaga
+                        </button>
+                        <button
+                          type="button"
+                          className="payway-funding-option"
+                          aria-pressed={effectiveFundingType === 'debit'}
+                          disabled={!isPanEmpty && detected.brand !== null && detected.isSupported && !detected.supportsDebit}
+                          onClick={() => {
+                            setCardFundingType('debit');
+                            markTouched('fundingType');
+                          }}
+                        >
+                          Débito
+                        </button>
+                      </div>
+                      {detected.brand === 'maestro' && !detected.supportsCredit && detected.supportsDebit ? (
+                        <p className="payway-funding-hint">Maestro opera únicamente como Débito.</p>
+                      ) : detected.brand === 'american-express' && detected.supportsCredit && !detected.supportsDebit ? (
+                        <p className="payway-funding-hint">American Express opera únicamente como Crédito / Prepaga.</p>
+                      ) : detected.brand === 'naranja' && detected.supportsCredit && !detected.supportsDebit ? (
+                        <p className="payway-funding-hint">Tarjeta Naranja opera únicamente como Crédito / Prepaga.</p>
+                      ) : showFundingError ? (
+                        <p className="payway-funding-hint is-error" role="alert">
+                          Elegí si tu tarjeta es Crédito / Prepaga o Débito. (Cód: PW-FORM-TYPE)
+                        </p>
+                      ) : (
+                        <p className="payway-funding-hint">
+                          Prepagas (Mercado Pago, Ualá, Lemon) van en Crédito / Prepaga.
+                        </p>
+                      )}
+                    </div>
+                  )}
                   {/* Card Number with integrated network badge (100%) */}
                   <label className="payway-field-label">
                     <span>Número de tarjeta</span>

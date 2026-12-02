@@ -74,6 +74,25 @@ export interface PaywayStore {
   confirm(appointmentId: string, attemptId: string, providerId: string, amount: number): Promise<boolean>;
 }
 
+export function sanitizeProviderCode(raw: unknown): string | undefined {
+  if (typeof raw !== 'string' && typeof raw !== 'number') return undefined;
+  const cleaned = String(raw)
+    .trim()
+    .replace(/[^A-Za-z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 40);
+  return cleaned || undefined;
+}
+
+function buildPublicErrorCode(prefix: string, detail?: string | null): string {
+  const seg = typeof detail === 'string'
+    ? detail.trim().toUpperCase().replace(/[^A-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '')
+    : '';
+  if (!seg) return prefix;
+  const maxSeg = Math.max(4, 36 - prefix.length);
+  return `${prefix}-${seg.slice(0, maxSeg)}`;
+}
+
 export function createPaywayService({ config, store, fetcher = fetch }: {
   config: PaywayConfig | null; store: PaywayStore | null; fetcher?: typeof fetch;
 }) {
@@ -82,15 +101,15 @@ export function createPaywayService({ config, store, fetcher = fetch }: {
       const correlationId = newPaywayAttemptId().slice(0, 8);
       if (!config) {
         console.warn(`[Payway Prepare ${correlationId}] Config is null; checkout unavailable.`);
-        return { ready: false, message: PAYWAY_MESSAGES.unavailable, correlationId, stage: 'config_validation' };
+        return { ready: false, message: PAYWAY_MESSAGES.unavailable, correlationId, stage: 'config_validation', errorCode: 'PW-PREP-CFG' };
       }
       if (!store) {
         console.warn(`[Payway Prepare ${correlationId}] Store is null; checkout unavailable.`);
-        return { ready: false, message: PAYWAY_MESSAGES.unavailable, correlationId, stage: 'store_init' };
+        return { ready: false, message: PAYWAY_MESSAGES.unavailable, correlationId, stage: 'store_init', errorCode: 'PW-PREP-STORE' };
       }
       if (!isPaywayApiBase(config.apiBaseUrl)) {
         console.warn(`[Payway Prepare ${correlationId}] API URL invalid`);
-        return { ready: false, message: PAYWAY_MESSAGES.unavailable, correlationId, stage: 'api_url_check' };
+        return { ready: false, message: PAYWAY_MESSAGES.unavailable, correlationId, stage: 'api_url_check', errorCode: 'PW-PREP-URL' };
       }
 
       try {
@@ -106,6 +125,7 @@ export function createPaywayService({ config, store, fetcher = fetch }: {
             publicKey: config.publicKey,
             apiBaseUrl: config.apiBaseUrl,
             methods: config.methods,
+            serverNow: new Date().toISOString(),
             ...(prepared.expiresAt ? { expiresAt: prepared.expiresAt } : {}),
           },
         };
@@ -127,7 +147,14 @@ export function createPaywayService({ config, store, fetcher = fetch }: {
         });
 
         if (cause instanceof Error && cause.message === 'PAYMENT_REVIEW_REQUIRED') {
-          return { ready: false, state: 'unknown', message: PAYWAY_MESSAGES.unknown, correlationId, stage: errorStage };
+          return {
+            ready: false,
+            state: 'unknown',
+            message: PAYWAY_MESSAGES.unknown,
+            correlationId,
+            stage: errorStage,
+            errorCode: 'PW-PREP-REV',
+          };
         }
 
         if (errorMsg.includes('SLOT_UNAVAILABLE') || errorMsg.includes('SLOT_ALREADY_BOOKED')) {
@@ -137,6 +164,7 @@ export function createPaywayService({ config, store, fetcher = fetch }: {
             message: 'El horario seleccionado ya no se encuentra disponible. Por favor seleccioná otro horario.',
             correlationId,
             stage: errorStage,
+            errorCode: 'PW-PREP-SLOT',
           };
         }
 
@@ -147,11 +175,61 @@ export function createPaywayService({ config, store, fetcher = fetch }: {
             message: 'El horario o fecha seleccionados no son válidos para reservas.',
             correlationId,
             stage: errorStage,
+            errorCode: 'PW-PREP-DATE',
+          };
+        }
+
+        if (errorMsg.includes('BENEFIT_CODE_')) {
+          return {
+            ready: false,
+            state: 'recoverable',
+            message: 'El código de beneficio ingresado no es válido, ya fue utilizado o no aplica al servicio.',
+            correlationId,
+            stage: errorStage,
+            errorCode: 'PW-PREP-BEN',
+          };
+        }
+
+        if (
+          errorMsg.includes('PAYMENT_PROVIDER_CONFLICT') ||
+          errorMsg.includes('PAYMENT_RETRY_NOT_ALLOWED') ||
+          errorMsg.includes('PAYMENT_ATTEMPT_LOCKED')
+        ) {
+          return {
+            ready: false,
+            state: 'recoverable',
+            message: 'Hay un intento de pago previo en curso para esta reserva. Esperá unos segundos y volvé a intentar.',
+            correlationId,
+            stage: errorStage,
+            errorCode: 'PW-PREP-CONFLICT',
+          };
+        }
+
+        if (
+          errorMsg.includes('BARBER_OR_SERVICE_NOT_FOUND') ||
+          errorMsg.includes('CHECKOUT_RESERVATION_CHANGED') ||
+          errorMsg.includes('PAYWAY_AMOUNT_INVALID') ||
+          errorMsg.includes('BARBER_SCHEDULE_UNAVAILABLE') ||
+          errorMsg.includes('OUT_OF_SCHEDULE')
+        ) {
+          return {
+            ready: false,
+            state: 'recoverable',
+            message: 'Los datos del turno o del servicio cambiaron. Volvé a elegir el horario e intentá nuevamente.',
+            correlationId,
+            stage: errorStage,
+            errorCode: 'PW-PREP-SVC',
           };
         }
 
         if (errorMsg.includes('PAYMENT_SERVER_CONFIGURATION_MISSING') || errorMsg.includes('PAYMENT_CONFIGURATION_INVALID')) {
-          return { ready: false, message: PAYWAY_MESSAGES.unavailable, correlationId, stage: errorStage };
+          return {
+            ready: false,
+            message: PAYWAY_MESSAGES.unavailable,
+            correlationId,
+            stage: errorStage,
+            errorCode: 'PW-PREP-CFG',
+          };
         }
 
         return {
@@ -159,38 +237,52 @@ export function createPaywayService({ config, store, fetcher = fetch }: {
           message: 'No pudimos procesar la reserva temporalmente. Por favor intentá nuevamente.',
           correlationId,
           stage: errorStage,
+          errorCode: 'PW-PREP-DB',
         };
       }
     },
     async pay(raw: unknown): Promise<PaywayResult> {
-      if (!config || !store || !isPaywayApiBase(config.apiBaseUrl)) return { state: 'unavailable', message: PAYWAY_MESSAGES.unavailable };
+      if (!config || !store || !isPaywayApiBase(config.apiBaseUrl)) {
+        return { state: 'unavailable', message: PAYWAY_MESSAGES.unavailable, errorCode: 'PW-PAY-CFG' };
+      }
       let input: PaywayPaymentInput;
       try { input = validatePaywayPayment(raw); }
-      catch { return { state: 'recoverable', message: PAYWAY_MESSAGES.recoverable }; }
-      if (!config.methods.some(m => m.id === input.paymentMethodId)) return { state: 'recoverable', message: PAYWAY_MESSAGES.recoverable };
+      catch { return { state: 'recoverable', message: PAYWAY_MESSAGES.recoverable, errorCode: 'PW-PAY-INPUT' }; }
+      if (!config.methods.some(m => m.id === input.paymentMethodId)) {
+        return { state: 'recoverable', message: PAYWAY_MESSAGES.recoverable, errorCode: 'PW-PAY-METH' };
+      }
       let claim: Awaited<ReturnType<PaywayStore['claim']>>;
       try { claim = await store.claim({ appointmentId: input.appointmentId, attemptId: input.attemptId, accessToken: input.accessToken }); }
-      catch { return { state: 'unknown', message: PAYWAY_MESSAGES.unknown }; }
+      catch { return { state: 'unknown', message: PAYWAY_MESSAGES.unknown, errorCode: 'PW-PAY-CLAIM' }; }
       if (claim.appointment.id !== input.appointmentId || claim.attempt.id !== input.attemptId ||
-        claim.attempt.appointmentId !== input.appointmentId) return { state: 'unknown', message: PAYWAY_MESSAGES.unknown };
+        claim.attempt.appointmentId !== input.appointmentId) {
+        return { state: 'unknown', message: PAYWAY_MESSAGES.unknown, errorCode: 'PW-PAY-MISMATCH' };
+      }
       if (!claim.acquired) {
         // Never trust a client's retry or replay a token. Return only a durable result.
-        return claim.attempt.result ?? { state: 'unknown', message: PAYWAY_MESSAGES.unknown };
+        if (claim.attempt.result) {
+          if (claim.attempt.result.state === 'approved') return claim.attempt.result;
+          return {
+            ...claim.attempt.result,
+            errorCode: claim.attempt.result.errorCode ?? 'PW-PAY-LOCKED',
+          };
+        }
+        return { state: 'unknown', message: PAYWAY_MESSAGES.unknown, errorCode: 'PW-PAY-LOCKED' };
       }
       const { appointment, attempt } = claim;
       let amount: number;
       try { amount = arsToPaywayAmount(appointment.depositArs); }
-      catch { return { state: 'unknown', message: PAYWAY_MESSAGES.unknown }; }
+      catch { return { state: 'unknown', message: PAYWAY_MESSAGES.unknown, errorCode: 'PW-PAY-INV' }; }
       if (appointment.id !== input.appointmentId || attempt.id !== input.attemptId ||
         attempt.appointmentId !== appointment.id || attempt.siteTransactionId !== paywayTransactionId(input.attemptId) ||
         attempt.amount !== amount || appointment.status !== 'PENDING' || appointment.depositPaid ||
         appointment.origin !== 'PUBLIC_WEB' || !Number.isFinite(appointment.servicePriceArs) || appointment.depositArs > appointment.servicePriceArs) {
-        return { state: 'unknown', message: PAYWAY_MESSAGES.unknown };
+        return { state: 'unknown', message: PAYWAY_MESSAGES.unknown, errorCode: 'PW-PAY-INV' };
       }
 
       const clientEmail = appointment.clientEmail?.trim().toLowerCase();
       if (!clientEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clientEmail)) {
-        return { state: 'recoverable', message: 'No pudimos verificar el email de la reserva. Revisá tus datos e intentá nuevamente.' };
+        return { state: 'recoverable', message: 'No pudimos verificar el email de la reserva. Revisá tus datos e intentá nuevamente.', errorCode: 'PW-PAY-EMAIL' };
       }
       const customerId = (appointment.clientId || appointment.id).replace(/[^a-zA-Z0-9]/g, '').slice(0, 32);
 
@@ -248,22 +340,46 @@ export function createPaywayService({ config, store, fetcher = fetch }: {
           const confirmed = await store.confirm(appointment.id, attempt.id, classification.providerId, amount);
           return confirmed
             ? { state: 'approved', message: PAYWAY_MESSAGES.approved, appointmentConfirmed: true }
-            : { state: 'unknown', message: PAYWAY_MESSAGES.unknown };
+            : { state: 'unknown', message: PAYWAY_MESSAGES.unknown, errorCode: 'PW-PAY-REV' };
         }
 
         if (classification.kind === 'REJECTED') {
-          await store.settle(attempt.id, 'rejected', classification.providerId, 'rejected', classification.code);
-          return { state: 'rejected', message: PAYWAY_MESSAGES.rejected };
+          await store.settle(
+            attempt.id,
+            'rejected',
+            classification.providerId,
+            'rejected',
+            sanitizeProviderCode(classification.code),
+          );
+          return {
+            state: 'rejected',
+            message: PAYWAY_MESSAGES.rejected,
+            errorCode: buildPublicErrorCode('PW-PAY-REJ', classification.code),
+          };
         }
 
         if (classification.kind === 'TECHNICAL_ERROR') {
-          await store.settle(attempt.id, 'rejected', undefined, 'rejected', classification.code ?? 'validation_error');
-          return { state: 'rejected', message: PAYWAY_MESSAGES.technical_error };
+          const settlementCode = sanitizeProviderCode(classification.code ?? 'validation_error');
+          await store.settle(attempt.id, 'rejected', undefined, 'rejected', settlementCode);
+          const publicCode = normalized.errorParam
+            ? buildPublicErrorCode('PW-PAY-PARAM', normalized.errorParam)
+            : buildPublicErrorCode('PW-PAY-TECH', classification.code);
+          return {
+            state: 'rejected',
+            message: PAYWAY_MESSAGES.technical_error,
+            errorCode: publicCode,
+          };
         }
 
         // UNKNOWN branch
-        await store.settle(attempt.id, 'unknown', classification.providerId ?? undefined, 'unknown', classification.reason);
-        return { state: 'unknown', message: PAYWAY_MESSAGES.unknown };
+        await store.settle(
+          attempt.id,
+          'unknown',
+          classification.providerId ?? undefined,
+          'unknown',
+          sanitizeProviderCode(classification.reason),
+        );
+        return { state: 'unknown', message: PAYWAY_MESSAGES.unknown, errorCode: 'PW-PAY-UNK' };
       } catch (err) {
         const errorDetail = err instanceof Error ? `${err.name}: ${err.message}` : 'UNKNOWN_EXCEPTION';
         logPaywayDiagnostic({
@@ -273,36 +389,45 @@ export function createPaywayService({ config, store, fetcher = fetch }: {
         });
         if (!approvalSaved) {
           try {
-            await store.settle(attempt.id, 'unknown', undefined, 'unknown', errorDetail.slice(0, 40));
+            await store.settle(
+              attempt.id,
+              'unknown',
+              undefined,
+              'unknown',
+              sanitizeProviderCode(errorDetail) ?? 'UNKNOWN_EXCEPTION',
+            );
           } catch { /* Still fail closed if persistence is unavailable. */ }
         }
-        return { state: 'unknown', message: PAYWAY_MESSAGES.unknown };
+        return { state: 'unknown', message: PAYWAY_MESSAGES.unknown, errorCode: 'PW-PAY-NET' };
       }
     },
     async checkPaymentStatus(raw: unknown): Promise<PaywayResult> {
       if (!config || !store || !isPaywayApiBase(config.apiBaseUrl)) {
-        return { state: 'unavailable', message: PAYWAY_MESSAGES.unavailable };
+        return { state: 'unavailable', message: PAYWAY_MESSAGES.unavailable, errorCode: 'PW-CHK-CFG' };
       }
       let input: import('./kani-payway').PaywayStatusInput;
       try {
         const { validatePaywayStatusQuery } = await import('./kani-payway');
         input = validatePaywayStatusQuery(raw);
       } catch {
-        return { state: 'recoverable', message: PAYWAY_MESSAGES.recoverable };
+        return { state: 'recoverable', message: PAYWAY_MESSAGES.recoverable, errorCode: 'PW-CHK-INPUT' };
       }
       if (!store.getAttemptStatus) {
-        return { state: 'unknown', message: PAYWAY_MESSAGES.unknown };
+        return { state: 'unknown', message: PAYWAY_MESSAGES.unknown, errorCode: 'PW-CHK-NOSUP' };
       }
       let current: Awaited<ReturnType<NonNullable<PaywayStore['getAttemptStatus']>>>;
       try {
         current = await store.getAttemptStatus(input);
       } catch {
-        return { state: 'unknown', message: PAYWAY_MESSAGES.unknown };
+        return { state: 'unknown', message: PAYWAY_MESSAGES.unknown, errorCode: 'PW-CHK-DB' };
       }
 
       const { appointment, attempt } = current;
       if (attempt.result) {
-        return attempt.result;
+        if (attempt.result.state === 'approved' || attempt.result.errorCode) {
+          return attempt.result;
+        }
+        return { ...attempt.result, errorCode: 'PW-CHK-RES' };
       }
 
       if (attempt.state === 'approved') {
@@ -312,13 +437,13 @@ export function createPaywayService({ config, store, fetcher = fetch }: {
             if (confirmed) {
               return { state: 'approved', message: PAYWAY_MESSAGES.approved, appointmentConfirmed: true };
             }
-            return { state: 'review', message: PAYWAY_MESSAGES.late_review };
+            return { state: 'review', message: PAYWAY_MESSAGES.late_review, errorCode: 'PW-CHK-REV' };
           }
         }
         return { state: 'approved', message: PAYWAY_MESSAGES.approved, appointmentConfirmed: true };
       }
       if (attempt.state === 'rejected') {
-        return { state: 'rejected', message: PAYWAY_MESSAGES.rejected };
+        return { state: 'rejected', message: PAYWAY_MESSAGES.rejected, errorCode: 'PW-CHK-REJ' };
       }
 
       // Query Payway to reconcile indeterminate UNKNOWN or PROCESSING attempts:
@@ -329,15 +454,15 @@ export function createPaywayService({ config, store, fetcher = fetch }: {
           const confirmed = await store.confirm(appointment.id, attempt.id, verified.providerId, attempt.amount);
           return confirmed
             ? { state: 'approved', message: PAYWAY_MESSAGES.approved, appointmentConfirmed: true }
-            : { state: 'review', message: PAYWAY_MESSAGES.late_review };
+            : { state: 'review', message: PAYWAY_MESSAGES.late_review, errorCode: 'PW-CHK-REV' };
         }
         if (verified?.matches && verified.status === 'rejected') {
           await store.settle(attempt.id, 'rejected', verified.providerId ?? undefined, 'rejected', 'status_check');
-          return { state: 'rejected', message: PAYWAY_MESSAGES.rejected };
+          return { state: 'rejected', message: PAYWAY_MESSAGES.rejected, errorCode: 'PW-CHK-REJ' };
         }
-        return { state: 'verifying', message: PAYWAY_MESSAGES.verifying };
+        return { state: 'verifying', message: PAYWAY_MESSAGES.verifying, errorCode: 'PW-CHK-WAIT' };
       } catch {
-        return { state: 'verifying', message: PAYWAY_MESSAGES.verifying };
+        return { state: 'verifying', message: PAYWAY_MESSAGES.verifying, errorCode: 'PW-CHK-NET' };
       }
     },
   };
@@ -352,6 +477,7 @@ export type NormalizedPaywayResponse = {
   status: string | null;
   errorType: string | null;
   errorCode: string | null;
+  errorParam: string | null;
   validationErrors: unknown[] | null;
   message: string | null;
 };
@@ -367,6 +493,7 @@ export function normalizePaywayResponse(raw: unknown): NormalizedPaywayResponse 
       status: null,
       errorType: null,
       errorCode: null,
+      errorParam: null,
       validationErrors: null,
       message: null,
     };
@@ -413,6 +540,7 @@ export function normalizePaywayResponse(raw: unknown): NormalizedPaywayResponse 
   const validationErrors = Array.isArray(rawValidation) ? rawValidation : null;
 
   let errorCode: string | null = null;
+  let errorParam: string | null = null;
   const statusDetails = target.status_details ?? rawObj.status_details;
   if (typeof statusDetails === 'object' && statusDetails !== null) {
     const errorObj = (statusDetails as Record<string, unknown>).error;
@@ -425,11 +553,23 @@ export function normalizePaywayResponse(raw: unknown): NormalizedPaywayResponse 
       }
     }
   }
-  if (!errorCode && validationErrors && validationErrors.length > 0) {
+  if (validationErrors && validationErrors.length > 0) {
     const first = validationErrors[0];
     if (typeof first === 'object' && first !== null) {
-      const code = (first as Record<string, unknown>).code ?? (first as Record<string, unknown>).param;
-      if (code) errorCode = String(code);
+      const firstObj = first as Record<string, unknown>;
+      const rawParam = firstObj.param;
+      if (rawParam) {
+        errorParam = String(rawParam).trim();
+      }
+      if (!errorCode) {
+        const rawCode = firstObj.code;
+        if (rawCode && rawParam && String(rawCode).trim() === 'invalid_param') {
+          errorCode = sanitizeProviderCode(`${String(rawCode).trim()}__${String(rawParam).trim()}`) ?? 'invalid_param';
+        } else {
+          const code = rawCode ?? rawParam;
+          if (code) errorCode = String(code);
+        }
+      }
     }
   }
   if (!errorCode && typeof target.error === 'string') {
@@ -448,6 +588,7 @@ export function normalizePaywayResponse(raw: unknown): NormalizedPaywayResponse 
     status,
     errorType,
     errorCode,
+    errorParam,
     validationErrors,
     message,
   };

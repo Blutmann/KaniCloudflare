@@ -14,23 +14,55 @@ export async function sealPaywaySession(session: PaywaySession, secret: string) 
   const ciphertext=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:new TextEncoder().encode(cookieName)},await key(secret),new TextEncoder().encode(JSON.stringify(session)));
   return `${encode(iv)}.${encode(new Uint8Array(ciphertext))}`;
 }
-export async function openPaywaySession(value: string | undefined, secret: string): Promise<PaywaySession | null> {
-  if (!value || value.length>1500) return null;
+async function decryptSessionPayload(value: string | undefined, secret: string): Promise<PaywaySession | null> {
+  if (!value || value.length > 1500) return null;
   try {
-    const [iv,ciphertext]=value.split('.'); if(!iv||!ciphertext)return null;
-    const plaintext=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(iv),additionalData:new TextEncoder().encode(cookieName)},await key(secret),bytes(ciphertext));
-    const data=JSON.parse(new TextDecoder().decode(plaintext)) as PaywaySession;
-    return /^[a-f0-9-]{36}$/i.test(data.appointmentId)&&/^[A-Za-z0-9_-]{32,128}$/.test(data.accessToken)&&Number.isSafeInteger(data.expiresAt)&&data.expiresAt>Date.now()?data:null;
-  } catch { return null; }
+    const [iv, ciphertext] = value.split('.');
+    if (!iv || !ciphertext) return null;
+    const plaintext = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: bytes(iv), additionalData: new TextEncoder().encode(cookieName) },
+      await key(secret),
+      bytes(ciphertext),
+    );
+    const data = JSON.parse(new TextDecoder().decode(plaintext)) as PaywaySession;
+    const shapeOk =
+      /^[a-f0-9-]{36}$/i.test(data.appointmentId) &&
+      /^[A-Za-z0-9_-]{32,128}$/.test(data.accessToken) &&
+      Number.isSafeInteger(data.expiresAt);
+    return shapeOk ? data : null;
+  } catch {
+    return null;
+  }
 }
+
+export async function openPaywaySession(value: string | undefined, secret: string): Promise<PaywaySession | null> {
+  const data = await decryptSessionPayload(value, secret);
+  return data && data.expiresAt > Date.now() ? data : null;
+}
+
+export async function openExpiredPaywaySession(value: string | undefined, secret: string): Promise<PaywaySession | null> {
+  const data = await decryptSessionPayload(value, secret);
+  if (!data || data.expiresAt > Date.now()) return null;
+  return Date.now() - data.expiresAt <= 3_600_000 ? data : null;
+}
+
 export function paywaySessionAccess(secret: string) {
   return {
-    read: () => openPaywaySession(getCookie(cookieName),secret),
-    write: async (session: PaywaySession) => setCookie(cookieName,await sealPaywaySession(session,secret),{
-      httpOnly:true,secure:true,sameSite:'strict',path:'/',maxAge:Math.max(1,Math.floor((session.expiresAt-Date.now())/1000)),
+    read: () => openPaywaySession(getCookie(cookieName), secret),
+    readExpired: () => openExpiredPaywaySession(getCookie(cookieName), secret),
+    write: async (session: PaywaySession) => setCookie(cookieName, await sealPaywaySession(session, secret), {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'strict',
+      path: '/',
+      maxAge: Math.max(3600, Math.floor((session.expiresAt - Date.now()) / 1000) + 3600),
     }),
-    clear: () => setCookie(cookieName,'',{
-      httpOnly:true,secure:true,sameSite:'strict',path:'/',maxAge:0,
+    clear: () => setCookie(cookieName, '', {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'strict',
+      path: '/',
+      maxAge: 0,
     }),
   };
 }

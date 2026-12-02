@@ -11,7 +11,12 @@ import {
 type Db = Awaited<ReturnType<typeof createPaymentSupabaseClient>>;
 type AttemptRow = { id:string; appointment_id:string; site_transaction_id:string; amount_ars:number; amount_minor_units:number;
   state:string; provider_transaction_id:string|null; confirmation_status:string; expires_at:string; provider_site_id:string };
-type SessionAccess = { read:()=>Promise<PaywaySession|null>; write:(value:PaywaySession)=>Promise<void>; clear?:()=>Promise<void>|void };
+type SessionAccess = {
+  read: () => Promise<PaywaySession | null>;
+  readExpired?: () => Promise<PaywaySession | null>;
+  write: (value: PaywaySession) => Promise<void>;
+  clear?: () => Promise<void> | void;
+};
 const uuid = (id: string) => id.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
 
 function alternateServiceName(serviceName: string): string | null {
@@ -22,10 +27,25 @@ function alternateServiceName(serviceName: string): string | null {
   return null;
 }
 
+async function releaseExpiredOwnUnpaidHold(db: Db, appointmentId: string): Promise<void> {
+  if (typeof db.rpc !== 'function') return;
+  try {
+    await db.rpc('release_abandoned_unpaid_hold', { p_appointment_id: appointmentId });
+  } catch {
+    /* Non-fatal: release_abandoned_unpaid_hold safely ignores active/paid/confirmed holds */
+  }
+}
+
 export function createPaywayStore(db:Db,siteId:string,session:SessionAccess):PaywayStore {
   return {
     async prepare(draft) {
       let previous=await session.read();
+      const expiredPrevious = !previous && typeof session.readExpired === 'function'
+        ? await session.readExpired().catch(() => null)
+        : null;
+      if (!previous && expiredPrevious?.appointmentId) {
+        await releaseExpiredOwnUnpaidHold(db, expiredPrevious.appointmentId);
+      }
       if (previous?.appointmentId) {
         try {
           const { data: inFlight } = await db
@@ -64,7 +84,7 @@ export function createPaywayStore(db:Db,siteId:string,session:SessionAccess):Pay
         if (
           alt &&
           (res.error?.message.includes('BARBER_OR_SERVICE_NOT_FOUND') ||
-            (res.error?.message.includes('CHECKOUT_RESERVATION_CHANGED') && ['Corte', 'Corte de cabello'].includes(draft.serviceName)))
+            res.error?.message.includes('CHECKOUT_RESERVATION_CHANGED'))
         ) {
           res=await prepare({...parameters,p_service_name:alt});
         }
@@ -72,7 +92,12 @@ export function createPaywayStore(db:Db,siteId:string,session:SessionAccess):Pay
       };
       let response=await prepareWithServiceFallback(args);
       if(previous&&(response.error?.message.includes('CHECKOUT_RESERVATION_CHANGED')||response.error?.message.includes('APPOINTMENT_NOT_PAYABLE'))) {
+        const staleAppointmentId = previous.appointmentId;
+        const shouldReleaseExpiredOwn = response.error?.message.includes('APPOINTMENT_NOT_PAYABLE');
         previous=null;
+        if (shouldReleaseExpiredOwn) {
+          await releaseExpiredOwnUnpaidHold(db, staleAppointmentId);
+        }
         response=await prepareWithServiceFallback({...args,p_existing_appointment_id:null});
       }
       if (response.error || !response.data) {
@@ -210,12 +235,16 @@ export function createPaywayStore(db:Db,siteId:string,session:SessionAccess):Pay
       };
     },
     async settle(attemptId,state,providerId,providerStatus,providerCode) {
-      const {error}=await db.rpc('settle_payway_attempt',{p_attempt_id:uuid(attemptId),p_state:state.toUpperCase(),
-        p_provider_id:providerId??null,p_provider_status:providerStatus??null,p_provider_code:providerCode??null});
+      const formattedAttemptId = uuid(attemptId);
+      const cleanProviderCode = typeof providerCode === 'string' && providerCode.trim()
+        ? providerCode.trim().replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || null
+        : null;
+      const {error}=await db.rpc('settle_payway_attempt',{p_attempt_id:formattedAttemptId,p_state:state.toUpperCase(),
+        p_provider_id:providerId??null,p_provider_status:providerStatus??null,p_provider_code:cleanProviderCode});
       if(error)throw new Error('PAYMENT_SETTLEMENT_FAILED');
       if (state.toUpperCase() === 'REJECTED') {
         try {
-          await db.rpc('release_benefit_code_attempt', { p_code: '', p_attempt_id: attemptId });
+          await db.rpc('release_benefit_code_attempt', { p_code: '', p_attempt_id: formattedAttemptId });
         } catch { /* best effort */ }
       }
     },

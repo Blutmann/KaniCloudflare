@@ -65,6 +65,38 @@ export function CardBrandBadge({
     );
   }
 
+  if (brand === 'maestro') {
+    return (
+      <span className={`inline-flex items-center justify-center ${className}`} title="Maestro" aria-label="Maestro">
+        <svg
+          viewBox="0 0 48 32"
+          width="36"
+          height="24"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          className="h-5 w-auto rounded border border-border/40 bg-white/95 px-1 py-0.5 shadow-sm"
+        >
+          <circle cx="18" cy="16" r="10" fill="#EB001B" />
+          <circle cx="30" cy="16" r="10" fill="#0099DF" fillOpacity="0.9" />
+          <path
+            d="M24 8.7a9.98 9.98 0 0 1 4 7.3 9.98 9.98 0 0 1-4 7.3 9.98 9.98 0 0 1-4-7.3c0-2.8 1.5-5.3 4-7.3z"
+            fill="#7375CF"
+          />
+        </svg>
+      </span>
+    );
+  }
+
+  if (brand === 'naranja') {
+    return (
+      <span className={`inline-flex items-center justify-center ${className}`} title="Tarjeta Naranja" aria-label="Tarjeta Naranja">
+        <span className="flex h-5 items-center rounded border border-border/40 bg-[#FF5A00] px-1.5 text-[9px] font-extrabold tracking-wider text-white shadow-sm">
+          NARANJA
+        </span>
+      </span>
+    );
+  }
+
   if (brand === 'american-express') {
     return (
       <span className={`inline-flex items-center justify-center ${className}`} title="American Express" aria-label="American Express">

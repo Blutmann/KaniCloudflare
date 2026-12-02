@@ -8500,8 +8500,8 @@ html[data-theme] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .l
   .liquid-glass-reservation .booking-cta:not(.mobile-menu-cta) .booking-back-button:not(:disabled),
   .liquid-glass-reservation .confirmation-secondary:not(:disabled),
   .liquid-glass-reservation .confirmation a[class*="border"]:not(.action-brand):not(.action-positive),
-  .payway-checkout button[type="button"]:not(:disabled):not(.right-4):not(.v2-dialog-close):not(.payway-modal-close):not(.payway-help-trigger),
-  [role="dialog"]:not(.notification-popover) button:not(:disabled):not(.action-positive):not(.v2-primary):not(.v2-destructive):not(.v2-danger):not(.action-brand):not(.action-confirm):not([type="submit"]):not(.right-4):not(.v2-dialog-close):not(.kani-modal-close):not(.kani-notif-confirm-cancel):not(.payway-help-trigger):not(.kani-dcode-rotate-btn)
+  .payway-checkout button[type="button"]:not(:disabled):not(.right-4):not(.v2-dialog-close):not(.payway-modal-close):not(.payway-help-trigger):not(.payway-funding-option),
+  [role="dialog"]:not(.notification-popover) button:not(:disabled):not(.action-positive):not(.v2-primary):not(.v2-destructive):not(.v2-danger):not(.action-brand):not(.action-confirm):not([type="submit"]):not(.right-4):not(.v2-dialog-close):not(.kani-modal-close):not(.kani-notif-confirm-cancel):not(.payway-help-trigger):not(.payway-funding-option):not(.kani-dcode-rotate-btn)
 ):hover {
   background: var(--lg-sys-btn-secondary-hover) !important;
   border-color: var(--lg-sys-border-strong) !important;
@@ -8511,8 +8511,8 @@ html[data-theme] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .l
 html[data-theme] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .liquid-glass-reservation)) :is(
   .liquid-glass-reservation .booking-back-button:not(:disabled),
   .liquid-glass-reservation .confirmation-secondary:not(:disabled),
-  .payway-checkout button[type="button"]:not(:disabled):not(.right-4):not(.v2-dialog-close):not(.payway-modal-close):not(.payway-help-trigger),
-  [role="dialog"]:not(.notification-popover) button:not(:disabled):not(.action-positive):not(.v2-primary):not(.v2-destructive):not(.v2-danger):not(.action-brand):not(.action-confirm):not([type="submit"]):not(.right-4):not(.v2-dialog-close):not(.kani-modal-close):not(.kani-notif-confirm-cancel):not(.payway-help-trigger):not(.kani-dcode-rotate-btn)
+  .payway-checkout button[type="button"]:not(:disabled):not(.right-4):not(.v2-dialog-close):not(.payway-modal-close):not(.payway-help-trigger):not(.payway-funding-option),
+  [role="dialog"]:not(.notification-popover) button:not(:disabled):not(.action-positive):not(.v2-primary):not(.v2-destructive):not(.v2-danger):not(.action-brand):not(.action-confirm):not([type="submit"]):not(.right-4):not(.v2-dialog-close):not(.kani-modal-close):not(.kani-notif-confirm-cancel):not(.payway-help-trigger):not(.payway-funding-option):not(.kani-dcode-rotate-btn)
 ):active {
   background: var(--lg-sys-btn-secondary-active) !important;
   transform: scale(0.985) !important;
@@ -12500,6 +12500,38 @@ html[data-theme="dark"] .smart-confirm-description {
 html[data-theme="dark"] .smart-confirm-secondary,
 html[data-theme="dark"] .smart-confirm-detail {
   color: rgba(212, 209, 202, 0.72) !important;
+}
+
+html[data-theme="light"] body.liquid-glass-active .payway-checkout .payway-funding-option {
+  background: rgba(255, 255, 255, 0.72) !important;
+  border: 1px solid rgba(15, 23, 42, 0.14) !important;
+  color: #1f2328 !important;
+}
+
+html[data-theme="light"] body.liquid-glass-active .payway-checkout .payway-funding-option[aria-pressed="true"] {
+  background: linear-gradient(135deg, rgba(215, 178, 109, 0.24) 0%, rgba(185, 142, 67, 0.16) 100%) !important;
+  border: 1.5px solid #b98e43 !important;
+  color: #1c160d !important;
+  box-shadow: 0 0 0 1px rgba(185, 142, 67, 0.22) !important;
+}
+
+html[data-theme="dark"] body.liquid-glass-active .payway-checkout .payway-funding-option {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  color: #f4f2ee !important;
+}
+
+html[data-theme="dark"] body.liquid-glass-active .payway-checkout .payway-funding-option[aria-pressed="true"] {
+  background: linear-gradient(135deg, rgba(223, 191, 120, 0.24) 0%, rgba(185, 142, 67, 0.16) 100%) !important;
+  border: 1.5px solid #dfbf78 !important;
+  color: #fdf6e3 !important;
+  box-shadow: 0 0 0 1px rgba(223, 191, 120, 0.26) !important;
+}
+
+html[data-theme="dark"] .smart-confirm-code {
+  color: rgba(236, 234, 228, 0.82) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
 }
 
 .smart-confirm-actions {

@@ -17,6 +17,7 @@ export type SmartConfirmationStatusProps = {
   phase: Exclude<SmartConfirmationPhase, 'idle'>;
   errorKind?: SmartConfirmationErrorKind | null;
   errorDetail?: string | null;
+  errorCode?: string | null;
   canRetry?: boolean;
   canCheckStatus?: boolean;
   isCheckingStatus?: boolean;
@@ -37,6 +38,7 @@ export function BookingConfirmationStatusView({
   phase,
   errorKind,
   errorDetail,
+  errorCode,
   canRetry = false,
   canCheckStatus = false,
   isCheckingStatus = false,
@@ -89,6 +91,11 @@ export function BookingConfirmationStatusView({
           <p className="smart-confirm-secondary">
             Estamos comprobando el resultado para evitar reservas o cobros duplicados.
           </p>
+          {errorCode && (
+            <p className="smart-confirm-code" data-error-code={errorCode}>
+              Cód: <strong>{errorCode}</strong>
+            </p>
+          )}
         </div>
         {(canCheckStatus || onBackToBooking) && (
           <div className="smart-confirm-actions">
@@ -148,6 +155,11 @@ export function BookingConfirmationStatusView({
               : 'Hubo un inconveniente al procesar tu reserva.'}
         </DialogDescription>
         {errorDetail && <p className="smart-confirm-detail">{errorDetail}</p>}
+        {errorCode && (
+          <p className="smart-confirm-code" data-error-code={errorCode}>
+            Cód: <strong>{errorCode}</strong>
+          </p>
+        )}
       </div>
       <div className="smart-confirm-actions">
         {canCheckStatus && onCheckStatus && (
