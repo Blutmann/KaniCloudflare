@@ -8469,7 +8469,7 @@ html[data-theme] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .l
   .liquid-glass-reservation .confirmation-secondary:not(:disabled),
   .liquid-glass-reservation .confirmation a[class*="border"]:not(.action-brand):not(.action-positive),
   .payway-checkout button[type="button"]:not(:disabled):not(.right-4):not(.v2-dialog-close):not(.payway-modal-close):not(.payway-help-trigger):not(.payway-funding-option),
-  [role="dialog"]:not(.notification-popover) button:not(:disabled):not(.action-positive):not(.v2-primary):not(.v2-destructive):not(.v2-danger):not(.action-brand):not(.action-confirm):not([type="submit"]):not(.right-4):not(.v2-dialog-close):not(.kani-modal-close):not(.kani-notif-confirm-cancel):not(.payway-help-trigger):not(.payway-funding-option):not(.kani-dcode-rotate-btn)
+  [role="dialog"]:not(.notification-popover) button:not(:disabled):not(.action-positive):not(.v2-primary):not(.v2-destructive):not(.v2-danger):not(.action-brand):not(.action-confirm):not([type="submit"]):not(.right-4):not(.v2-dialog-close):not(.kani-modal-close):not(.payway-modal-close):not(.kani-notif-confirm-cancel):not(.payway-help-trigger):not(.payway-funding-option):not(.kani-dcode-rotate-btn)
 ) {
   background: var(--lg-sys-btn-secondary-bg) !important;
   background-color: transparent !important;
@@ -8501,7 +8501,7 @@ html[data-theme] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .l
   .liquid-glass-reservation .confirmation-secondary:not(:disabled),
   .liquid-glass-reservation .confirmation a[class*="border"]:not(.action-brand):not(.action-positive),
   .payway-checkout button[type="button"]:not(:disabled):not(.right-4):not(.v2-dialog-close):not(.payway-modal-close):not(.payway-help-trigger):not(.payway-funding-option),
-  [role="dialog"]:not(.notification-popover) button:not(:disabled):not(.action-positive):not(.v2-primary):not(.v2-destructive):not(.v2-danger):not(.action-brand):not(.action-confirm):not([type="submit"]):not(.right-4):not(.v2-dialog-close):not(.kani-modal-close):not(.kani-notif-confirm-cancel):not(.payway-help-trigger):not(.payway-funding-option):not(.kani-dcode-rotate-btn)
+  [role="dialog"]:not(.notification-popover) button:not(:disabled):not(.action-positive):not(.v2-primary):not(.v2-destructive):not(.v2-danger):not(.action-brand):not(.action-confirm):not([type="submit"]):not(.right-4):not(.v2-dialog-close):not(.kani-modal-close):not(.payway-modal-close):not(.kani-notif-confirm-cancel):not(.payway-help-trigger):not(.payway-funding-option):not(.kani-dcode-rotate-btn)
 ):hover {
   background: var(--lg-sys-btn-secondary-hover) !important;
   border-color: var(--lg-sys-border-strong) !important;
@@ -8512,7 +8512,7 @@ html[data-theme] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .l
   .liquid-glass-reservation .booking-back-button:not(:disabled),
   .liquid-glass-reservation .confirmation-secondary:not(:disabled),
   .payway-checkout button[type="button"]:not(:disabled):not(.right-4):not(.v2-dialog-close):not(.payway-modal-close):not(.payway-help-trigger):not(.payway-funding-option),
-  [role="dialog"]:not(.notification-popover) button:not(:disabled):not(.action-positive):not(.v2-primary):not(.v2-destructive):not(.v2-danger):not(.action-brand):not(.action-confirm):not([type="submit"]):not(.right-4):not(.v2-dialog-close):not(.kani-modal-close):not(.kani-notif-confirm-cancel):not(.payway-help-trigger):not(.payway-funding-option):not(.kani-dcode-rotate-btn)
+  [role="dialog"]:not(.notification-popover) button:not(:disabled):not(.action-positive):not(.v2-primary):not(.v2-destructive):not(.v2-danger):not(.action-brand):not(.action-confirm):not([type="submit"]):not(.right-4):not(.v2-dialog-close):not(.kani-modal-close):not(.payway-modal-close):not(.kani-notif-confirm-cancel):not(.payway-help-trigger):not(.payway-funding-option):not(.kani-dcode-rotate-btn)
 ):active {
   background: var(--lg-sys-btn-secondary-active) !important;
   transform: scale(0.985) !important;
@@ -12180,12 +12180,20 @@ html[data-theme] body.liquid-glass-active .payway-checkout .payway-checkout-head
   align-items: center !important;
 }
 
-html[data-theme] body.liquid-glass-active .payway-checkout .payway-modal-close {
+html[data-theme] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .liquid-glass-reservation)) .payway-checkout .payway-modal-close {
   position: relative !important;
-  width: 34px !important;
-  height: 34px !important;
-  min-width: 34px !important;
-  min-height: 34px !important;
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px !important;
+  min-height: 40px !important;
+  max-width: 40px !important;
+  max-height: 40px !important;
+  aspect-ratio: 1 / 1 !important;
+  padding: 0 !important;
+  flex: 0 0 auto !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   border-radius: 999px !important;
   backdrop-filter: blur(12px) saturate(140%) !important;
   -webkit-backdrop-filter: blur(12px) saturate(140%) !important;
@@ -12197,14 +12205,14 @@ html[data-theme] body.liquid-glass-active .payway-checkout .payway-modal-close::
   inset: -5px !important;
 }
 
-html[data-theme="light"] body.liquid-glass-active .payway-checkout .payway-modal-close {
+html[data-theme="light"] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .liquid-glass-reservation)) .payway-checkout .payway-modal-close {
   background: rgba(255, 255, 255, 0.56) !important;
   border: 1px solid rgba(255, 255, 255, 0.78) !important;
   color: #3f3d39 !important;
   box-shadow: 0 2px 8px rgba(18, 22, 28, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.8) !important;
 }
 
-html[data-theme="dark"] body.liquid-glass-active .payway-checkout .payway-modal-close {
+html[data-theme="dark"] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .liquid-glass-reservation)) .payway-checkout .payway-modal-close {
   background: rgba(255, 255, 255, 0.08) !important;
   border: 1px solid rgba(255, 255, 255, 0.16) !important;
   color: rgba(244, 242, 238, 0.82) !important;
