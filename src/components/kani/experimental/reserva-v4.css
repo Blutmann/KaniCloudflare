@@ -632,14 +632,14 @@
 .smart-confirm-tip {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 10px;
   text-align: left;
   width: 100%;
-  margin-top: 6px;
-  padding: 9px 11px;
+  margin-top: 8px;
+  padding: 12px 14px;
   border-radius: 12px;
   font-size: 12.5px;
-  line-height: 1.4;
+  line-height: 1.5;
   background: color-mix(in srgb, var(--gold, #c9a45c) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--gold, #c9a45c) 34%, transparent);
   color: var(--foreground);
@@ -651,8 +651,8 @@
 }
 
 .smart-confirm-code {
-  margin: 4px auto 0 !important;
-  padding: 7px 14px;
+  margin: 8px auto 0 !important;
+  padding: 9px 16px;
   border-radius: 999px;
   font-size: 13px !important;
   line-height: 1.35 !important;
@@ -671,7 +671,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 36px;
+  min-height: 40px;
   cursor: pointer;
 }
 
