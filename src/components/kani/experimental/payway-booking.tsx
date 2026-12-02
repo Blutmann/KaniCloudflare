@@ -1434,6 +1434,7 @@ export function PaywayBooking({
     setResult(null);
     let sent = false;
     const submittedFundingType = effectiveFundingType;
+    const submittedDualMode = detected.supportsCredit && detected.supportsDebit;
     try {
       const token = await tokenizePaywayForm(form, checkout);
       const paymentMethodEl = form.elements.namedItem('paymentMethod') as HTMLInputElement | HTMLSelectElement | null;
@@ -1499,11 +1500,17 @@ export function PaywayBooking({
         const baseDetail = isParamMethodMismatch
           ? 'El tipo de tarjeta seleccionado (Crédito / Prepaga vs Débito) no coincide con tu plástico.'
           : response.message || PAYWAY_MESSAGES.rejected;
+        const firstDualModeTip =
+          submittedDualMode && submittedFundingType === 'debit'
+            ? ' Tip: Si tu tarjeta es de crédito o prepaga (Mercado Pago, Ualá, Prex, Lemon), tocá «Volver a intentar» y elegí «Crédito / Prepaga».'
+            : submittedDualMode && submittedFundingType === 'credit'
+              ? ' Tip: Si tu tarjeta es de débito, tocá «Volver a intentar» y elegí «Débito».'
+              : '';
         const retryTip = isParamMethodMismatch
           ? ` Tocá «Volver a intentar» y probá seleccionando ${suggestedOtherOption}.`
           : nextRej >= 2
             ? ' Tip: Si usás Mercado Pago, Ualá, Prex, Lemon o Personal Pay, elegí «Crédito / Prepaga». Si el problema persiste, probá con otra tarjeta.'
-            : '';
+            : firstDualModeTip;
         setSmartError({
           kind: 'payment_rejected',
           detail: `${baseDetail}${retryTip}`,

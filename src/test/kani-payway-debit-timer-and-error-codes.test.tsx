@@ -388,6 +388,7 @@ describe('Payway Debit/Maestro/Amex selection, synced 7m timer, and visible erro
       fireEvent.submit(panAfterTokErr.closest('form')!);
     });
     expect(await screen.findByText('PW-PAY-BANK-51')).toBeInTheDocument();
+    expect(screen.getByText(/Si tu tarjeta es de débito.*elegí «Débito»/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Volver a intentar' }));
     const panSecondTry = await screen.findByLabelText('Número de tarjeta');
