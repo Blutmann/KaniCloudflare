@@ -66,9 +66,15 @@ export function createPaywayStore(db:Db,siteId:string,session:SessionAccess):Pay
       let preparedBenefit: { codeId?: string; code: string; usageMode: string } | null = null;
       if (draft.benefitCode) {
         try {
-          preparedBenefit = await prepareBenefitCodeForPaywayAttempt(db, draft.benefitCode, attemptId, 600);
+          preparedBenefit = await prepareBenefitCodeForPaywayAttempt(db, draft.benefitCode, attemptId, 600, draft.date);
         } catch (e) {
-          if (e instanceof Error && e.message === 'BENEFIT_CODE_LOCKED_OR_INVALID') throw e;
+          if (
+            e instanceof Error &&
+            (e.message === 'BENEFIT_CODE_LOCKED_OR_INVALID' ||
+              e.message.startsWith('BENEFIT_CODE_OUT_OF_BOOKING_WINDOW'))
+          ) {
+            throw e;
+          }
         }
       }
       const args={p_attempt_id:attemptId,p_site_id:siteId,p_barber_name:draft.barber,p_service_name:draft.serviceName,

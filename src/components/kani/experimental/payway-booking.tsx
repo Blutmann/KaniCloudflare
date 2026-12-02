@@ -926,7 +926,10 @@ export function PaywayBooking({
         const rawMsg = err?.message || '';
         let friendlyMsg = 'No pudimos confirmar tu reserva. Tus datos no se perdieron.';
         let zeroCode = 'PW-ZERO-ERR';
-        if (rawMsg.includes('BENEFIT_CODE_ALREADY_CONSUMED') || rawMsg.includes('ya fue utilizado')) {
+        if (rawMsg.includes('BENEFIT_CODE_OUT_OF_BOOKING_WINDOW')) {
+          friendlyMsg = mapBenefitErrorMessage(rawMsg);
+          zeroCode = 'PW-ZERO-WINDOW';
+        } else if (rawMsg.includes('BENEFIT_CODE_ALREADY_CONSUMED') || rawMsg.includes('ya fue utilizado')) {
           friendlyMsg = 'Este código de beneficio ya fue utilizado.';
           zeroCode = 'PW-ZERO-USED';
         } else if (rawMsg.includes('BENEFIT_CODE_DISABLED') || rawMsg.includes('desactivado')) {
@@ -1111,11 +1114,17 @@ export function PaywayBooking({
           }
 
           const rawErr = orderRes?.error || 'ORDER_CREATION_FAILED';
-          const isBenefitErr = rawErr === 'BENEFIT_CODE_LOCKED_OR_INVALID' || rawErr === 'BENEFIT_CODE_NOT_FOUND';
+          const isBookingWindowErr = rawErr.includes('BENEFIT_CODE_OUT_OF_BOOKING_WINDOW');
+          const isBenefitErr =
+            isBookingWindowErr ||
+            rawErr === 'BENEFIT_CODE_LOCKED_OR_INVALID' ||
+            rawErr === 'BENEFIT_CODE_NOT_FOUND';
           const mpCode = isBenefitErr ? 'PW-MP-BEN' : 'PW-MP-ORDER';
-          const detail = isBenefitErr
-            ? 'No pudimos aplicar el código de beneficio. Revisalo o intentá nuevamente.'
-            : 'No pudimos iniciar el pago con Mercado Pago. Tus datos no se perdieron. Podés volver a intentarlo.';
+          const detail = isBookingWindowErr
+            ? mapBenefitErrorMessage(rawErr)
+            : rawErr === 'BENEFIT_CODE_LOCKED_OR_INVALID' || rawErr === 'BENEFIT_CODE_NOT_FOUND'
+              ? 'No pudimos aplicar el código de beneficio. Revisalo o intentá nuevamente.'
+              : 'No pudimos iniciar el pago con Mercado Pago. Tus datos no se perdieron. Podés volver a intentarlo.';
           setResult({ state: 'unavailable', message: detail, errorCode: mpCode });
           setSmartError({
             kind: 'prepare',
@@ -1260,6 +1269,7 @@ export function PaywayBooking({
           code: cleanCode,
           serviceName: activeDraft.serviceName,
           barber: activeDraft.barber,
+          ...(activeDraft.date ? { bookingDate: activeDraft.date } : {}),
         },
       });
       if (!quote.valid) {
@@ -2089,7 +2099,7 @@ export function PaywayBooking({
                           </Button>
                         </div>
                         {modalDiscountError && (
-                          <p className="payway-discount-retry-error" role="alert">
+                          <p className="payway-discount-retry-error" role="alert" aria-live="polite">
                             {modalDiscountError}
                           </p>
                         )}

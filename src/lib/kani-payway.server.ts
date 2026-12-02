@@ -222,6 +222,20 @@ export function createPaywayService({ config, store, fetcher = fetch }: {
           };
         }
 
+        if (errorMsg.startsWith('BENEFIT_CODE_OUT_OF_BOOKING_WINDOW')) {
+          const detail =
+            errorMsg.replace(/^BENEFIT_CODE_OUT_OF_BOOKING_WINDOW:\s*/, '').trim() ||
+            'Este código no aplica para la fecha de turno seleccionada. Elegí una fecha dentro de esa vigencia o continuá sin descuento.';
+          return {
+            ready: false,
+            state: 'recoverable',
+            message: detail,
+            correlationId,
+            stage: errorStage,
+            errorCode: 'PW-PREP-BENEFIT-WINDOW',
+          };
+        }
+
         if (errorMsg.includes('PAYMENT_SERVER_CONFIGURATION_MISSING') || errorMsg.includes('PAYMENT_CONFIGURATION_INVALID')) {
           return {
             ready: false,

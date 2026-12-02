@@ -91,6 +91,7 @@ export interface BenefitCodeItem {
   validUntil?: string | null;
   validityDurationValue?: number | null;
   validityDurationUnit?: BenefitDurationUnit | null;
+  restrictToBookingDate?: boolean;
   timesUsed: number;
   maxUses?: number | null;
   internalNote?: string | null;
@@ -151,6 +152,7 @@ export type BenefitQuote =
       valid: true;
       type: BenefitCodeType;
       usageMode?: BenefitUsageMode;
+      restrictToBookingDate?: boolean;
       label: string;
       calculation: BenefitCalculation;
       message?: string;
@@ -161,6 +163,7 @@ export type BenefitQuote =
       error?: string;
       type?: never;
       usageMode?: never;
+      restrictToBookingDate?: never;
       label?: never;
       originalPriceArs?: never;
       discountAmountArs?: never;
@@ -489,6 +492,10 @@ export function getBuenosAiresTodayDateString(baseDate?: Date): string {
 export function formatBuenosAiresDate(isoStringOrDate?: string | Date | null): string {
   if (!isoStringOrDate) return 'Sin fecha';
   try {
+    if (typeof isoStringOrDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(isoStringOrDate.trim())) {
+      const [y, m, d] = isoStringOrDate.trim().split('-');
+      return `${d}/${m}/${y}`;
+    }
     const d = typeof isoStringOrDate === 'string' ? new Date(isoStringOrDate) : isoStringOrDate;
     if (Number.isNaN(d.getTime())) return String(isoStringOrDate);
     return new Intl.DateTimeFormat('es-AR', {
@@ -500,6 +507,95 @@ export function formatBuenosAiresDate(isoStringOrDate?: string | Date | null): s
   } catch {
     return String(isoStringOrDate);
   }
+}
+
+/**
+ * Extracts the YYYY-MM-DD calendar date in America/Argentina/Buenos_Aires (UTC-3).
+ */
+export function getBuenosAiresDateString(isoStringOrDate?: string | Date | null): string | null {
+  if (!isoStringOrDate) return null;
+  if (typeof isoStringOrDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(isoStringOrDate.trim())) {
+    return isoStringOrDate.trim();
+  }
+  const d = typeof isoStringOrDate === 'string' ? new Date(isoStringOrDate) : isoStringOrDate;
+  if (Number.isNaN(d.getTime())) return null;
+  return getBuenosAiresTodayDateString(d);
+}
+
+export const BENEFIT_CODE_OUT_OF_BOOKING_WINDOW = 'BENEFIT_CODE_OUT_OF_BOOKING_WINDOW' as const;
+
+export function formatOutOfBookingWindowMessage(validUntil?: string | Date | null): string {
+  const formatted = formatBuenosAiresDate(validUntil);
+  return `Este código solo aplica a turnos hasta el ${formatted}. Elegí una fecha dentro de esa vigencia o continuá sin descuento.`;
+}
+
+/**
+ * Validates whether a bookingDate (YYYY-MM-DD) falls inside a benefit code's Buenos Aires validity window
+ * when `restrictToBookingDate === true` and `validityType !== 'NO_EXPIRATION'`.
+ */
+export function validateBookingDateAgainstCodeValidity(params: {
+  bookingDate?: string | null;
+  restrictToBookingDate?: boolean | null;
+  validityType?: BenefitValidityType | null;
+  validFrom?: string | null;
+  validUntil?: string | null;
+}):
+  | { valid: true }
+  | { valid: false; error: typeof BENEFIT_CODE_OUT_OF_BOOKING_WINDOW; message: string } {
+  if (!params.restrictToBookingDate || params.validityType === 'NO_EXPIRATION') {
+    return { valid: true };
+  }
+  const rawBookingDate = typeof params.bookingDate === 'string' ? params.bookingDate.trim() : '';
+  if (!rawBookingDate || !/^\d{4}-\d{2}-\d{2}$/.test(rawBookingDate)) {
+    return { valid: true };
+  }
+
+  const validFromBa = getBuenosAiresDateString(params.validFrom);
+  const validUntilBa = getBuenosAiresDateString(params.validUntil);
+
+  if (
+    (validUntilBa && rawBookingDate > validUntilBa) ||
+    (validFromBa && rawBookingDate < validFromBa)
+  ) {
+    return {
+      valid: false,
+      error: BENEFIT_CODE_OUT_OF_BOOKING_WINDOW,
+      message: formatOutOfBookingWindowMessage(params.validUntil ?? params.validFrom),
+    };
+  }
+
+  return { valid: true };
+}
+
+/**
+ * Formats the validity summary label displayed on benefit code listing cards.
+ * - NO_EXPIRATION -> "Sin vencimiento"
+ * - With end date + restrictToBookingDate=true -> "Canje y turnos hasta DD/MM/AAAA"
+ * - With end date + restrictToBookingDate=false -> "Para reservar hasta DD/MM/AAAA"
+ */
+export function formatBenefitCodeValidityLabel(item: {
+  validityType?: BenefitValidityType | string | null;
+  validFrom?: string | null;
+  validUntil?: string | null;
+  restrictToBookingDate?: boolean | null;
+  status?: string | null;
+}): string {
+  if (item.validityType === 'NO_EXPIRATION' || !item.validUntil) {
+    if (item.status === 'SCHEDULED' && item.validFrom) {
+      return `Desde ${formatBuenosAiresDate(item.validFrom)}`;
+    }
+    return 'Sin vencimiento';
+  }
+
+  const formattedUntil = formatBuenosAiresDate(item.validUntil);
+  const scopeLabel = item.restrictToBookingDate
+    ? `Canje y turnos hasta ${formattedUntil}`
+    : `Para reservar hasta ${formattedUntil}`;
+
+  if (item.status === 'SCHEDULED' && item.validFrom) {
+    return `Desde ${formatBuenosAiresDate(item.validFrom)} · ${scopeLabel}`;
+  }
+  return scopeLabel;
 }
 
 /**

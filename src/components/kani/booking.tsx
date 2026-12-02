@@ -103,6 +103,18 @@ export function mapBenefitErrorMessage(rawError: unknown): string {
     return 'Este código ya fue utilizado.';
   }
 
+  // Fuera de la ventana de fecha de turno permitida por el código
+  if (
+    msg.includes('BENEFIT_CODE_OUT_OF_BOOKING_WINDOW') ||
+    lower.includes('solo aplica a turnos hasta')
+  ) {
+    const stripped = msg.replace(/^BENEFIT_CODE_OUT_OF_BOOKING_WINDOW:\s*/i, '').trim();
+    if (stripped && stripped.toLowerCase().includes('solo aplica a turnos')) {
+      return stripped;
+    }
+    return 'Este código no aplica para la fecha de turno seleccionada. Elegí una fecha dentro de esa vigencia o continuá sin descuento.';
+  }
+
   // Vencido o fuera de vigencia
   if (lower.includes('vencid') || lower.includes('expir')) {
     return 'Este código se encuentra vencido.';
@@ -747,7 +759,8 @@ export function Booking({
 
       const targetServiceName = selected?.name ?? (service ? serviceFor(service).name : 'Corte');
       const targetBarber = barber ?? undefined;
-      const requestKey = `${normalizedCode}|${targetServiceName}|${targetBarber ?? ''}`;
+      const targetBookingDate = date || undefined;
+      const requestKey = `${normalizedCode}|${targetServiceName}|${targetBarber ?? ''}|${targetBookingDate ?? ''}`;
 
       // Deduplicar consultas idénticas recientes dentro de la ventana segura de caché cliente
       const cached = benefitQuoteCacheRef.current.get(requestKey);
@@ -800,6 +813,7 @@ export function Booking({
               code: cleanCode,
               serviceName: targetServiceName,
               barber: targetBarber,
+              ...(targetBookingDate ? { bookingDate: targetBookingDate } : {}),
             },
           });
           if (seq !== benefitValidationSeqRef.current) {
@@ -867,7 +881,7 @@ export function Booking({
       benefitValidationPromiseRef.current = { key: requestKey, promise };
       return promise;
     },
-    [barber, selected, service],
+    [barber, date, selected, service],
   );
 
   const applyBenefitCode = useCallback(async () => {
@@ -934,9 +948,9 @@ export function Booking({
         benefitDebounceTimerRef.current = null;
       }
     };
-  }, [appliedBenefit, barber, benefitCodeInput, isLiquidBooking, selected, service, step, validateBenefitCodeNow]);
+  }, [appliedBenefit, barber, benefitCodeInput, date, isLiquidBooking, selected, service, step, validateBenefitCodeNow]);
 
-  // Revalidar y recalcular si cambia el servicio o el barbero
+  // Revalidar y recalcular si cambia el servicio, el barbero o la fecha del turno
   useEffect(() => {
     if (!appliedBenefit?.code) return;
     let cancelled = false;
@@ -948,6 +962,7 @@ export function Booking({
         code: currentCode,
         serviceName: currentServiceName,
         barber: barber ?? undefined,
+        ...(date ? { bookingDate: date } : {}),
       },
     }).then((quote) => {
       if (cancelled) return;
@@ -965,7 +980,7 @@ export function Booking({
     });
 
     return () => { cancelled = true; };
-  }, [service, barber, selected]);
+  }, [service, barber, selected, date]);
 
   const hasBarberOrDeferred = Boolean(barber || barberDeferred);
   useEffect(() => {
@@ -1192,6 +1207,7 @@ export function Booking({
               code: draft.benefitCode,
               serviceName: targetServiceName,
               barberName: effectiveBarber ?? undefined,
+              ...(draft.date ? { bookingDate: draft.date } : {}),
             },
           });
           if (quote?.valid) {
@@ -2638,6 +2654,7 @@ export function Booking({
                       <span
                         id="benefit-code-error"
                         role="alert"
+                        aria-live="polite"
                         className="field-validation-message"
                       >
                         {benefitErrorMessage}

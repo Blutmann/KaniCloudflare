@@ -81,7 +81,37 @@ export type RealAppointment = Appointment & {
   benefitFinalPriceArs?: number | null;
   benefitOnlineDepositArs?: number | null;
   benefitInPersonBalanceArs?: number | null;
+  cancellationReason?: string | null;
+  isIncompleteCheckout?: boolean;
 };
+
+export const INCOMPLETE_CHECKOUT_REASONS = ['PAYMENT_EXPIRED', 'HOLD_ABANDONED'] as const;
+
+export function isIncompleteCheckoutAppointment(
+  appointment: Pick<
+    RealAppointment,
+    'statusCode' | 'depositPaid' | 'isManual' | 'origin' | 'cancellationReason' | 'isIncompleteCheckout'
+  >,
+): boolean {
+  if (typeof appointment.isIncompleteCheckout === 'boolean') {
+    return appointment.isIncompleteCheckout;
+  }
+  const isManual = Boolean(appointment.isManual || appointment.origin === 'MANUAL');
+  const reason = String(appointment.cancellationReason ?? '').trim().toUpperCase();
+  return (
+    appointment.statusCode === 'CANCELLED' &&
+    !appointment.depositPaid &&
+    !isManual &&
+    (reason === 'PAYMENT_EXPIRED' || reason === 'HOLD_ABANDONED')
+  );
+}
+
+export function formatIncompleteCheckoutReason(reason?: string | null): string | null {
+  const normalized = String(reason ?? '').trim().toUpperCase();
+  if (normalized === 'HOLD_ABANDONED') return 'Abandonó antes de pagar la seña';
+  if (normalized === 'PAYMENT_EXPIRED') return 'Sesión de pago vencida (7 min)';
+  return null;
+}
 
 type AppointmentRow = Tables<'appointments'>;
 
@@ -617,6 +647,16 @@ async function executeReadRealAppointments(options?: { bypassCache?: boolean; ba
 
     const displayPrice = customPrice ?? service?.price_ars ?? 0;
     const displayDuration = service?.duration_minutes ?? derivedDuration;
+    const isManualRow = Boolean((row as any).is_manual);
+    const hasApprovedPayment = Boolean(
+      orderByApt.get(row.id) || approvedAttemptByApt.get(row.id) || (row as any).deposit_paid
+    );
+    const cancellationReason = ((row as any).cancellation_reason ?? null) as string | null;
+    const isIncompleteCheckout =
+      row.status === 'CANCELLED' &&
+      !hasApprovedPayment &&
+      !isManualRow &&
+      (cancellationReason === 'PAYMENT_EXPIRED' || cancellationReason === 'HOLD_ABANDONED');
 
     return [{
       id: row.id,
@@ -641,22 +681,21 @@ async function executeReadRealAppointments(options?: { bypassCache?: boolean; ba
       servicePrice: displayPrice,
       clientId: row.client_id,
       createdAt: row.created_at,
-      isManual: Boolean((row as any).is_manual),
+      isManual: isManualRow,
       origin: ((row as any).origin ?? 'PUBLIC_WEB') as 'PUBLIC_WEB' | 'MANUAL',
       createdByUserId: (row as any).created_by_user_id ?? null,
       createdByDisplayName: (row as any).created_by_display_name ?? null,
       recurringRuleId: (row as any).recurring_rule_id ?? null,
       depositRequired: (row as any).deposit_required ?? true,
-      depositPaid: Boolean(orderByApt.get(row.id) || approvedAttemptByApt.get(row.id) || (row as any).deposit_paid),
+      depositPaid: hasApprovedPayment,
       depositAmountArs: (() => {
         const order = orderByApt.get(row.id);
         const approvedAttempt = approvedAttemptByApt.get(row.id);
-        const hasPaid = Boolean(order || approvedAttempt || (row as any).deposit_paid);
         const rawAmount =
           (row as any).deposit_amount_ars ??
           approvedAttempt?.amount_ars ??
           order?.paid_amount_ars ??
-          (hasPaid ? 5000 : undefined);
+          (hasApprovedPayment ? 5000 : undefined);
         return rawAmount != null ? Number(rawAmount) : undefined;
       })(),
       balancePaid: (row as any).balance_paid ?? false,
@@ -672,6 +711,8 @@ async function executeReadRealAppointments(options?: { bypassCache?: boolean; ba
       benefitFinalPriceArs: (row as any).benefit_final_price_ars != null ? Number((row as any).benefit_final_price_ars) : null,
       benefitOnlineDepositArs: (row as any).benefit_online_deposit_ars != null ? Number((row as any).benefit_online_deposit_ars) : null,
       benefitInPersonBalanceArs: (row as any).benefit_in_person_balance_ars != null ? Number((row as any).benefit_in_person_balance_ars) : null,
+      cancellationReason,
+      isIncompleteCheckout,
     } satisfies RealAppointment];
   });
 }

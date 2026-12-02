@@ -136,7 +136,13 @@ export async function handleCreateBookingOrder(data: CreateBookingOrderInput): P
       const { prepareBenefitCodeForPaymentAttempt } = await import("./kani-benefit-codes-payment.server");
       const { calculateBenefitAmounts, normalizeBenefitCode } = await import("./kani-benefit-codes");
       const normalizedCode = normalizeBenefitCode(data.benefitCode);
-      const prepared = await prepareBenefitCodeForPaymentAttempt(db, normalizedCode, data.appointmentId, 600);
+      const prepared = await prepareBenefitCodeForPaymentAttempt(
+        db,
+        normalizedCode,
+        data.appointmentId,
+        600,
+        appointment.booking_date ?? undefined,
+      );
       let codeRow: { id: string; code: string; type: "NO_DEPOSIT" | "FREE_SERVICE" | "PERCENT_10" | "PERCENT_50" } | null = null;
       if (typeof db.from === "function") {
         const codeQuery = prepared.codeId

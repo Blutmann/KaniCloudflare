@@ -310,7 +310,10 @@ export interface EditMembershipModalProps {
   }) => Promise<void>;
   onRenew: (membership: ClientMembershipRecord) => void;
   canDelete?: boolean;
-  onDeleteMembership?: (membership: ClientMembershipRecord) => Promise<void>;
+  onDeleteMembership?: (
+    membership: ClientMembershipRecord,
+    options?: { deletePayment?: boolean },
+  ) => Promise<void>;
 }
 
 type EditModalSectionId = "consume" | "validity" | "card" | "history" | "activity";
@@ -464,6 +467,20 @@ export function EditMembershipModal({
   const [refundTarget, setRefundTarget] = useState<ClientMembershipRecord["consumptions"][number] | null>(null);
   const [confirmRegenerate, setConfirmRegenerate] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deletePayment, setDeletePayment] = useState(false);
+
+  const hasRegisteredPayment = Boolean(membership?.paymentId);
+  const hasConsumedSessions = (membership?.consumedSessions ?? 0) > 0;
+
+  const openDeleteConfirm = () => {
+    setDeletePayment(Boolean(membership?.paymentId) && (membership?.consumedSessions ?? 0) === 0);
+    setConfirmDelete(true);
+  };
+
+  const closeDeleteConfirm = () => {
+    setConfirmDelete(false);
+    setDeletePayment(false);
+  };
 
   useEffect(() => {
     if (!membership) return;
@@ -483,6 +500,8 @@ export function EditMembershipModal({
     setEditNotes(existingNotes);
     setRefundTarget(null);
     setConfirmRegenerate(false);
+    setConfirmDelete(false);
+    setDeletePayment(false);
   }, [membership?.id, membership?.expiresAt, membership?.notes, membership?.status, membership?.remainingSessions, today]);
 
   const linkableAppointments = useMemo(() => {
@@ -1004,7 +1023,7 @@ export function EditMembershipModal({
                   <button
                     type="button"
                     disabled={busy || isRegenerating}
-                    onClick={() => setConfirmDelete(true)}
+                    onClick={openDeleteConfirm}
                     className="kani-medit-accordion-trigger v2-destructive"
                     style={{
                       borderRadius: "14px",
@@ -1044,7 +1063,7 @@ export function EditMembershipModal({
       <Dialog
         open={confirmDelete && !!membership && canDelete && !!onDeleteMembership}
         onOpenChange={(open) => {
-          if (!open && !busy) setConfirmDelete(false);
+          if (!open && !busy) closeDeleteConfirm();
         }}
       >
         <DialogContent
@@ -1061,13 +1080,59 @@ export function EditMembershipModal({
             <DialogDescription className="kani-mconfirm-desc">
               ¿Eliminar definitivamente la membresía de <strong>{clientName}</strong>? Se borrarán la credencial digital y su historial de sesiones. Esta acción no se puede deshacer.
             </DialogDescription>
+
+            {hasRegisteredPayment && membership && (
+              <label
+                htmlFor="delete-membership-payment-checkbox"
+                className="kani-mconfirm-checkbox-row"
+              >
+                <input
+                  id="delete-membership-payment-checkbox"
+                  type="checkbox"
+                  checked={deletePayment}
+                  disabled={busy}
+                  onChange={(e) => setDeletePayment(e.target.checked)}
+                  aria-describedby="delete-membership-payment-help"
+                  className="kani-mconfirm-checkbox"
+                />
+                <span className="kani-mconfirm-checkbox-content">
+                  <span className="kani-mconfirm-checkbox-title">
+                    Eliminar también el pago registrado
+                  </span>
+                  {(membership.totalPriceArs > 0 || membership.paymentMethod) && (
+                    <span className="kani-mconfirm-checkbox-meta">
+                      {[
+                        membership.totalPriceArs > 0 ? money(membership.totalPriceArs) : null,
+                        membership.paymentMethod || null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  )}
+                  <span
+                    id="delete-membership-payment-help"
+                    className="kani-mconfirm-checkbox-help"
+                  >
+                    {deletePayment
+                      ? "Se eliminará también el movimiento de caja asociado."
+                      : "El pago seguirá figurando en el historial de caja."}
+                  </span>
+                  {hasConsumedSessions && (
+                    <span className="kani-mconfirm-checkbox-note">
+                      Ya tiene {membership.consumedSessions}{" "}
+                      {membership.consumedSessions === 1 ? "sesión consumida" : "sesiones consumidas"}.
+                    </span>
+                  )}
+                </span>
+              </label>
+            )}
           </div>
           <div className="v2-dialog-actions v2-modal-pinned-footer kani-modal-footer kani-mconfirm-footer">
             <button
               type="button"
               className="v2-secondary"
               disabled={busy}
-              onClick={() => setConfirmDelete(false)}
+              onClick={closeDeleteConfirm}
             >
               Cancelar
             </button>
@@ -1077,9 +1142,10 @@ export function EditMembershipModal({
               disabled={busy}
               onClick={() => {
                 if (!membership || !onDeleteMembership || busy) return;
+                const shouldDeletePayment = hasRegisteredPayment ? deletePayment : false;
                 void runSafely(async () => {
-                  await onDeleteMembership(membership);
-                  setConfirmDelete(false);
+                  await onDeleteMembership(membership, { deletePayment: shouldDeletePayment });
+                  closeDeleteConfirm();
                 });
               }}
             >

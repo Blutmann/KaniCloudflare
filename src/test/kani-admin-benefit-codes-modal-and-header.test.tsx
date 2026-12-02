@@ -143,11 +143,15 @@ describe('Mantenimiento -> Encabezado y Modal de Generar Código de Descuento', 
       const customCodeLabel = screen.getByText(/^Código personalizado \(opcional\)$/i);
       expect(customCodeLabel).not.toBeNull();
 
-      // Verificar que están las 4 descripciones en la modal
-      expect(screen.getByText('Sin descuento, pero permite reservar sin pagar seña.')).not.toBeNull();
-      expect(screen.getByText('Bonificación del 100% de la seña y del servicio.')).not.toBeNull();
-      expect(screen.getByText('Bonificación del 10% del servicio. Se abona la seña completa.')).not.toBeNull();
-      expect(screen.getByText('Bonificación del 50% del servicio. Se abona la seña completa.')).not.toBeNull();
+      // Verificar que están las 4 opciones compactas de beneficio en la modal
+      expect(screen.getByText('10% OFF')).not.toBeNull();
+      expect(screen.getByText('Descuento 10%')).not.toBeNull();
+      expect(screen.getByText('50% OFF')).not.toBeNull();
+      expect(screen.getByText('Descuento 50%')).not.toBeNull();
+      expect(screen.getByText('Sin seña')).not.toBeNull();
+      expect(screen.getByText('Reserva sin seña')).not.toBeNull();
+      expect(screen.getByText('Gratis')).not.toBeNull();
+      expect(screen.getByText('100% bonificado')).not.toBeNull();
 
       // Verificar estructura de scroll mobile-safe
       const dialogContent = document.querySelector('.benefit-code-dialog-content');

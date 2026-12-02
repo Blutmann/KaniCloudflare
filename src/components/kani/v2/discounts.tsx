@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Check, ChevronDown, Copy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAdminStaff } from "@/lib/kani-admin-context";
+import { formatBenefitCodeValidityLabel } from "@/lib/kani-benefit-codes";
 import { staffListBenefitCodesReadOnlyFn } from "@/lib/kani-benefit-codes.functions";
 import { isStaffOperator } from "@/lib/kani-permissions";
 import { formatCountEs } from "@/lib/kani-statistics";
@@ -27,10 +28,14 @@ type Code = {
   status: string;
   created_at?: string;
   createdAt?: string;
+  validity_type?: string | null;
+  validityType?: string | null;
   valid_from?: string | null;
   validFrom?: string | null;
   valid_until?: string | null;
   validUntil?: string | null;
+  restrict_to_booking_date?: boolean | null;
+  restrictToBookingDate?: boolean | null;
   times_used?: number;
   timesUsed?: number;
   deletedAt?: string | null;
@@ -72,25 +77,35 @@ function formatUsageDate(usage: Usage): string {
   return Number.isNaN(parsed.getTime()) ? raw : parsed.toLocaleDateString("es-AR");
 }
 
-function formatValidityDate(raw: unknown): string | null {
-  if (typeof raw !== "string" || !raw.trim()) return null;
-  const trimmed = raw.trim();
-  const ymd = trimmed.slice(0, 10);
-  if (/^\d{4}-\d{2}-\d{2}$/.test(ymd)) {
-    const [y, m, d] = ymd.split("-");
-    return `${d}/${m}/${y}`;
-  }
-  const parsed = new Date(trimmed);
-  return Number.isNaN(parsed.getTime()) ? trimmed : parsed.toLocaleDateString("es-AR");
-}
+function formatValidity(row: Code, meta: Record<string, unknown>): string {
+  const rawValidityType =
+    row.validityType ??
+    row.validity_type ??
+    (typeof meta["validityType"] === "string" ? meta["validityType"] : null);
+  const rawValidFrom =
+    row.validFrom ??
+    row.valid_from ??
+    (typeof meta["validFrom"] === "string" ? meta["validFrom"] : null);
+  const rawValidUntil =
+    row.validUntil ??
+    row.valid_until ??
+    (typeof meta["validUntil"] === "string" ? meta["validUntil"] : null);
+  const rawRestrict =
+    typeof row.restrictToBookingDate === "boolean"
+      ? row.restrictToBookingDate
+      : typeof row.restrict_to_booking_date === "boolean"
+        ? row.restrict_to_booking_date
+        : typeof meta["restrictToBookingDate"] === "boolean"
+          ? meta["restrictToBookingDate"]
+          : false;
 
-function formatValidity(row: Code, meta: Record<string, unknown>): string | null {
-  const from = formatValidityDate(row.validFrom ?? row.valid_from ?? meta["validFrom"]);
-  const until = formatValidityDate(row.validUntil ?? row.valid_until ?? meta["validUntil"]);
-  if (from && until) return `${from} al ${until}`;
-  if (until) return `Hasta ${until}`;
-  if (from) return `Desde ${from}`;
-  return null;
+  return formatBenefitCodeValidityLabel({
+    validityType: rawValidityType,
+    validFrom: rawValidFrom,
+    validUntil: rawValidUntil,
+    restrictToBookingDate: rawRestrict,
+    status: row.status,
+  });
 }
 
 function getEffectiveUsages(usages: Usage[] | undefined): Usage[] {

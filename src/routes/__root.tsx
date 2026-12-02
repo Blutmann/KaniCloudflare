@@ -11,7 +11,8 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
 import "@fontsource-variable/inter";
-import "@fontsource/zen-antique";
+import "@fontsource/zen-antique/latin.css";
+import "@fontsource/zen-antique/latin-ext.css";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -102,6 +103,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", href: "/favicon.svg?v=3", type: "image/svg+xml" },
       { rel: "icon", href: "/favicon-32x32.png?v=3", sizes: "32x32", type: "image/png" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png?v=3", sizes: "180x180" },
+      { rel: "preload", as: "image", href: "/kani-signature-light-mobile.webp", media: "(max-width: 767px)", fetchPriority: "high" },
+      { rel: "preload", as: "image", href: "/kani-signature-light-desktop.webp", media: "(min-width: 768px)", fetchPriority: "high" },
     ],
   }),
   shellComponent: RootShell,

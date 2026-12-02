@@ -1333,13 +1333,20 @@ export function V2MembershipsAndDiscounts({
           openRenewalModal(selected);
         }}
         canDelete={staff.profile.role === "ADMIN"}
-        onDeleteMembership={async (selected) => {
+        onDeleteMembership={async (selected, options) => {
+          const shouldDeletePayment = Boolean(options?.deletePayment && selected.paymentId);
           setBusy(true);
           setErrorNotice("");
           try {
-            await deleteClientMembership(selected.id, staff);
+            const res = await deleteClientMembership(selected.id, staff, {
+              deletePayment: shouldDeletePayment,
+            });
             setDetailMembershipId(null);
-            setNotice("Membresía eliminada definitivamente.");
+            setNotice(
+              shouldDeletePayment && res.paymentDeleted !== false
+                ? "Membresía y pago asociado eliminados definitivamente."
+                : "Membresía eliminada definitivamente.",
+            );
             await refresh();
           } catch (err) {
             setErrorNotice(err instanceof Error ? err.message : "No se pudo eliminar la membresía.");

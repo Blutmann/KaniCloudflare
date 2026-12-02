@@ -9,7 +9,7 @@ import { formatPhoneDisplay, formatPhoneWithCountryAndWhatsApp, normalizePhone, 
 const PhoneInput = lazy(() => import('@/components/kani/phone-input').then(m => ({ default: m.PhoneInput })));
 import { cn } from '@/lib/utils';
 import { useAdminStaff } from '@/lib/kani-admin-context';
-import { appointmentErrorMessage, completeRealAppointment, createManualAppointment, readRealAppointments, recordNoShowException, retryRealAppointmentNotification, shortenFrequencyText, updateRealAppointmentStatus, type ManualFrequency, MANUAL_FREQUENCY_LABELS, type NoShowDecision, type RealAppointment, type RealAppointmentStatus } from '@/lib/kani-appointments';
+import { appointmentErrorMessage, completeRealAppointment, createManualAppointment, formatIncompleteCheckoutReason, isIncompleteCheckoutAppointment, readRealAppointments, recordNoShowException, retryRealAppointmentNotification, shortenFrequencyText, updateRealAppointmentStatus, type ManualFrequency, MANUAL_FREQUENCY_LABELS, type NoShowDecision, type RealAppointment, type RealAppointmentStatus } from '@/lib/kani-appointments';
 import { addCalendarDays, businessDateToday, dateRangeForAppointmentsPreset, filterMobileAppointments, appointmentsPresets, appointmentsPresetLabels, type AppointmentsDatePreset, type MobileStatusFilter } from '@/lib/kani-mobile-appointments';
 import { permittedBarberNames } from '@/lib/kani-role-scope';
 import { isStaffOperator } from '@/lib/kani-permissions';
@@ -17,18 +17,20 @@ import { supabase } from '@/integrations/supabase/client';
 import { getAppointmentDepositAmount } from '@/lib/kani-statistics';
 
 type StatusFilter = MobileStatusFilter;
+type DisplayAppointmentStatus = RealAppointmentStatus | 'INCOMPLETE';
 
 type StatusMeta = {
   label: string;
-  tone: 'pending' | 'confirmed' | 'cancelled' | 'completed';
+  tone: 'pending' | 'confirmed' | 'cancelled' | 'completed' | 'incomplete';
 };
 
-const statusMeta: Record<RealAppointmentStatus, StatusMeta> = {
+const statusMeta: Record<DisplayAppointmentStatus, StatusMeta> = {
   PENDING: { label: 'Pendiente', tone: 'pending' },
   CONFIRMED: { label: 'Confirmado', tone: 'confirmed' },
   CANCELLED: { label: 'Cancelado', tone: 'cancelled' },
   COMPLETED: { label: 'Ejecutado', tone: 'completed' },
   NO_SHOW: { label: 'Inasistencia', tone: 'cancelled' },
+  INCOMPLETE: { label: 'Incompleto', tone: 'incomplete' },
 };
 
 const statusFilters: Array<{ value: StatusFilter; label: string }> = [
@@ -36,11 +38,12 @@ const statusFilters: Array<{ value: StatusFilter; label: string }> = [
   { value: 'PENDING', label: 'Pendientes' },
   { value: 'CONFIRMED', label: 'Confirmados' },
   { value: 'CANCELLED', label: 'Cancelados' },
+  { value: 'INCOMPLETE', label: 'Incompletos' },
   { value: 'COMPLETED', label: 'Ejecutados' },
   { value: 'NO_SHOW', label: 'Inasistencias' },
 ];
 
-const summaryFilters: Array<{ value: StatusFilter; label: string }> = [
+const summaryFilters: Array<{ value: 'ALL' | 'PENDING' | 'CONFIRMED' | 'CANCELLED'; label: string }> = [
   { value: 'ALL', label: 'Todos' },
   { value: 'PENDING', label: 'Pendientes' },
   { value: 'CONFIRMED', label: 'Confirmados' },
@@ -81,6 +84,13 @@ const summaryCardConfig: Record<StatusFilter, {
     labelTone: 'text-destructive font-medium',
     numberTone: 'text-destructive',
     iconTone: 'text-destructive',
+  },
+  INCOMPLETE: {
+    icon: Clock3,
+    cardBase: 'border-slate-400/30 bg-slate-400/10',
+    labelTone: 'text-slate-500 dark:text-slate-300 font-medium',
+    numberTone: 'text-slate-600 dark:text-slate-200',
+    iconTone: 'text-slate-400',
   },
   COMPLETED: {
     icon: CheckCircle2,
@@ -234,33 +244,53 @@ export function AdminMobileAppointments() {
     return () => window.removeEventListener('scroll', updateScrollState);
   }, []);
 
+  const canViewIncomplete = profile.role === 'ADMIN';
   const permittedBarberIds = useMemo(() => new Set(permittedRows.map(barber => barber.id)), [permittedRows]);
   const dateRange = useMemo(() => dateRangeForAppointmentsPreset(datePreset, businessToday, specificDate), [businessToday, datePreset, specificDate]);
-  const dayAppointments = useMemo(() => filterMobileAppointments(appointments, {
-    dateRange,
-    statusFilter: 'ALL',
-    barberFilter,
-    role: profile.role,
-    profileBarberId: profile.barber_id,
-    permittedBarberIds,
-  }), [appointments, barberFilter, dateRange, permittedBarberIds, profile.barber_id, profile.role]);
+  const dayAppointments = useMemo(() => {
+    const scoped = filterMobileAppointments(appointments, {
+      dateRange,
+      statusFilter: 'ALL',
+      barberFilter,
+      role: profile.role,
+      profileBarberId: profile.barber_id,
+      permittedBarberIds,
+    });
+    return canViewIncomplete
+      ? scoped
+      : scoped.filter(appointment => !isIncompleteCheckoutAppointment(appointment));
+  }, [appointments, barberFilter, canViewIncomplete, dateRange, permittedBarberIds, profile.barber_id, profile.role]);
   const filteredAppointments = useMemo(() => {
     if (statusFilter === 'ALL') return dayAppointments;
+    if (statusFilter === 'INCOMPLETE') {
+      return canViewIncomplete
+        ? dayAppointments.filter(appointment => isIncompleteCheckoutAppointment(appointment))
+        : [];
+    }
+    if (statusFilter === 'CANCELLED') {
+      return dayAppointments.filter(
+        appointment => appointment.statusCode === 'CANCELLED' && !isIncompleteCheckoutAppointment(appointment),
+      );
+    }
     if (statusFilter === 'CONFIRMED') {
       return dayAppointments.filter(appointment => appointment.statusCode === 'CONFIRMED' || (appointment.statusCode as string) === 'COMPLETED');
     }
     return dayAppointments.filter(appointment => appointment.statusCode === statusFilter);
-  }, [dayAppointments, statusFilter]);
+  }, [canViewIncomplete, dayAppointments, statusFilter]);
   const counts = useMemo(() => ({
-    ALL: dayAppointments.length,
+    ALL: dayAppointments.filter(appointment => !isIncompleteCheckoutAppointment(appointment)).length,
     PENDING: dayAppointments.filter(appointment => appointment.statusCode === 'PENDING').length,
     CONFIRMED: dayAppointments.filter(appointment => appointment.statusCode === 'CONFIRMED' || (appointment.statusCode as string) === 'COMPLETED').length,
-    CANCELLED: dayAppointments.filter(appointment => appointment.statusCode === 'CANCELLED').length,
+    CANCELLED: dayAppointments.filter(
+      appointment => appointment.statusCode === 'CANCELLED' && !isIncompleteCheckoutAppointment(appointment),
+    ).length,
+    INCOMPLETE: dayAppointments.filter(appointment => isIncompleteCheckoutAppointment(appointment)).length,
   }), [dayAppointments]);
   const countContext = datePreset === 'SPECIFIC' && specificDate
     ? `el ${specificDate.split('-').reverse().join('/')}`
     : appointmentsPresetLabels[datePreset].toLowerCase();
-  const appointmentCountLabel = `${filteredAppointments.length} ${filteredAppointments.length === 1 ? 'turno' : 'turnos'} ${countContext}`;
+  const visibleCount = statusFilter === 'ALL' ? counts.ALL : filteredAppointments.length;
+  const appointmentCountLabel = `${visibleCount} ${visibleCount === 1 ? 'turno' : 'turnos'} ${countContext}`;
 
   function selectDatePreset(next: AppointmentsDatePreset) {
     if (next === 'TODAY') setSpecificDate(businessToday);
@@ -502,26 +532,30 @@ export function AdminMobileAppointments() {
     }
   }
 
-  function renderStatus(status: RealAppointmentStatus) {
+  function renderStatus(status: DisplayAppointmentStatus) {
     const meta = statusMeta[status];
     const Icon =
-      status === 'PENDING'
-        ? CircleDot
-        : status === 'CANCELLED'
-          ? XCircle
-          : status === 'NO_SHOW'
-            ? UserX
-            : status === 'COMPLETED'
-              ? CheckCircle2
-              : Check;
+      status === 'INCOMPLETE'
+        ? Clock3
+        : status === 'PENDING'
+          ? CircleDot
+          : status === 'CANCELLED'
+            ? XCircle
+            : status === 'NO_SHOW'
+              ? UserX
+              : status === 'COMPLETED'
+                ? CheckCircle2
+                : Check;
     const toneClasses =
-      status === 'PENDING'
-        ? 'border-amber-500/30 bg-amber-500/10 text-amber-500'
-        : status === 'CANCELLED' || status === 'NO_SHOW'
-          ? 'border-destructive/30 bg-destructive/10 text-destructive'
-          : status === 'COMPLETED'
-            ? 'border-blue-500/30 bg-blue-500/10 text-blue-500'
-            : 'border-success/30 bg-success/10 text-success';
+      status === 'INCOMPLETE'
+        ? 'border-slate-400/30 bg-slate-400/12 text-slate-500 dark:text-slate-300'
+        : status === 'PENDING'
+          ? 'border-amber-500/30 bg-amber-500/10 text-amber-500'
+          : status === 'CANCELLED' || status === 'NO_SHOW'
+            ? 'border-destructive/30 bg-destructive/10 text-destructive'
+            : status === 'COMPLETED'
+              ? 'border-blue-500/30 bg-blue-500/10 text-blue-500'
+              : 'border-success/30 bg-success/10 text-success';
     return (
       <span className={cn('inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border', toneClasses)}>
         <Icon size={13} />
@@ -574,9 +608,11 @@ export function AdminMobileAppointments() {
               onChange={event => setStatusFilter(event.target.value as StatusFilter)}
               className="select-control w-full h-9 px-3 text-xs bg-background border border-border rounded-lg text-foreground focus:outline-none focus:ring-1 focus:ring-foreground/20 min-w-0 max-w-full"
             >
-              {statusFilters.map(filter => (
-                <option key={filter.value} value={filter.value}>{filter.label}</option>
-              ))}
+              {statusFilters
+                .filter(filter => canViewIncomplete || filter.value !== 'INCOMPLETE')
+                .map(filter => (
+                  <option key={filter.value} value={filter.value}>{filter.label}</option>
+                ))}
             </select>
           </div>
           <div className="col-span-1 md:col-span-1 min-w-0">
@@ -675,6 +711,9 @@ export function AdminMobileAppointments() {
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5">
               {statusFilter === 'ALL' ? 'Todos los estados' : statusMeta[statusFilter].label}
+              {canViewIncomplete && statusFilter === 'ALL' && counts.INCOMPLETE > 0
+                ? ` · ${counts.INCOMPLETE} ${counts.INCOMPLETE === 1 ? 'incompleto' : 'incompletos'}`
+                : ''}
             </p>
           </div>
           <Button
@@ -686,7 +725,6 @@ export function AdminMobileAppointments() {
             <span>Agregar turno manual</span>
           </Button>
         </div>
-
         {loading && (
           <div className="p-8 text-center border border-dashed border-border rounded-xl bg-surface/50 my-6">
             <Clock3 size={32} className="mx-auto text-muted-foreground/60 mb-2 animate-spin" />
@@ -711,6 +749,10 @@ export function AdminMobileAppointments() {
           const phoneLabel = phoneInfo.display || appointment.phone;
           const whatsAppUrl = getWhatsAppUrl(appointment.phone);
           const isManual = Boolean(appointment.isManual || appointment.origin === 'MANUAL');
+          const isIncomplete = isIncompleteCheckoutAppointment(appointment);
+          const incompleteReasonText = isIncomplete
+            ? formatIncompleteCheckoutReason(appointment.cancellationReason)
+            : null;
 
           return <article className="p-4 rounded-xl border border-border bg-surface shadow-xs space-y-3" key={appointment.id}>
             <div className="flex items-start justify-between gap-3">
@@ -719,7 +761,7 @@ export function AdminMobileAppointments() {
                 <span className="text-xs text-muted-foreground mt-1 capitalize">hasta {appointment.endTime?.slice(0, 5) ?? '—'} · {dateLabel(appointment.date)}</span>
               </div>
               <div className="flex flex-col items-end gap-1.5">
-                {renderStatus(appointment.statusCode)}
+                {renderStatus(isIncomplete ? 'INCOMPLETE' : appointment.statusCode)}
                 {isManual && (
                   <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-gold/15 text-gold border border-gold/30">
                     {appointment.recurringRuleId ? 'Turno permanente' : 'Turno manual'}
@@ -730,6 +772,9 @@ export function AdminMobileAppointments() {
 
             <div className="pt-2 border-t border-border/60">
               <h3 className="font-semibold text-foreground text-sm">{appointment.name}</h3>
+              {incompleteReasonText && (
+                <p className="text-xs text-muted-foreground mt-1">{incompleteReasonText}</p>
+              )}
               <div className="admin-card-info-grid grid grid-cols-[minmax(0,7fr)_minmax(0,3fr)] md:grid-cols-2 gap-2 mt-2 text-xs">
                 {/* Fila 1: Servicio | Barbero */}
                 <div className="p-2 rounded-lg bg-background border border-border/70 min-w-0">
@@ -813,166 +858,174 @@ export function AdminMobileAppointments() {
 
             {/* Acciones y resoluciones según estado */}
             <div className="pt-2 border-t border-border/60">
-              {appointment.statusCode === 'PENDING' && (
-                <div className="grid grid-cols-3 gap-2 w-full">
-                  <Button
-                    size="sm"
-                    className="action-confirm h-9 text-xs px-2 w-full justify-center min-w-0"
-                    disabled={busyId === appointment.id}
-                    onClick={() => void changeStatus(appointment, 'CONFIRMED')}
-                  >
-                    <Check size={14} className="mr-1 shrink-0" />
-                    <span className="truncate">Confirmar</span>
-                  </Button>
-                  <Button
-                    size="sm"
-                    className="action-reject h-9 text-xs px-2 w-full justify-center min-w-0"
-                    disabled={busyId === appointment.id}
-                    onClick={() => setCancelTarget(appointment)}
-                  >
-                    <X size={14} className="mr-1 shrink-0" />
-                    <span className="truncate">Rechazar</span>
-                  </Button>
-                  <Button
-                    size="sm"
-                    className="action-mail h-9 text-xs px-2 w-full justify-center min-w-0"
-                    disabled={busyId === appointment.id}
-                    onClick={() => void retryNotification(appointment)}
-                  >
-                    <Mail size={14} className="mr-1 shrink-0" />
-                    <span className="truncate md:hidden">Enviar mail</span>
-                    <span className="truncate hidden md:inline">Enviar correo</span>
-                  </Button>
-                </div>
-              )}
-
-              {appointment.statusCode === 'CONFIRMED' && (
-                <div className="space-y-2 w-full">
-                  <div className="grid grid-cols-2 gap-2 w-full">
-                    <Button
-                      size="sm"
-                      className="action-positive h-9 text-xs px-2 w-full justify-center min-w-0 font-medium"
-                      disabled={busyId === appointment.id}
-                      onClick={() => openCompleteDialog(appointment)}
-                    >
-                      <CheckCircle2 size={14} className="mr-1.5 shrink-0" />
-                      <span className="truncate">Completar servicio</span>
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="border-destructive/40 text-destructive hover:bg-destructive/10 h-9 text-xs px-2 w-full justify-center min-w-0 font-medium"
-                      disabled={busyId === appointment.id}
-                      onClick={() => openNoShowDialog(appointment)}
-                    >
-                      <UserX size={14} className="mr-1.5 shrink-0" />
-                      <span className="truncate">Inasistencia</span>
-                    </Button>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 w-full">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="action-brand-outline h-9 text-xs px-2 w-full justify-center min-w-0"
-                      disabled={busyId === appointment.id}
-                      onClick={() => setCancelTarget(appointment)}
-                    >
-                      <X size={14} className="mr-1 shrink-0" />
-                      <span className="truncate">Cancelar turno</span>
-                    </Button>
-                    <Button
-                      size="sm"
-                      className="action-mail h-9 text-xs px-2 w-full justify-center min-w-0"
-                      disabled={busyId === appointment.id}
-                      onClick={() => void retryNotification(appointment)}
-                    >
-                      <Mail size={14} className="mr-1 shrink-0" />
-                      <span className="truncate md:hidden">Enviar mail</span>
-                      <span className="truncate hidden md:inline">Enviar correo</span>
-                    </Button>
-                  </div>
-                </div>
-              )}
-
-              {appointment.statusCode === 'COMPLETED' && (
-                <div className="space-y-2 w-full">
-                  {appointment.balancePaid === false ? (
-                    <div className="flex items-center justify-between p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs">
-                      <div className="flex flex-col">
-                        <span className="text-amber-500 font-semibold">Servicio ejecutado · Saldo pendiente</span>
-                        <span className="text-muted-foreground text-[11px]">
-                          Resta cobrar: {money(Math.max(0, (appointment.servicePrice || 0) - (appointment.depositPaid ? getAppointmentDepositAmount(appointment) : 0)))}
-                        </span>
-                      </div>
+              {isIncomplete ? (
+                <p className="text-xs text-muted-foreground italic">
+                  Sin notificaciones: no llegó a reservar
+                </p>
+              ) : (
+                <>
+                  {appointment.statusCode === 'PENDING' && (
+                    <div className="grid grid-cols-3 gap-2 w-full">
                       <Button
                         size="sm"
-                        className="action-positive h-7 text-xs px-2.5 shrink-0"
+                        className="action-confirm h-9 text-xs px-2 w-full justify-center min-w-0"
                         disabled={busyId === appointment.id}
-                        onClick={async () => {
-                          setBusyId(appointment.id);
-                          try {
-                            await completeRealAppointment(appointment.id, true);
-                            await reload();
-                            setNotice(`Saldo registrado como cobrado para el turno de ${appointment.name}.`);
-                          } catch (e) {
-                            setError(appointmentErrorMessage(e));
-                          } finally {
-                            setBusyId(null);
-                          }
-                        }}
+                        onClick={() => void changeStatus(appointment, 'CONFIRMED')}
                       >
-                        Marcar cobrado
+                        <Check size={14} className="mr-1 shrink-0" />
+                        <span className="truncate">Confirmar</span>
+                      </Button>
+                      <Button
+                        size="sm"
+                        className="action-reject h-9 text-xs px-2 w-full justify-center min-w-0"
+                        disabled={busyId === appointment.id}
+                        onClick={() => setCancelTarget(appointment)}
+                      >
+                        <X size={14} className="mr-1 shrink-0" />
+                        <span className="truncate">Rechazar</span>
+                      </Button>
+                      <Button
+                        size="sm"
+                        className="action-mail h-9 text-xs px-2 w-full justify-center min-w-0"
+                        disabled={busyId === appointment.id}
+                        onClick={() => void retryNotification(appointment)}
+                      >
+                        <Mail size={14} className="mr-1 shrink-0" />
+                        <span className="truncate md:hidden">Enviar mail</span>
+                        <span className="truncate hidden md:inline">Enviar correo</span>
                       </Button>
                     </div>
-                  ) : (
-                    <div className="p-2 rounded-lg bg-blue-500/10 border border-blue-500/30 text-xs text-blue-400 flex items-center justify-between">
-                      <div className="flex items-center gap-1.5">
-                        <CheckCircle2 size={13} className="shrink-0" />
-                        <span className="font-medium">Servicio ejecutado y cobrado totalmente</span>
+                  )}
+
+                  {appointment.statusCode === 'CONFIRMED' && (
+                    <div className="space-y-2 w-full">
+                      <div className="grid grid-cols-2 gap-2 w-full">
+                        <Button
+                          size="sm"
+                          className="action-positive h-9 text-xs px-2 w-full justify-center min-w-0 font-medium"
+                          disabled={busyId === appointment.id}
+                          onClick={() => openCompleteDialog(appointment)}
+                        >
+                          <CheckCircle2 size={14} className="mr-1.5 shrink-0" />
+                          <span className="truncate">Completar servicio</span>
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="border-destructive/40 text-destructive hover:bg-destructive/10 h-9 text-xs px-2 w-full justify-center min-w-0 font-medium"
+                          disabled={busyId === appointment.id}
+                          onClick={() => openNoShowDialog(appointment)}
+                        >
+                          <UserX size={14} className="mr-1.5 shrink-0" />
+                          <span className="truncate">Inasistencia</span>
+                        </Button>
                       </div>
-                      <span className="font-semibold text-foreground">
-                        {appointment.servicePrice ? money(appointment.servicePrice) : ''}
-                      </span>
+                      <div className="grid grid-cols-2 gap-2 w-full">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="action-brand-outline h-9 text-xs px-2 w-full justify-center min-w-0"
+                          disabled={busyId === appointment.id}
+                          onClick={() => setCancelTarget(appointment)}
+                        >
+                          <X size={14} className="mr-1 shrink-0" />
+                          <span className="truncate">Cancelar turno</span>
+                        </Button>
+                        <Button
+                          size="sm"
+                          className="action-mail h-9 text-xs px-2 w-full justify-center min-w-0"
+                          disabled={busyId === appointment.id}
+                          onClick={() => void retryNotification(appointment)}
+                        >
+                          <Mail size={14} className="mr-1 shrink-0" />
+                          <span className="truncate md:hidden">Enviar mail</span>
+                          <span className="truncate hidden md:inline">Enviar correo</span>
+                        </Button>
+                      </div>
                     </div>
                   )}
-                </div>
-              )}
 
-              {appointment.statusCode === 'NO_SHOW' && (
-                <div className="p-2.5 rounded-lg bg-destructive/10 border border-destructive/30 text-xs space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-destructive flex items-center gap-1">
-                      <UserX size={13} />
-                      Inasistencia registrada
-                    </span>
-                    <span className="font-medium text-foreground text-[11px] px-2 py-0.5 rounded bg-background border border-border">
-                      {appointment.noShowDecision === 'RETAIN' && 'Seña retenida'}
-                      {appointment.noShowDecision === 'WAIVE' && 'Penalización condonada'}
-                      {appointment.noShowDecision === 'REFUND' && 'Seña devuelta'}
-                      {!appointment.noShowDecision && 'Sin resolución'}
-                    </span>
-                  </div>
-                  {appointment.noShowReason && (
-                    <p className="text-muted-foreground text-[11px] leading-relaxed pt-1 border-t border-destructive/20">
-                      <span className="font-medium text-foreground">Motivo:</span> {appointment.noShowReason}
-                    </p>
+                  {appointment.statusCode === 'COMPLETED' && (
+                    <div className="space-y-2 w-full">
+                      {appointment.balancePaid === false ? (
+                        <div className="flex items-center justify-between p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs">
+                          <div className="flex flex-col">
+                            <span className="text-amber-500 font-semibold">Servicio ejecutado · Saldo pendiente</span>
+                            <span className="text-muted-foreground text-[11px]">
+                              Resta cobrar: {money(Math.max(0, (appointment.servicePrice || 0) - (appointment.depositPaid ? getAppointmentDepositAmount(appointment) : 0)))}
+                            </span>
+                          </div>
+                          <Button
+                            size="sm"
+                            className="action-positive h-7 text-xs px-2.5 shrink-0"
+                            disabled={busyId === appointment.id}
+                            onClick={async () => {
+                              setBusyId(appointment.id);
+                              try {
+                                await completeRealAppointment(appointment.id, true);
+                                await reload();
+                                setNotice(`Saldo registrado como cobrado para el turno de ${appointment.name}.`);
+                              } catch (e) {
+                                setError(appointmentErrorMessage(e));
+                              } finally {
+                                setBusyId(null);
+                              }
+                            }}
+                          >
+                            Marcar cobrado
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="p-2 rounded-lg bg-blue-500/10 border border-blue-500/30 text-xs text-blue-400 flex items-center justify-between">
+                          <div className="flex items-center gap-1.5">
+                            <CheckCircle2 size={13} className="shrink-0" />
+                            <span className="font-medium">Servicio ejecutado y cobrado totalmente</span>
+                          </div>
+                          <span className="font-semibold text-foreground">
+                            {appointment.servicePrice ? money(appointment.servicePrice) : ''}
+                          </span>
+                        </div>
+                      )}
+                    </div>
                   )}
-                </div>
-              )}
 
-              {appointment.statusCode === 'CANCELLED' && (
-                <div className="w-full">
-                  <Button
-                    size="sm"
-                    className="action-mail h-9 text-xs px-2 w-full justify-center min-w-0"
-                    disabled={busyId === appointment.id}
-                    onClick={() => void retryNotification(appointment)}
-                  >
-                    <Mail size={14} className="mr-1 shrink-0" />
-                    <span className="truncate md:hidden">Enviar mail</span>
-                    <span className="truncate hidden md:inline">Enviar correo</span>
-                  </Button>
-                </div>
+                  {appointment.statusCode === 'NO_SHOW' && (
+                    <div className="p-2.5 rounded-lg bg-destructive/10 border border-destructive/30 text-xs space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-destructive flex items-center gap-1">
+                          <UserX size={13} />
+                          Inasistencia registrada
+                        </span>
+                        <span className="font-medium text-foreground text-[11px] px-2 py-0.5 rounded bg-background border border-border">
+                          {appointment.noShowDecision === 'RETAIN' && 'Seña retenida'}
+                          {appointment.noShowDecision === 'WAIVE' && 'Penalización condonada'}
+                          {appointment.noShowDecision === 'REFUND' && 'Seña devuelta'}
+                          {!appointment.noShowDecision && 'Sin resolución'}
+                        </span>
+                      </div>
+                      {appointment.noShowReason && (
+                        <p className="text-muted-foreground text-[11px] leading-relaxed pt-1 border-t border-destructive/20">
+                          <span className="font-medium text-foreground">Motivo:</span> {appointment.noShowReason}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {appointment.statusCode === 'CANCELLED' && (
+                    <div className="w-full">
+                      <Button
+                        size="sm"
+                        className="action-mail h-9 text-xs px-2 w-full justify-center min-w-0"
+                        disabled={busyId === appointment.id}
+                        onClick={() => void retryNotification(appointment)}
+                      >
+                        <Mail size={14} className="mr-1 shrink-0" />
+                        <span className="truncate md:hidden">Enviar mail</span>
+                        <span className="truncate hidden md:inline">Enviar correo</span>
+                      </Button>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </article>;

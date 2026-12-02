@@ -3354,7 +3354,7 @@ export const sendMembershipActivatedNotificationServerFn = createServerFn({ meth
           const safeExp = escapeHtml(expiresAtLabel);
           const safeUrl = escapeHtml(cardUrl);
           const subject = notificationSubject(
-            "Tu Black Card de KANI Barber Studio",
+            "[KANI] Se activó tu Black Card",
             getRuntimeEnv("KANI_ENVIRONMENT"),
             getRuntimeEnv("SUPABASE_URL") ?? getRuntimeEnv("VITE_SUPABASE_URL"),
           );

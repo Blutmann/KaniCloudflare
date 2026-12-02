@@ -50,6 +50,7 @@ export const adminCreateBenefitCodeFn = createServerFn({ method: 'POST' })
       endDate?: string;
       durationValue?: number;
       durationUnit?: BenefitDurationUnit;
+      restrictToBookingDate?: boolean;
       token?: string;
     };
     if (!['NO_DEPOSIT', 'FREE_SERVICE', 'PERCENT_10', 'PERCENT_50'].includes(input.type)) {
@@ -85,6 +86,7 @@ export const adminCreateBenefitCodesBatchFn = createServerFn({ method: 'POST' })
       endDate?: string;
       durationValue?: number;
       durationUnit?: BenefitDurationUnit;
+      restrictToBookingDate?: boolean;
       token?: string;
     };
     if (!['NO_DEPOSIT', 'FREE_SERVICE', 'PERCENT_10', 'PERCENT_50'].includes(input.type)) {
@@ -117,6 +119,7 @@ export const adminUpdateBenefitCodeValidityFn = createServerFn({ method: 'POST' 
       endDate?: string;
       durationValue?: number;
       durationUnit?: BenefitDurationUnit;
+      restrictToBookingDate?: boolean;
       token?: string;
     };
     if (!input.codeId) throw new Error('CODE_ID_REQUIRED');
@@ -166,12 +169,26 @@ export const adminDeleteBenefitCodeFn = createServerFn({ method: 'POST' })
 export const validateBenefitCodeQuoteFn = createServerFn({ method: 'POST' })
   .validator((d: unknown) => {
     if (!d || typeof d !== 'object') throw new Error('INVALID_QUOTE_INPUT');
-    const input = d as { code: string; serviceName: string; barberName?: string; barber?: string };
+    const input = d as {
+      code: string;
+      serviceName: string;
+      barberName?: string;
+      barber?: string;
+      bookingDate?: string;
+      date?: string;
+    };
     if (typeof input.code !== 'string' || !input.code.trim()) throw new Error('CODE_REQUIRED');
+    const rawBookingDate =
+      typeof input.bookingDate === 'string'
+        ? input.bookingDate.trim()
+        : typeof input.date === 'string'
+          ? input.date.trim()
+          : '';
     return {
       code: input.code,
       serviceName: input.serviceName,
       barberName: input.barberName ?? input.barber ?? '',
+      ...(rawBookingDate ? { bookingDate: rawBookingDate } : {}),
     };
   })
   .handler(async ({ data }) => {
