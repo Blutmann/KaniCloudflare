@@ -1433,6 +1433,7 @@ export function PaywayBooking({
     setSmartPhase('processing');
     setResult(null);
     let sent = false;
+    const submittedFundingType = effectiveFundingType;
     try {
       const token = await tokenizePaywayForm(form, checkout);
       const paymentMethodEl = form.elements.namedItem('paymentMethod') as HTMLInputElement | HTMLSelectElement | null;
@@ -1487,10 +1488,22 @@ export function PaywayBooking({
         setResult(response);
         const nextRej = consecutiveRejections + 1;
         setConsecutiveRejections(nextRej);
-        const baseDetail = response.message || PAYWAY_MESSAGES.rejected;
-        const retryTip = nextRej >= 2
-          ? ' Tip: Si usás Mercado Pago, Ualá o Lemon, elegí «Crédito / Prepaga». Si el problema persiste, probá con otra tarjeta.'
-          : '';
+        const isParamMethodMismatch =
+          typeof response.errorCode === 'string' && response.errorCode.startsWith('PW-PAY-PARAM-PAYMENT_METHOD');
+        const suggestedOtherOption =
+          submittedFundingType === 'debit'
+            ? '«Crédito / Prepaga»'
+            : submittedFundingType === 'credit'
+              ? '«Débito»'
+              : 'la otra opción (Crédito / Prepaga o Débito)';
+        const baseDetail = isParamMethodMismatch
+          ? 'El tipo de tarjeta seleccionado (Crédito / Prepaga vs Débito) no coincide con tu plástico.'
+          : response.message || PAYWAY_MESSAGES.rejected;
+        const retryTip = isParamMethodMismatch
+          ? ` Tocá «Volver a intentar» y probá seleccionando ${suggestedOtherOption}.`
+          : nextRej >= 2
+            ? ' Tip: Si usás Mercado Pago, Ualá o Lemon, elegí «Crédito / Prepaga». Si el problema persiste, probá con otra tarjeta.'
+            : '';
         setSmartError({
           kind: 'payment_rejected',
           detail: `${baseDetail}${retryTip}`,
@@ -2116,54 +2129,6 @@ export function PaywayBooking({
                   </div>
                 )}
                 <fieldset disabled={stage !== 'idle'}>
-                  {showFundingSelector && (
-                    <div className="payway-funding-group">
-                      <span className="payway-field-label-text" id="payway-funding-label">
-                        Tipo de tarjeta
-                      </span>
-                      <div className="payway-funding-options" role="group" aria-labelledby="payway-funding-label">
-                        <button
-                          type="button"
-                          className="payway-funding-option"
-                          aria-pressed={effectiveFundingType === 'credit'}
-                          disabled={!isPanEmpty && detected.brand !== null && detected.isSupported && !detected.supportsCredit}
-                          onClick={() => {
-                            setCardFundingType('credit');
-                            markTouched('fundingType');
-                          }}
-                        >
-                          Crédito / Prepaga
-                        </button>
-                        <button
-                          type="button"
-                          className="payway-funding-option"
-                          aria-pressed={effectiveFundingType === 'debit'}
-                          disabled={!isPanEmpty && detected.brand !== null && detected.isSupported && !detected.supportsDebit}
-                          onClick={() => {
-                            setCardFundingType('debit');
-                            markTouched('fundingType');
-                          }}
-                        >
-                          Débito
-                        </button>
-                      </div>
-                      {detected.brand === 'maestro' && !detected.supportsCredit && detected.supportsDebit ? (
-                        <p className="payway-funding-hint">Maestro opera únicamente como Débito.</p>
-                      ) : detected.brand === 'american-express' && detected.supportsCredit && !detected.supportsDebit ? (
-                        <p className="payway-funding-hint">American Express opera únicamente como Crédito / Prepaga.</p>
-                      ) : detected.brand === 'naranja' && detected.supportsCredit && !detected.supportsDebit ? (
-                        <p className="payway-funding-hint">Tarjeta Naranja opera únicamente como Crédito / Prepaga.</p>
-                      ) : showFundingError ? (
-                        <p className="payway-funding-hint is-error" role="alert">
-                          Elegí si tu tarjeta es Crédito / Prepaga o Débito. (Cód: PW-FORM-TYPE)
-                        </p>
-                      ) : (
-                        <p className="payway-funding-hint">
-                          Prepagas (Mercado Pago, Ualá, Lemon) van en Crédito / Prepaga.
-                        </p>
-                      )}
-                    </div>
-                  )}
                   {/* Card Number with integrated network badge (100%) */}
                   <label className="payway-field-label">
                     <span>Número de tarjeta</span>
@@ -2196,6 +2161,57 @@ export function PaywayBooking({
                       </span>
                     )}
                   </label>
+
+                  {showFundingSelector && (
+                    <div className="payway-funding-group">
+                      <span className="payway-field-label-text" id="payway-funding-label">
+                        Tipo de tarjeta
+                      </span>
+                      <div className="payway-funding-options" role="group" aria-labelledby="payway-funding-label">
+                        <button
+                          type="button"
+                          className="payway-funding-option"
+                          aria-pressed={effectiveFundingType === 'credit'}
+                          disabled={!isPanEmpty && detected.brand !== null && detected.isSupported && !detected.supportsCredit}
+                          onClick={() => {
+                            setCardFundingType('credit');
+                            markTouched('fundingType');
+                          }}
+                        >
+                          {effectiveFundingType === 'credit' && <Check size={14} strokeWidth={2.5} aria-hidden="true" />}
+                          <span>Crédito / Prepaga</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="payway-funding-option"
+                          aria-pressed={effectiveFundingType === 'debit'}
+                          disabled={!isPanEmpty && detected.brand !== null && detected.isSupported && !detected.supportsDebit}
+                          onClick={() => {
+                            setCardFundingType('debit');
+                            markTouched('fundingType');
+                          }}
+                        >
+                          {effectiveFundingType === 'debit' && <Check size={14} strokeWidth={2.5} aria-hidden="true" />}
+                          <span>Débito</span>
+                        </button>
+                      </div>
+                      {detected.brand === 'maestro' && !detected.supportsCredit && detected.supportsDebit ? (
+                        <p className="payway-funding-hint">Maestro opera únicamente como Débito.</p>
+                      ) : detected.brand === 'american-express' && detected.supportsCredit && !detected.supportsDebit ? (
+                        <p className="payway-funding-hint">American Express opera únicamente como Crédito / Prepaga.</p>
+                      ) : detected.brand === 'naranja' && detected.supportsCredit && !detected.supportsDebit ? (
+                        <p className="payway-funding-hint">Tarjeta Naranja opera únicamente como Crédito / Prepaga.</p>
+                      ) : showFundingError ? (
+                        <p className="payway-funding-hint is-error" role="alert">
+                          Elegí si tu tarjeta es Crédito / Prepaga o Débito. (Cód: PW-FORM-TYPE)
+                        </p>
+                      ) : (
+                        <p className="payway-funding-hint">
+                          Prepagas (Mercado Pago, Ualá, Lemon) van en Crédito / Prepaga. Si el plástico dice Débito, elegí Débito.
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   {/* Expiry Month (70%) | Expiry Year (30%) */}
                   <div className="payway-field-group">
