@@ -388,7 +388,9 @@ describe('Payway Debit/Maestro/Amex selection, synced 7m timer, and visible erro
       fireEvent.submit(panAfterTokErr.closest('form')!);
     });
     expect(await screen.findByText('PW-PAY-BANK-51')).toBeInTheDocument();
-    expect(screen.getByText(/Si tu tarjeta es de débito.*elegí «Débito»/i)).toBeInTheDocument();
+    expect(screen.getByText('Saldo o límite insuficiente en tu tarjeta.')).toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent(/Si tu tarjeta es de débito.*elegí «Débito»/i);
+    expect(screen.getByRole('button', { name: 'Volver a intentar' })).toHaveClass('action-positive');
 
     fireEvent.click(screen.getByRole('button', { name: 'Volver a intentar' }));
     const panSecondTry = await screen.findByLabelText('Número de tarjeta');
@@ -405,7 +407,8 @@ describe('Payway Debit/Maestro/Amex selection, synced 7m timer, and visible erro
       fireEvent.submit(panSecondTry.closest('form')!);
     });
     expect(await screen.findByText('PW-PAY-BANK-05')).toBeInTheDocument();
-    expect(screen.getByText(/Mercado Pago|Ualá|prepaga|otra tarjeta/i)).toBeInTheDocument();
+    expect(screen.getByText('Tu banco o billetera rechazó el pago.')).toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent(/Mercado Pago|Ualá|Prex|Lemon/i);
   });
 
   it('renews expired 7m hold (PW-HOLD-EXP) in 1 click via releaseHold and fresh prepare countdown', async () => {

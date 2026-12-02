@@ -629,6 +629,27 @@
   font-weight: 500;
 }
 
+.smart-confirm-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  text-align: left;
+  width: 100%;
+  margin-top: 6px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  background: color-mix(in srgb, var(--gold, #c9a45c) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--gold, #c9a45c) 34%, transparent);
+  color: var(--foreground);
+}
+
+.smart-confirm-tip-icon {
+  margin-top: 2px;
+  color: var(--gold, #c9a45c);
+}
+
 .smart-confirm-code {
   margin: 4px auto 0 !important;
   padding: 3px 10px;

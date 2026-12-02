@@ -1,4 +1,4 @@
-import { AlertTriangle, Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, Info, Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DialogDescription, DialogTitle } from '@/components/ui/dialog';
 
@@ -16,7 +16,9 @@ export type SmartConfirmationErrorKind =
 export type SmartConfirmationStatusProps = {
   phase: Exclude<SmartConfirmationPhase, 'idle'>;
   errorKind?: SmartConfirmationErrorKind | null;
+  errorSubtitle?: string | null;
   errorDetail?: string | null;
+  errorTip?: string | null;
   errorCode?: string | null;
   canRetry?: boolean;
   canCheckStatus?: boolean;
@@ -37,7 +39,9 @@ export type SmartConfirmationStatusProps = {
 export function BookingConfirmationStatusView({
   phase,
   errorKind,
+  errorSubtitle,
   errorDetail,
+  errorTip,
   errorCode,
   canRetry = false,
   canCheckStatus = false,
@@ -102,7 +106,7 @@ export function BookingConfirmationStatusView({
             {canCheckStatus && onCheckStatus && (
               <Button
                 type="button"
-                className="smart-confirm-primary-btn"
+                className="action-positive smart-confirm-primary-btn"
                 onClick={onCheckStatus}
                 disabled={isCheckingStatus}
               >
@@ -148,13 +152,21 @@ export function BookingConfirmationStatusView({
               : 'No pudimos completar la confirmación'}
         </DialogTitle>
         <DialogDescription className="smart-confirm-description">
-          {isReview
-            ? 'Tu pago fue recibido, pero el horario seleccionado ya no está disponible.'
-            : isPendingUnknown
-              ? 'Todavía no recibimos la confirmación definitiva de tu operación.'
-              : 'Hubo un inconveniente al procesar tu reserva.'}
+          {errorSubtitle
+            ? errorSubtitle
+            : isReview
+              ? 'Tu pago fue recibido, pero el horario seleccionado ya no está disponible.'
+              : isPendingUnknown
+                ? 'Todavía no recibimos la confirmación definitiva de tu operación.'
+                : 'Hubo un inconveniente al procesar tu reserva.'}
         </DialogDescription>
         {errorDetail && <p className="smart-confirm-detail">{errorDetail}</p>}
+        {errorTip && (
+          <div className="smart-confirm-tip" role="note">
+            <Info size={14} className="smart-confirm-tip-icon shrink-0" aria-hidden="true" />
+            <span>{errorTip}</span>
+          </div>
+        )}
         {errorCode && (
           <p className="smart-confirm-code" data-error-code={errorCode}>
             Cód: <strong>{errorCode}</strong>
@@ -165,7 +177,7 @@ export function BookingConfirmationStatusView({
         {canCheckStatus && onCheckStatus && (
           <Button
             type="button"
-            className="smart-confirm-primary-btn"
+            className="action-positive smart-confirm-primary-btn"
             onClick={onCheckStatus}
             disabled={isCheckingStatus}
           >
@@ -176,7 +188,7 @@ export function BookingConfirmationStatusView({
         {canRetry && !canCheckStatus && onRetry && (
           <Button
             type="button"
-            className="smart-confirm-primary-btn"
+            className="action-positive smart-confirm-primary-btn"
             onClick={onRetry}
           >
             Volver a intentar
