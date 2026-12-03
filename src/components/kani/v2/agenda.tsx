@@ -48,6 +48,7 @@ import {
   statusLabels,
 } from "./shared";
 import { ManualAppointmentDialog } from "./manual-appointment-dialog";
+import { AdminFilterCell, AdminFilterPanel } from "./admin-filter-panel";
 
 function formatAppointmentDurationLabel(
   startTime?: string | null,
@@ -703,6 +704,20 @@ export function V2Appointments({
     mql.addListener?.(update);
     return () => mql.removeListener?.(update);
   }, []);
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mql = window.matchMedia("(min-width: 768px)");
+    const closeOnDesktop = () => {
+      if (mql.matches) setDateModalOpen(false);
+    };
+    closeOnDesktop();
+    if (typeof mql.addEventListener === "function") {
+      mql.addEventListener("change", closeOnDesktop);
+      return () => mql.removeEventListener("change", closeOnDesktop);
+    }
+    mql.addListener?.(closeOnDesktop);
+    return () => mql.removeListener?.(closeOnDesktop);
+  }, []);
   const [channelModal, setChannelModal] = useState<{
     appointment: RealAppointment;
     channel: "WhatsApp" | "Email";
@@ -872,6 +887,16 @@ export function V2Appointments({
       } catch {
         // ignore storage errors
       }
+    }
+  }
+
+  function handleDateChange(nextDate: string) {
+    clearHighlight();
+    setCustomPeriodLabel(null);
+    const chosen = nextDate || today;
+    setDate(chosen);
+    if (period !== "CUSTOM") {
+      setPeriod("DATE");
     }
   }
 
@@ -1295,66 +1320,155 @@ export function V2Appointments({
 
   return (
     <main className="v2-page v2-appointments-page">
-      <section
-        className="v2-admin-filter-panel v2-admin-filter-card v2-turnos-filter-panel"
-        aria-label="Filtros de turnos"
-      >
-        <div
-          className={`v2-admin-filter-quickbar${showBarberToggle ? "" : " is-barber-only"}`}
-        >
-          <button
-            type="button"
-            className={`v2-quickbar-date-btn${isCustomDateActive ? " is-active" : ""}`}
-            aria-label="Elegir fecha o rango"
-            aria-expanded={dateModalOpen}
-            aria-haspopup="dialog"
-            title="Elegir fecha, mes o rango"
-            onClick={openDateModal}
-          >
-            <CalendarDays size={16} aria-hidden="true" />
-            {isCustomDateActive && <span className="v2-quickbar-date-dot" aria-hidden="true" />}
-          </button>
-          <button
-            type="button"
-            className={`v2-quickbar-toggle v2-quickbar-period-toggle ${quickbarPeriodTone(period)}`}
-            data-period-value={period}
-            aria-label={`Período: ${periodQuickLabel}. Tocar para cambiar`}
-            title={`Período: ${periodQuickLabel} (tocar para cambiar)`}
-            onClick={() => handlePeriodChange(nextQuickbarPeriod(period))}
-          >
-            <span className="v2-quickbar-toggle-label">{periodQuickLabel}</span>
-          </button>
-          <button
-            type="button"
-            className={`v2-quickbar-toggle v2-quickbar-status-toggle ${quickbarStatusTone(status)}`}
-            data-status-value={status}
-            aria-label={`Estado: ${quickbarStatusLabel(status)}. Tocar para cambiar`}
-            title={`Estado: ${quickbarStatusLabel(status)} (tocar para cambiar)`}
-            onClick={() => {
-              clearHighlight();
-              setStatus((prev) => nextQuickbarStatus(prev, canViewIncomplete));
-            }}
-          >
-            <ArrowUpDown size={12} className="v2-quickbar-status-icon" aria-hidden="true" />
-            <span className="v2-quickbar-status-label">{quickbarStatusLabel(status)}</span>
-          </button>
-          {showBarberToggle && (
+      <AdminFilterPanel
+        ariaLabel="Filtros de turnos"
+        className={`v2-turnos-filter-panel${period === "CUSTOM" ? " is-custom-range" : ""}${showBarberToggle ? "" : " is-barber-only"}`}
+        mobileExpanded={false}
+        mobileQuickBarClassName={showBarberToggle ? undefined : "is-barber-only"}
+        mobileQuickBar={
+          <>
             <button
               type="button"
-              className={`v2-quickbar-barber-toggle${data.barberId !== "ALL" ? " is-filtered" : ""}`}
-              data-barber-id={data.barberId}
-              aria-label={`Filtrar por barbero: ${barberQuickInfo.fullName}`}
-              title={barberQuickInfo.fullName}
+              className={`v2-quickbar-date-btn${isCustomDateActive ? " is-active" : ""}`}
+              aria-label="Elegir fecha o rango"
+              aria-expanded={dateModalOpen}
+              aria-haspopup="dialog"
+              title="Elegir fecha, mes o rango"
+              onClick={openDateModal}
+            >
+              <CalendarDays size={16} aria-hidden="true" />
+              {isCustomDateActive && <span className="v2-quickbar-date-dot" aria-hidden="true" />}
+            </button>
+            <button
+              type="button"
+              className={`v2-quickbar-toggle v2-quickbar-period-toggle ${quickbarPeriodTone(period)}`}
+              data-period-value={period}
+              aria-label={`Período: ${periodQuickLabel}. Tocar para cambiar`}
+              title={`Período: ${periodQuickLabel} (tocar para cambiar)`}
+              onClick={() => handlePeriodChange(nextQuickbarPeriod(period))}
+            >
+              <span className="v2-quickbar-toggle-label">{periodQuickLabel}</span>
+            </button>
+            <button
+              type="button"
+              className={`v2-quickbar-toggle v2-quickbar-status-toggle ${quickbarStatusTone(status)}`}
+              data-status-value={status}
+              aria-label={`Estado: ${quickbarStatusLabel(status)}. Tocar para cambiar`}
+              title={`Estado: ${quickbarStatusLabel(status)} (tocar para cambiar)`}
               onClick={() => {
                 clearHighlight();
-                data.setBarberId(nextQuickbarBarberId(data.barberId, staff.barbers));
+                setStatus((prev) => nextQuickbarStatus(prev, canViewIncomplete));
               }}
             >
-              {barberQuickInfo.shortLabel}
+              <ArrowUpDown size={12} className="v2-quickbar-status-icon" aria-hidden="true" />
+              <span className="v2-quickbar-status-label">{quickbarStatusLabel(status)}</span>
             </button>
-          )}
-        </div>
-      </section>
+            {showBarberToggle && (
+              <button
+                type="button"
+                className={`v2-quickbar-barber-toggle${data.barberId !== "ALL" ? " is-filtered" : ""}`}
+                data-barber-id={data.barberId}
+                aria-label={`Filtrar por barbero: ${barberQuickInfo.fullName}`}
+                title={barberQuickInfo.fullName}
+                onClick={() => {
+                  clearHighlight();
+                  data.setBarberId(nextQuickbarBarberId(data.barberId, staff.barbers));
+                }}
+              >
+                {barberQuickInfo.shortLabel}
+              </button>
+            )}
+          </>
+        }
+        footer={
+          period === "CUSTOM" && isInvalidRange ? (
+            <div className="v2-custom-range-row">
+              <p className="v2-range-warning" role="alert">
+                La fecha &apos;Fecha hasta&apos; debe ser igual o posterior a &apos;Fecha&apos;.
+              </p>
+            </div>
+          ) : null
+        }
+      >
+        <AdminFilterCell label="Período" htmlFor="v2-appointments-period">
+          <select
+            id="v2-appointments-period"
+            value={period}
+            onChange={(e) => handlePeriodChange(e.target.value as V2AgendaPeriodPreset)}
+          >
+            {v2AgendaPeriodOrder.map((preset) => (
+              <option key={preset} value={preset}>
+                {formatV2AgendaPeriodLabel(preset, today)}
+              </option>
+            ))}
+          </select>
+        </AdminFilterCell>
+        <AdminFilterCell
+          label={period === "CUSTOM" ? "Fecha desde" : "Fecha"}
+          htmlFor="v2-appointments-date"
+        >
+          <input
+            id="v2-appointments-date"
+            type="date"
+            value={date}
+            onChange={(e) => handleDateChange(e.target.value)}
+          />
+        </AdminFilterCell>
+        {period === "CUSTOM" && (
+          <AdminFilterCell label="Fecha hasta" htmlFor="v2-appointments-custom-end">
+            <input
+              id="v2-appointments-custom-end"
+              type="date"
+              value={customEndDate}
+              onChange={(e) => {
+                clearHighlight();
+                setCustomPeriodLabel(null);
+                setCustomEndDate(e.target.value);
+              }}
+            />
+          </AdminFilterCell>
+        )}
+        {showBarberToggle && (
+          <AdminFilterCell label="Barbero" htmlFor="v2-appointments-barber">
+            <select
+              id="v2-appointments-barber"
+              value={data.barberId}
+              onChange={(e) => {
+                clearHighlight();
+                data.setBarberId(e.target.value);
+              }}
+            >
+              <option value="ALL">Todo Kani</option>
+              {staff.barbers.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </AdminFilterCell>
+        )}
+        <AdminFilterCell
+          label="Estado"
+          htmlFor="v2-appointments-status"
+          className={period === "CUSTOM" ? "v2-turnos-status-full" : undefined}
+        >
+          <select
+            id="v2-appointments-status"
+            value={status}
+            onChange={(e) => {
+              clearHighlight();
+              setStatus(e.target.value);
+            }}
+          >
+            <option value="ALL">Todos</option>
+            <option value="CONFIRMED">Confirmados</option>
+            <option value="COMPLETED">Completados</option>
+            <option value="NO_SHOW">Ausentes</option>
+            <option value="CANCELLED">Cancelados</option>
+            {canViewIncomplete && <option value="INCOMPLETE">Incompletos</option>}
+          </select>
+        </AdminFilterCell>
+      </AdminFilterPanel>
       <Dialog open={dateModalOpen} onOpenChange={setDateModalOpen}>
         <DialogContent
           className="v2-dialog v2-turnos-date-dialog"
@@ -1416,7 +1530,7 @@ export function V2Appointments({
                   </span>
                   <CalendarDays size={16} className="v2-reschedule-date-icon" aria-hidden="true" />
                   <input
-                    id="v2-appointments-date"
+                    id="v2-turnos-modal-date"
                     type="date"
                     aria-label="Día puntual"
                     className="v2-reschedule-date-native"

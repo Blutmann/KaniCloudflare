@@ -79,6 +79,7 @@ export interface AdminFilterPanelProps {
   className?: string;
   footer?: ReactNode;
   mobileQuickBar?: ReactNode;
+  mobileQuickBarClassName?: string;
   mobileExpanded?: boolean;
 }
 
@@ -88,6 +89,7 @@ export function AdminFilterPanel({
   className,
   footer,
   mobileQuickBar,
+  mobileQuickBarClassName,
   mobileExpanded = true,
 }: AdminFilterPanelProps) {
   return (
@@ -100,7 +102,9 @@ export function AdminFilterPanel({
       aria-label={ariaLabel}
     >
       {mobileQuickBar ? (
-        <div className="v2-admin-filter-quickbar">{mobileQuickBar}</div>
+        <div className={cn("v2-admin-filter-quickbar", mobileQuickBarClassName)}>
+          {mobileQuickBar}
+        </div>
       ) : null}
       <div
         className={cn(

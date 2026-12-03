@@ -7757,15 +7757,11 @@ html[data-theme="dark"] .v2-reschedule-footer {
 
 /* ==========================================================================
    Turnos Quickbar Unificada: 1 sola fila en Mobile y Desktop
-   ADMIN/MANAGER: [ Período ] [ 📅 ] [ ↑↓ Estado ] [ Barbero ]
-   BARBER:        [ Período ] [ 📅 ] [ ↑↓ Estado ]
+   Mobile (< 768px): Quickbar compacta (1 sola fila) + modal .v2-turnos-date-dialog
+   ADMIN/MANAGER: [ 📅 ] [ Período ] [ ↑↓ Estado ] [ Barberos ]
+   BARBER:        [ 📅 ] [ Período (50%) ] [ ↑↓ Estado (50%) ]
+   Desktop (>= 768px): Barra horizontal clásica intacta (Período | Fecha/Rango | Barbero | Estado)
    ========================================================================== */
-.v2-turnos-filter-panel,
-html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel {
-  padding: 4px !important;
-  border-radius: 14px !important;
-}
-
 .v2-turnos-filter-panel .v2-admin-filter-quickbar,
 html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-admin-filter-quickbar {
   display: flex !important;
@@ -7792,8 +7788,8 @@ html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar
   min-height: 40px !important;
   height: 40px !important;
   border-radius: 10px !important;
-  border: 1px solid rgba(28, 25, 23, 0.2) !important;
-  background: rgba(28, 25, 23, 0.045) !important;
+  border: 1px solid var(--lga-border, rgba(28, 25, 23, 0.18)) !important;
+  background: var(--lga-btn-secondary-bg, rgba(255, 255, 255, 0.24)) !important;
   color: var(--foreground) !important;
   font-size: 13px !important;
   font-weight: 600 !important;
@@ -7811,7 +7807,9 @@ html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar
   padding: 0 8px !important;
 }
 
+.v2-turnos-filter-panel.is-barber-only .v2-quickbar-period-toggle,
 .v2-turnos-filter-panel .v2-admin-filter-quickbar.is-barber-only .v2-quickbar-period-toggle,
+html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel.is-barber-only .v2-quickbar-period-toggle,
 html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-admin-filter-quickbar.is-barber-only .v2-quickbar-period-toggle {
   flex: 1 1 0 !important;
   min-width: 0 !important;
@@ -7836,30 +7834,6 @@ html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar
   max-height: 40px !important;
   aspect-ratio: 1 / 1 !important;
   padding: 0 !important;
-  background: rgba(255, 255, 255, 0.72) !important;
-  border-color: rgba(28, 25, 23, 0.2) !important;
-  color: #252323 !important;
-}
-
-html[data-theme="dark"] .v2-turnos-filter-panel .v2-quickbar-date-btn,
-html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-date-btn {
-  background: rgba(255, 255, 255, 0.08) !important;
-  border-color: rgba(255, 255, 255, 0.22) !important;
-  color: #f3f1ed !important;
-}
-
-.v2-turnos-filter-panel .v2-quickbar-date-btn.is-active,
-html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-date-btn.is-active {
-  background: rgba(200, 169, 107, 0.16) !important;
-  border-color: rgba(180, 146, 82, 0.52) !important;
-  color: #6e521b !important;
-}
-
-html[data-theme="dark"] .v2-turnos-filter-panel .v2-quickbar-date-btn.is-active,
-html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-date-btn.is-active {
-  background: rgba(200, 169, 107, 0.18) !important;
-  border-color: rgba(212, 175, 55, 0.5) !important;
-  color: #ebd094 !important;
 }
 
 .v2-turnos-filter-panel .v2-quickbar-date-dot {
@@ -7879,16 +7853,47 @@ html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar
   min-width: 72px !important;
   max-width: 92px !important;
   padding: 0 10px !important;
-  background: rgba(255, 255, 255, 0.72) !important;
-  border-color: rgba(28, 25, 23, 0.2) !important;
+}
+
+/* Uniform translucent Liquid Glass default across all 4 neutral quickbar controls */
+.v2-turnos-filter-panel .v2-quickbar-date-btn,
+.v2-turnos-filter-panel .v2-quickbar-period-toggle.is-cycle,
+.v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all,
+.v2-turnos-filter-panel .v2-quickbar-barber-toggle,
+html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-date-btn,
+html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-period-toggle.is-cycle,
+html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all,
+html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-barber-toggle {
+  background: var(--lga-btn-secondary-bg, rgba(255, 255, 255, 0.24)) !important;
+  border-color: var(--lga-border, rgba(28, 25, 23, 0.18)) !important;
   color: #252323 !important;
 }
 
+html[data-theme="dark"] .v2-turnos-filter-panel .v2-quickbar-date-btn,
+html[data-theme="dark"] .v2-turnos-filter-panel .v2-quickbar-period-toggle.is-cycle,
+html[data-theme="dark"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all,
 html[data-theme="dark"] .v2-turnos-filter-panel .v2-quickbar-barber-toggle,
+html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-date-btn,
+html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-period-toggle.is-cycle,
+html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all,
 html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-barber-toggle {
-  background: rgba(255, 255, 255, 0.08) !important;
-  border-color: rgba(255, 255, 255, 0.22) !important;
+  background: var(--lga-btn-secondary-bg, rgba(255, 255, 255, 0.06)) !important;
+  border-color: var(--lga-border, rgba(255, 255, 255, 0.18)) !important;
   color: #f3f1ed !important;
+}
+
+.v2-turnos-filter-panel .v2-quickbar-date-btn.is-active,
+html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-date-btn.is-active {
+  background: rgba(200, 169, 107, 0.16) !important;
+  border-color: rgba(180, 146, 82, 0.52) !important;
+  color: #6e521b !important;
+}
+
+html[data-theme="dark"] .v2-turnos-filter-panel .v2-quickbar-date-btn.is-active,
+html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-date-btn.is-active {
+  background: rgba(200, 169, 107, 0.18) !important;
+  border-color: rgba(212, 175, 55, 0.5) !important;
+  color: #ebd094 !important;
 }
 
 .v2-turnos-filter-panel .v2-quickbar-barber-toggle.is-filtered,
@@ -7937,20 +7942,6 @@ html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar
   white-space: nowrap !important;
 }
 
-.v2-turnos-filter-panel .v2-quickbar-period-toggle.is-cycle,
-html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-period-toggle.is-cycle {
-  background: rgba(255, 255, 255, 0.72) !important;
-  border-color: rgba(28, 25, 23, 0.2) !important;
-  color: #252323 !important;
-}
-
-html[data-theme="dark"] .v2-turnos-filter-panel .v2-quickbar-period-toggle.is-cycle,
-html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-period-toggle.is-cycle {
-  background: rgba(255, 255, 255, 0.08) !important;
-  border-color: rgba(255, 255, 255, 0.22) !important;
-  color: #f3f1ed !important;
-}
-
 .v2-turnos-filter-panel .v2-quickbar-period-toggle.is-custom,
 html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-period-toggle.is-custom {
   background: rgba(200, 169, 107, 0.16) !important;
@@ -7965,7 +7956,7 @@ html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-q
   color: #ebd094 !important;
 }
 
-/* Status toggle colors — exact match to appointment card status badges */
+/* Status toggle colors — semantic tint ONLY when filtering a specific status */
 .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-confirmed,
 html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-confirmed {
   background: rgba(58, 156, 104, 0.14) !important;
@@ -8036,32 +8027,67 @@ html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-q
   color: #cbd5e1 !important;
 }
 
-.v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all,
-html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all {
-  background: rgba(255, 255, 255, 0.72) !important;
-  border-color: rgba(28, 25, 23, 0.2) !important;
-  color: #252323 !important;
-}
-
-html[data-theme="dark"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all,
-html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all {
-  background: rgba(255, 255, 255, 0.08) !important;
-  border-color: rgba(255, 255, 255, 0.22) !important;
-  color: #f3f1ed !important;
-}
-
 @media (min-width: 768px) {
   .v2-turnos-filter-panel .v2-admin-filter-quickbar,
   html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-admin-filter-quickbar {
-    display: flex !important;
-    gap: 6px !important;
+    display: none !important;
+  }
+
+  .v2-turnos-filter-panel .v2-admin-filter-collapsible,
+  .v2-turnos-filter-panel .v2-admin-filter-collapsible.is-collapsed,
+  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-admin-filter-collapsible,
+  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-admin-filter-collapsible.is-collapsed {
+    display: block !important;
+  }
+
+  .v2-turnos-filter-panel .v2-admin-filter-grid,
+  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-admin-filter-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+
+  .v2-turnos-filter-panel.is-custom-range .v2-admin-filter-grid,
+  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel.is-custom-range .v2-admin-filter-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  }
+
+  .v2-turnos-filter-panel.is-custom-range .v2-turnos-status-full,
+  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel.is-custom-range .v2-turnos-status-full {
+    grid-column: auto !important;
+  }
+
+  .v2-turnos-filter-panel.is-barber-only .v2-admin-filter-grid,
+  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel.is-barber-only .v2-admin-filter-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+
+  .v2-turnos-filter-panel.is-barber-only.is-custom-range .v2-admin-filter-grid,
+  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel.is-barber-only.is-custom-range .v2-admin-filter-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+
+  [role="dialog"].v2-turnos-date-dialog {
+    display: none !important;
   }
 }
 
 @media (max-width: 767px) {
+  .v2-turnos-filter-panel,
+  .v2-turnos-filter-panel.is-mobile-collapsed,
+  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel,
+  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel.is-mobile-collapsed {
+    padding: 4px !important;
+    border-radius: 14px !important;
+  }
+
   .v2-turnos-filter-panel .v2-admin-filter-quickbar,
   html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-admin-filter-quickbar {
+    display: flex !important;
     gap: 4px !important;
+  }
+
+  .v2-turnos-filter-panel .v2-admin-filter-collapsible,
+  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-admin-filter-collapsible {
+    display: none !important;
   }
 
   .v2-turnos-filter-panel .v2-quickbar-toggle,

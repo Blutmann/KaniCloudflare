@@ -257,12 +257,31 @@ describe("Turnos Quickbar Unificada — [📅] [Período] [↑↓ Estado] [Barbe
     ];
 
     for (const role of ["ADMIN", "MANAGER"] as const) {
+      window.localStorage?.clear();
       mocks.role = role;
       mocks.staffBarberId = null;
       mocks.barberId = "ALL";
       const { container, unmount } = render(<V2Appointments />);
 
-      expect(container.querySelector(".v2-admin-filter-collapsible")).toBeNull();
+      // Classic desktop bar (shown >= 768px, hidden < 768px via CSS)
+      const desktopBar = container.querySelector(".v2-admin-filter-collapsible.is-collapsed");
+      expect(desktopBar).toBeInTheDocument();
+      const desktopLabels = Array.from(
+        desktopBar?.querySelectorAll(".v2-admin-filter-label") ?? [],
+      ).map((el) => el.textContent?.trim());
+      expect(desktopLabels).toEqual(["Período", "Fecha", "Barbero", "Estado"]);
+
+      const desktopStatus = screen.getByLabelText("Estado") as HTMLSelectElement;
+      expect(Array.from(desktopStatus.options).map((o) => o.text)).toEqual([
+        "Todos",
+        "Confirmados",
+        "Completados",
+        "Ausentes",
+        "Cancelados",
+        "Incompletos",
+      ]);
+
+      // Mobile compact quickbar (< 768px)
       const quickbar = container.querySelector(".v2-admin-filter-quickbar");
       const buttons = Array.from(quickbar?.querySelectorAll("button") ?? []);
       expect(buttons).toHaveLength(4);
@@ -287,9 +306,11 @@ describe("Turnos Quickbar Unificada — [📅] [Período] [↑↓ Estado] [Barbe
       fireEvent.click(barberBtn);
       expect(mocks.setBarberId).toHaveBeenCalledWith("b-lau");
 
+      // Shared state sync between quickbar & desktop select
       const statusBtn = screen.getByRole("button", { name: /Estado: Todos/i });
       fireEvent.click(statusBtn);
       expect(statusBtn).toHaveTextContent("Confirmados");
+      expect(desktopStatus.value).toBe("CONFIRMED");
       fireEvent.click(statusBtn);
       expect(statusBtn).toHaveTextContent("Cancelados");
       fireEvent.click(statusBtn);
@@ -301,6 +322,12 @@ describe("Turnos Quickbar Unificada — [📅] [Período] [↑↓ Estado] [Barbe
       expect(screen.getByText("Cliente Incompleto")).toBeInTheDocument();
       fireEvent.click(statusBtn);
       expect(statusBtn).toHaveTextContent("Todos");
+      expect(desktopStatus.value).toBe("ALL");
+
+      // Changing desktop period select updates mobile quickbar label too
+      const desktopPeriod = screen.getByLabelText("Período") as HTMLSelectElement;
+      fireEvent.change(desktopPeriod, { target: { value: "THIS_WEEK" } });
+      expect(screen.getByRole("button", { name: /Período: Semana/i })).toHaveTextContent("Semana");
 
       unmount();
     }
@@ -308,6 +335,14 @@ describe("Turnos Quickbar Unificada — [📅] [Período] [↑↓ Estado] [Barbe
     mocks.role = "BARBER";
     mocks.staffBarberId = "b-lau";
     const { container } = render(<V2Appointments />);
+    const barberPanel = container.querySelector(".v2-turnos-filter-panel");
+    expect(barberPanel).toHaveClass("is-barber-only");
+    const barberDesktopLabels = Array.from(
+      container.querySelectorAll(".v2-admin-filter-collapsible .v2-admin-filter-label"),
+    ).map((el) => el.textContent?.trim());
+    expect(barberDesktopLabels).toEqual(["Período", "Fecha", "Estado"]);
+    expect(screen.queryByLabelText("Barbero")).toBeNull();
+
     const barberQuickbar = container.querySelector(".v2-admin-filter-quickbar");
     expect(barberQuickbar).toHaveClass("is-barber-only");
     const barberButtons = Array.from(barberQuickbar?.querySelectorAll("button") ?? []);
@@ -547,7 +582,7 @@ describe("Turnos Quickbar Unificada — [📅] [Período] [↑↓ Estado] [Barbe
     }
   });
 
-  it("enforces uniform Todos color, compact modal tabs, liquid-glass exclusions, Barberos width, 50/50 BARBER proportion, and invisible native date overlay", () => {
+  it("enforces Desktop classic bar (>=768px), Mobile-only quickbar/modal (<768px), translucent Liquid Glass Todos default, compact modal tabs, liquid-glass exclusions, and 50/50 BARBER proportion", () => {
     const v2Css = fs.readFileSync(
       path.resolve(process.cwd(), "src/components/kani/v2/v2.css"),
       "utf8",
@@ -564,9 +599,33 @@ describe("Turnos Quickbar Unificada — [📅] [Período] [↑↓ Estado] [Barbe
     expect(v2Css).toContain("height: 34px !important;");
     expect(v2Css).toContain("border: 1px solid rgba(185, 154, 91, 0.55) !important;");
     expect(v2Css).toContain(".v2-turnos-date-dialog *:focus:not(:focus-visible)");
+    // All 4 neutral quickbar buttons share translucent Liquid Glass default (no opaque white 0.72)
     expect(v2Css).toContain(
-      '.v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all,\nhtml[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all {\n  background: rgba(255, 255, 255, 0.72) !important;',
+      "background: var(--lga-btn-secondary-bg, rgba(255, 255, 255, 0.24)) !important;",
     );
+    expect(v2Css).toContain(
+      "background: var(--lga-btn-secondary-bg, rgba(255, 255, 255, 0.06)) !important;",
+    );
+    expect(v2Css).toContain(".v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all,");
+    // Desktop (>=768px) shows classic horizontal grid and hides mobile quickbar + modal
+    expect(v2Css).toMatch(
+      /@media \(min-width: 768px\)[\s\S]*?\.v2-turnos-filter-panel \.v2-admin-filter-quickbar[\s\S]*?display: none !important;/,
+    );
+    expect(v2Css).toMatch(
+      /@media \(min-width: 768px\)[\s\S]*?\.v2-turnos-filter-panel \.v2-admin-filter-collapsible[\s\S]*?display: block !important;/,
+    );
+    expect(v2Css).toMatch(
+      /@media \(min-width: 768px\)[\s\S]*?\.v2-turnos-filter-panel\.is-barber-only \.v2-admin-filter-grid[\s\S]*?grid-template-columns: repeat\(3, minmax\(0, 1fr\)\) !important;/,
+    );
+    expect(v2Css).toMatch(
+      /@media \(min-width: 768px\)[\s\S]*?\[role="dialog"\]\.v2-turnos-date-dialog[\s\S]*?display: none !important;/,
+    );
+    // Mobile (<768px) shows quickbar and hides classic collapsible grid
+    expect(v2Css).toMatch(
+      /@media \(max-width: 767px\)[\s\S]*?\.v2-turnos-filter-panel \.v2-admin-filter-collapsible[\s\S]*?display: none !important;/,
+    );
+    // BARBER 50/50 split on mobile
+    expect(v2Css).toContain(".v2-turnos-filter-panel.is-barber-only .v2-quickbar-period-toggle,");
     expect(v2Css).toContain(
       ".v2-turnos-filter-panel .v2-admin-filter-quickbar.is-barber-only .v2-quickbar-period-toggle",
     );

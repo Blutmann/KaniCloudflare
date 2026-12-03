@@ -127,15 +127,21 @@ describe('formatRangeLabel helper', () => {
 import { formatV2AgendaPeriodLabel } from '@/lib/kani-mobile-appointments';
 
 describe('V2Appointments periods and historical queries', () => {
-  it('renders default Hoy view with title group and unified single-row quickbar (no collapsible Filtros drawer)', () => {
+  it('renders default Hoy view with classic desktop filter bar and mobile single-row quickbar sharing state', () => {
     window.localStorage?.clear();
     const { container } = render(<V2Appointments />);
 
     const toolbar = container.querySelector('.v2-section-toolbar');
     expect(toolbar).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(formatAdminV2Date(today));
-    expect(container.querySelector('.v2-admin-filter-collapsible')).toBeNull();
 
+    // Classic desktop bar exists in collapsible container (shown >=768px, hidden <768px via CSS)
+    const desktopCollapsible = container.querySelector('.v2-admin-filter-collapsible.is-collapsed');
+    expect(desktopCollapsible).toBeInTheDocument();
+    expect((screen.getByLabelText('Período') as HTMLSelectElement).value).toBe('TODAY');
+    expect((screen.getByLabelText('Estado') as HTMLSelectElement).value).toBe('ALL');
+
+    // Mobile quickbar mirrors shared state
     const periodToggle = screen.getByRole('button', { name: /Período: Hoy/i });
     expect(periodToggle).toHaveTextContent('Hoy');
     expect(periodToggle.querySelector('.lucide-calendar-days')).toBeNull();
