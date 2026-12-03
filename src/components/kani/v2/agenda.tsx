@@ -275,7 +275,7 @@ export type AgendaPeriodFilter = V2AgendaPeriodPreset;
 const V2_TURNO_PERIOD_STORAGE_KEY = "kani_admin_turnos_period_v1";
 
 function readInitialV2Period(): V2AgendaPeriodPreset {
-  if (typeof window === "undefined") return "NEXT_10_DAYS";
+  if (typeof window === "undefined") return "TODAY";
   try {
     const saved = window.localStorage?.getItem(V2_TURNO_PERIOD_STORAGE_KEY);
     if (
@@ -289,13 +289,14 @@ function readInitialV2Period(): V2AgendaPeriodPreset {
   } catch {
     // ignore storage errors
   }
-  return "NEXT_10_DAYS";
+  return "TODAY";
 }
 
 const QUICKBAR_PERIOD_CYCLE: readonly V2AgendaPeriodPreset[] = [
   "TODAY",
   "TOMORROW",
   "THIS_WEEK",
+  "NEXT_10_DAYS",
 ] as const;
 
 export function nextQuickbarPeriod(current: V2AgendaPeriodPreset): V2AgendaPeriodPreset {
@@ -313,9 +314,9 @@ export function quickbarPeriodLabel(current: V2AgendaPeriodPreset, today: string
     case "THIS_WEEK":
       return "Semana";
     case "NEXT_10_DAYS":
-      return "10 días";
+      return "Próx 10 días";
     case "NEXT_5_DAYS":
-      return "5 días";
+      return "Próx 5 días";
     default:
       return formatV2AgendaPeriodLabel(current, today);
   }
@@ -325,14 +326,20 @@ function quickbarPeriodTone(current: V2AgendaPeriodPreset): string {
   return QUICKBAR_PERIOD_CYCLE.includes(current) ? "is-cycle" : "is-custom";
 }
 
-const QUICKBAR_STATUS_CYCLE = ["CONFIRMED", "CANCELLED", "ALL"] as const;
+const QUICKBAR_STATUS_CYCLE = [
+  "ALL",
+  "CONFIRMED",
+  "CANCELLED",
+  "COMPLETED",
+  "NO_SHOW",
+] as const;
 
 export function nextQuickbarStatus(current: string): string {
   const idx = QUICKBAR_STATUS_CYCLE.indexOf(
     current as (typeof QUICKBAR_STATUS_CYCLE)[number],
   );
-  if (idx === -1) return "CONFIRMED";
-  return QUICKBAR_STATUS_CYCLE[(idx + 1) % QUICKBAR_STATUS_CYCLE.length] ?? "CONFIRMED";
+  if (idx === -1) return "ALL";
+  return QUICKBAR_STATUS_CYCLE[(idx + 1) % QUICKBAR_STATUS_CYCLE.length] ?? "ALL";
 }
 
 export function quickbarStatusLabel(current: string): string {
@@ -356,12 +363,16 @@ export function quickbarStatusLabel(current: string): string {
 
 function quickbarStatusTone(current: string): string {
   switch (current) {
+    case "ALL":
+      return "is-all";
     case "CONFIRMED":
       return "is-confirmed";
     case "CANCELLED":
       return "is-cancelled";
-    case "ALL":
-      return "is-all";
+    case "COMPLETED":
+      return "is-completed";
+    case "NO_SHOW":
+      return "is-no-show";
     default:
       return "is-custom";
   }
@@ -395,7 +406,7 @@ export function V2Appointments({
     }
   })();
   const [date, setDate] = useState(() => initialQuery.date || today);
-  const [status, setStatus] = useState("CONFIRMED");
+  const [status, setStatus] = useState("ALL");
   const [period, setPeriod] = useState<V2AgendaPeriodPreset>(() =>
     initialQuery.date ? "DATE" : readInitialV2Period(),
   );
@@ -997,7 +1008,6 @@ export function V2Appointments({
               <span className="v2-quickbar-toggle-label">
                 {quickbarPeriodLabel(period, today)}
               </span>
-              <ArrowUpDown size={11} className="v2-quickbar-toggle-cycle-icon" aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -1020,8 +1030,8 @@ export function V2Appointments({
             >
               <SlidersHorizontal size={15} aria-hidden="true" />
               {((isStaffOperator(staff.profile.role) && data.barberId !== "ALL") ||
-                !["TODAY", "TOMORROW", "THIS_WEEK"].includes(period) ||
-                !["CONFIRMED", "CANCELLED", "ALL"].includes(status)) && (
+                !["TODAY", "TOMORROW", "THIS_WEEK", "NEXT_10_DAYS"].includes(period) ||
+                !["ALL", "CONFIRMED", "CANCELLED", "COMPLETED", "NO_SHOW"].includes(status)) && (
                 <span className="v2-filter-toggle-dot" aria-hidden="true" />
               )}
             </button>

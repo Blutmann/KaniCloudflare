@@ -7758,14 +7758,9 @@ html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar
 }
 
 .v2-turnos-filter-panel .v2-quickbar-toggle-icon,
-.v2-turnos-filter-panel .v2-quickbar-toggle-cycle-icon,
 .v2-turnos-filter-panel .v2-quickbar-status-icon {
   flex: 0 0 auto !important;
   opacity: 0.8;
-}
-
-.v2-turnos-filter-panel .v2-quickbar-toggle-cycle-icon {
-  opacity: 0.62;
 }
 
 .v2-turnos-filter-panel .v2-quickbar-toggle-label,
@@ -7830,6 +7825,34 @@ html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-q
   background: rgba(239, 68, 68, 0.16) !important;
   border-color: rgba(248, 113, 113, 0.4) !important;
   color: #fca5a5 !important;
+}
+
+.v2-turnos-filter-panel .v2-quickbar-status-toggle.is-completed,
+html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-completed {
+  background: rgba(59, 130, 246, 0.11) !important;
+  border-color: rgba(59, 130, 246, 0.38) !important;
+  color: #1e40af !important;
+}
+
+html[data-theme="dark"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-completed,
+html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-completed {
+  background: rgba(59, 130, 246, 0.17) !important;
+  border-color: rgba(96, 165, 250, 0.42) !important;
+  color: #93c5fd !important;
+}
+
+.v2-turnos-filter-panel .v2-quickbar-status-toggle.is-no-show,
+html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-no-show {
+  background: rgba(217, 119, 6, 0.12) !important;
+  border-color: rgba(217, 119, 6, 0.4) !important;
+  color: #92400e !important;
+}
+
+html[data-theme="dark"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-no-show,
+html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-no-show {
+  background: rgba(217, 119, 6, 0.18) !important;
+  border-color: rgba(251, 191, 36, 0.42) !important;
+  color: #fcd34d !important;
 }
 
 .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all,

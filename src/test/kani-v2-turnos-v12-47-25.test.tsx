@@ -185,10 +185,10 @@ describe('V12.47.25 — UI /admin/turnos (V2Appointments)', () => {
     expect(cancelIdx).toBe(1);
   });
 
-  it('inicia en Próximos 10 días y respeta preferencia guardada en localStorage', () => {
+  it('inicia en Hoy y respeta preferencia guardada en localStorage', () => {
     const { unmount } = render(<V2Appointments />);
     const select1 = screen.getByLabelText('Período') as HTMLSelectElement;
-    expect(select1.value).toBe('NEXT_10_DAYS');
+    expect(select1.value).toBe('TODAY');
 
     fireEvent.change(select1, { target: { value: 'THIS_MONTH' } });
     unmount();

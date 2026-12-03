@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { render, screen, fireEvent, cleanup, within, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addCalendarDays, businessDateToday } from "@/lib/kani-mobile-appointments";
 
 type MockAppointment = {
@@ -99,6 +99,10 @@ function nextWeekdayAfter(baseDate: string, days = 2): string {
   }
   return candidate;
 }
+
+beforeEach(() => {
+  window.localStorage?.setItem("kani_admin_turnos_period_v1", "NEXT_10_DAYS");
+});
 
 afterEach(() => {
   cleanup();

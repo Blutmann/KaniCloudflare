@@ -127,17 +127,17 @@ describe('formatRangeLabel helper', () => {
 import { formatV2AgendaPeriodLabel } from '@/lib/kani-mobile-appointments';
 
 describe('V2Appointments periods and historical queries', () => {
-  it('renders default Próximos 10 días view with title group and exact 9 period options', () => {
+  it('renders default Hoy view with title group and exact 10 period options', () => {
     window.localStorage?.clear();
     const { container } = render(<V2Appointments />);
 
     const toolbar = container.querySelector('.v2-section-toolbar');
     expect(toolbar).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(formatAdminV2Range(today, tenDaysEnd));
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(formatAdminV2Date(today));
 
-    // Selector Período has exact 9 options in exact order
+    // Selector Período has exact 10 options in exact order
     const periodSelect = screen.getByLabelText('Período') as HTMLSelectElement;
-    expect(periodSelect.value).toBe('NEXT_10_DAYS');
+    expect(periodSelect.value).toBe('TODAY');
     const optionTexts = Array.from(periodSelect.options).map((opt) => opt.text);
 
     expect(optionTexts).toEqual([
@@ -153,9 +153,8 @@ describe('V2Appointments periods and historical queries', () => {
       formatV2AgendaPeriodLabel('DATE', today),
     ]);
 
-    // Shows appointments for today and 10th day
+    // Shows appointments for today
     expect(screen.getByText('Cliente Hoy')).toBeInTheDocument();
-    expect(screen.getByText('Cliente Próximos 10 Días')).toBeInTheDocument();
   });
 
   it('filters Esta semana (Monday to Sunday) when selecting Esta semana', () => {
@@ -256,19 +255,17 @@ describe('V2Appointments periods and historical queries', () => {
     window.localStorage?.clear();
     const { container } = render(<V2Appointments />);
 
-    const periodToggle = screen.getByRole('button', { name: /Período:/i });
-    const statusToggle = screen.getByRole('button', { name: /Estado: Confirmados/i });
+    const periodToggle = screen.getByRole('button', { name: /Período: Hoy/i });
+    const statusToggle = screen.getByRole('button', { name: /Estado: Todos/i });
     const filtrosBtn = screen.getByRole('button', { name: 'Filtros' });
 
-    // Default NEXT_10_DAYS shows "10 días" and tapping enters Hoy -> Mañana -> Semana cycle
-    expect(periodToggle).toHaveTextContent('10 días');
-    expect(statusToggle).toHaveTextContent('Confirmados');
+    // Defaults: Hoy & Todos; Period button has CalendarDays only (no ArrowUpDown)
+    expect(periodToggle).toHaveTextContent('Hoy');
+    expect(periodToggle.querySelector('.lucide-calendar-days')).toBeInTheDocument();
+    expect(periodToggle.querySelector('.lucide-arrow-up-down')).toBeNull();
+    expect(statusToggle).toHaveTextContent('Todos');
     expect(filtrosBtn).toHaveAttribute('aria-expanded', 'false');
     expect(container.querySelector('.v2-admin-filter-collapsible')).toHaveClass('is-collapsed');
-
-    fireEvent.click(periodToggle);
-    expect(periodToggle).toHaveTextContent('Hoy');
-    expect((screen.getByLabelText('Período') as HTMLSelectElement).value).toBe('TODAY');
 
     fireEvent.click(periodToggle);
     expect(periodToggle).toHaveTextContent('Mañana');
@@ -277,6 +274,10 @@ describe('V2Appointments periods and historical queries', () => {
     fireEvent.click(periodToggle);
     expect(periodToggle).toHaveTextContent('Semana');
     expect((screen.getByLabelText('Período') as HTMLSelectElement).value).toBe('THIS_WEEK');
+
+    fireEvent.click(periodToggle);
+    expect(periodToggle).toHaveTextContent('Próx 10 días');
+    expect((screen.getByLabelText('Período') as HTMLSelectElement).value).toBe('NEXT_10_DAYS');
 
     fireEvent.click(periodToggle);
     expect(periodToggle).toHaveTextContent('Hoy');
