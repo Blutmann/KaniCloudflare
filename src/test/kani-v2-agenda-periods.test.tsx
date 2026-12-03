@@ -177,6 +177,7 @@ describe('V2Appointments periods and historical queries', () => {
     render(<V2Appointments />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Elegir fecha o rango' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Rango personalizado' }));
 
     const fechaInput = screen.getByLabelText('Fecha desde');
     const hastaInput = screen.getByLabelText('Fecha hasta');
@@ -202,6 +203,7 @@ describe('V2Appointments periods and historical queries', () => {
     render(<V2Appointments />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Elegir fecha o rango' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Rango personalizado' }));
 
     const fechaInput = screen.getByLabelText('Fecha desde');
     const hastaInput = screen.getByLabelText('Fecha hasta');
@@ -215,12 +217,13 @@ describe('V2Appointments periods and historical queries', () => {
     expect(screen.getByRole('button', { name: 'Aplicar rango' })).toBeDisabled();
   });
 
-  it('switches to specific date via 📅 modal Día puntual and returns to Hoy when tapping Period toggle', () => {
+  it('switches to specific date via 📅 modal Fecha tab + Ver este día and returns to Hoy when tapping Period toggle', () => {
     window.localStorage?.clear();
     render(<V2Appointments />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Elegir fecha o rango' }));
     fireEvent.change(screen.getByLabelText('Día puntual'), { target: { value: pastDate } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ver este día' }));
 
     // Modal closes, header reflects concrete date, and period toggle shows compact date
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -236,18 +239,24 @@ describe('V2Appointments periods and historical queries', () => {
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(formatAdminV2Date(today));
   });
 
-  it('selects Mes actual and Mes anterior via 📅 modal and shows compact month label', () => {
+  it('selects dynamic Mes and Año via 📅 modal Período tab and shows compact label', () => {
     window.localStorage?.clear();
     render(<V2Appointments />);
 
     const dateBtn = screen.getByRole('button', { name: 'Elegir fecha o rango' });
     fireEvent.click(dateBtn);
+    fireEvent.click(screen.getByRole('tab', { name: 'Período' }));
 
-    const prevMonthLabel = formatV2AgendaPeriodLabel('PREVIOUS_MONTH', today);
-    fireEvent.click(screen.getByRole('button', { name: prevMonthLabel }));
+    fireEvent.click(screen.getByRole('button', { name: 'Noviembre 2026' }));
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(dateBtn).toHaveClass('is-active');
     expect(dateBtn.querySelector('.v2-quickbar-date-dot')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Período: Nov 26/i })).toHaveTextContent('Nov 26');
+
+    fireEvent.click(dateBtn);
+    fireEvent.click(screen.getByRole('button', { name: 'Año 2026' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: /Período: 2026/i })).toHaveTextContent('2026');
   });
 });

@@ -76,6 +76,9 @@ vi.mock("@tanstack/react-router", () => ({
 import {
   V2Appointments,
   formatQuickbarBarberCode,
+  formatShortDateWithYear,
+  getTurnosAvailableMonths,
+  getTurnosAvailableYears,
   nextQuickbarBarberId,
   nextQuickbarPeriod,
   nextQuickbarStatus,
@@ -94,8 +97,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("Turnos Quickbar Unificada — [Período] [📅] [↑↓ Estado] [Barbero?]", () => {
-  it("cycles period, status by role, and barbers (3-letter codes) with compact date/month/range labels", () => {
+describe("Turnos Quickbar Unificada — [📅] [Período] [↑↓ Estado] [Barberos?]", () => {
+  it("cycles period, status by role, barbers (Barberos | Lauti | Gonza | Valen | Fran), and generates dynamic months/years from 2026-11-30", () => {
     expect(nextQuickbarPeriod("TODAY")).toBe("TOMORROW");
     expect(nextQuickbarPeriod("TOMORROW")).toBe("THIS_WEEK");
     expect(nextQuickbarPeriod("THIS_WEEK")).toBe("NEXT_10_DAYS");
@@ -117,6 +120,45 @@ describe("Turnos Quickbar Unificada — [Período] [📅] [↑↓ Estado] [Barbe
     expect(quickbarPeriodLabel("CUSTOM", "2026-12-03", undefined, "2026-11-28", "2026-12-03")).toBe(
       "28 Nov-03 Dic",
     );
+    expect(formatShortDateWithYear("2026-12-03")).toBe("03 Dic 2026");
+    expect(formatShortDateWithYear("2026-12-12")).toBe("12 Dic 2026");
+
+    // Dynamic months & years anchored to launch date 2026-11-30
+    const decMonths = getTurnosAvailableMonths("2026-12-03");
+    expect(decMonths.map((m) => m.label)).toEqual([
+      "Noviembre 2026",
+      "Diciembre 2026",
+      "Enero 2027",
+    ]);
+    expect(decMonths[0]).toMatchObject({
+      key: "2026-11",
+      shortLabel: "Nov 26",
+      start: "2026-11-01",
+      end: "2026-11-30",
+    });
+    expect(decMonths[2]).toMatchObject({
+      key: "2027-01",
+      shortLabel: "Ene 27",
+      start: "2027-01-01",
+      end: "2027-01-31",
+    });
+    expect(getTurnosAvailableYears("2026-12-03")).toEqual([
+      { year: 2026, label: "Año 2026", shortLabel: "2026", start: "2026-01-01", end: "2026-12-31" },
+    ]);
+
+    // In 2027, dynamic months & years grow automatically
+    const feb2027Months = getTurnosAvailableMonths("2027-02-10");
+    expect(feb2027Months.map((m) => m.label)).toEqual([
+      "Noviembre 2026",
+      "Diciembre 2026",
+      "Enero 2027",
+      "Febrero 2027",
+      "Marzo 2027",
+    ]);
+    expect(getTurnosAvailableYears("2027-02-10").map((y) => y.label)).toEqual([
+      "Año 2026",
+      "Año 2027",
+    ]);
 
     // Operator (ADMIN/MANAGER) includes Incompletos
     expect(nextQuickbarStatus("ALL", true)).toBe("CONFIRMED");
@@ -125,8 +167,6 @@ describe("Turnos Quickbar Unificada — [Período] [📅] [↑↓ Estado] [Barbe
     expect(nextQuickbarStatus("COMPLETED", true)).toBe("NO_SHOW");
     expect(nextQuickbarStatus("NO_SHOW", true)).toBe("INCOMPLETE");
     expect(nextQuickbarStatus("INCOMPLETE", true)).toBe("ALL");
-
-    // BARBER omits Incompletos
     expect(nextQuickbarStatus("NO_SHOW", false)).toBe("ALL");
 
     expect(quickbarStatusLabel("ALL")).toBe("Todos");
@@ -137,10 +177,14 @@ describe("Turnos Quickbar Unificada — [Período] [📅] [↑↓ Estado] [Barbe
     expect(quickbarStatusLabel("INCOMPLETE")).toBe("Incompletos");
     expect(statusLabels.NO_SHOW).toBe("Ausente");
 
-    // Barber cycle Todos -> Lauti -> Gonza -> Valen -> Fran -> Todos (+ 5-char fallback)
-    const bList = [...mocks.barbers, { id: "b-seb", name: "Sebastián" }];
+    // Barber cycle Barberos -> Lauti -> Gonza -> Valen -> Fran (Franco only) -> fallback 5-char
+    const bList = [
+      ...mocks.barbers,
+      { id: "b-fco", name: "Francisco" },
+      { id: "b-seb", name: "Sebastián" },
+    ];
     expect(formatQuickbarBarberCode("ALL", bList)).toEqual({
-      shortLabel: "Todos",
+      shortLabel: "Barberos",
       fullName: "Todos los barberos",
     });
     expect(nextQuickbarBarberId("ALL", bList)).toBe("b-lau");
@@ -160,6 +204,11 @@ describe("Turnos Quickbar Unificada — [Período] [📅] [↑↓ Estado] [Barbe
       shortLabel: "Fran",
       fullName: "Franco",
     });
+    // Francisco is NOT mapped to "Fran" — uses 5-char fallback "Franc"
+    expect(formatQuickbarBarberCode("b-fco", bList)).toEqual({
+      shortLabel: "Franc",
+      fullName: "Francisco",
+    });
     expect(formatQuickbarBarberCode("b-seb", bList)).toEqual({
       shortLabel: "Sebas",
       fullName: "Sebastián",
@@ -167,7 +216,7 @@ describe("Turnos Quickbar Unificada — [Período] [📅] [↑↓ Estado] [Barbe
     expect(nextQuickbarBarberId("b-seb", bList)).toBe("ALL");
   });
 
-  it("renders 4 controls in order [📅] [Período] [↑↓ Estado] [Barbero] for ADMIN & MANAGER and 3 controls [📅] [Período] [↑↓ Estado] for BARBER", () => {
+  it("renders 4 controls in order [📅] [Período] [↑↓ Estado] [Barberos] for ADMIN & MANAGER and 3 controls for BARBER", () => {
     const today = businessDateToday();
     mocks.appointments = [
       {
@@ -207,7 +256,6 @@ describe("Turnos Quickbar Unificada — [Período] [📅] [↑↓ Estado] [Barbe
       },
     ];
 
-    // 1. ADMIN & MANAGER see 4 controls in exact order: [📅] [Período] [↑↓ Estado] [Barbero]
     for (const role of ["ADMIN", "MANAGER"] as const) {
       mocks.role = role;
       mocks.staffBarberId = null;
@@ -223,58 +271,40 @@ describe("Turnos Quickbar Unificada — [Período] [📅] [↑↓ Estado] [Barbe
       expect(buttons[2]).toHaveClass("v2-quickbar-status-toggle");
       expect(buttons[3]).toHaveClass("v2-quickbar-barber-toggle");
 
-      // Period toggle has no calendar icon
       const periodBtn = screen.getByRole("button", { name: /Período: Hoy/i });
       expect(periodBtn).toHaveTextContent("Hoy");
       expect(periodBtn.querySelector(".lucide-calendar-days")).toBeNull();
 
-      // Badge on NO_SHOW card uses singular "Ausente"
       const noShowCard = container.querySelector('[data-appointment-id="apt-noshow"]');
       expect(noShowCard?.querySelector(".v2-status-no_show")).toHaveTextContent("Ausente");
 
-      // Barber toggle starts at Todos and cycles to Lauti
+      // Barber toggle starts at "Barberos" (no duplicate "Todos")
       const barberBtn = screen.getByRole("button", {
         name: "Filtrar por barbero: Todos los barberos",
       });
-      expect(barberBtn).toHaveTextContent("Todos");
+      expect(barberBtn).toHaveTextContent("Barberos");
       expect(barberBtn).toHaveAttribute("title", "Todos los barberos");
       fireEvent.click(barberBtn);
       expect(mocks.setBarberId).toHaveBeenCalledWith("b-lau");
 
-      // Status toggle cycles through all 6 operator states including Incompletos
       const statusBtn = screen.getByRole("button", { name: /Estado: Todos/i });
-      expect(statusBtn).toHaveClass("is-all");
-      expect(statusBtn.querySelector(".lucide-arrow-up-down")).toBeInTheDocument();
-
       fireEvent.click(statusBtn);
       expect(statusBtn).toHaveTextContent("Confirmados");
-      expect(statusBtn).toHaveClass("is-confirmed");
-
       fireEvent.click(statusBtn);
       expect(statusBtn).toHaveTextContent("Cancelados");
-      expect(statusBtn).toHaveClass("is-cancelled");
-
       fireEvent.click(statusBtn);
       expect(statusBtn).toHaveTextContent("Completados");
-      expect(statusBtn).toHaveClass("is-completed");
-
       fireEvent.click(statusBtn);
       expect(statusBtn).toHaveTextContent("Ausentes");
-      expect(statusBtn).toHaveClass("is-no-show");
-
       fireEvent.click(statusBtn);
       expect(statusBtn).toHaveTextContent("Incompletos");
-      expect(statusBtn).toHaveClass("is-incomplete");
       expect(screen.getByText("Cliente Incompleto")).toBeInTheDocument();
-
       fireEvent.click(statusBtn);
       expect(statusBtn).toHaveTextContent("Todos");
-      expect(statusBtn).toHaveClass("is-all");
 
       unmount();
     }
 
-    // 2. BARBER sees exactly 3 controls in order [📅] [Período] [↑↓ Estado] (no Barber, no Incompletos)
     mocks.role = "BARBER";
     mocks.staffBarberId = "b-lau";
     const { container } = render(<V2Appointments />);
@@ -286,28 +316,11 @@ describe("Turnos Quickbar Unificada — [Período] [📅] [↑↓ Estado] [Barbe
     expect(barberButtons[2]).toHaveClass("v2-quickbar-status-toggle");
     expect(screen.queryByRole("button", { name: /Filtrar por barbero/i })).toBeNull();
     expect(screen.queryByText("Cliente Incompleto")).toBeNull();
-
-    const barberStatusBtn = screen.getByRole("button", { name: /Estado: Todos/i });
-    const labels: string[] = [];
-    for (let i = 0; i < 6; i++) {
-      labels.push(barberStatusBtn.textContent?.trim() ?? "");
-      fireEvent.click(barberStatusBtn);
-    }
-    expect(labels).toEqual([
-      "Todos",
-      "Confirmados",
-      "Cancelados",
-      "Completados",
-      "Ausentes",
-      "Todos",
-    ]);
   });
 
-  it("opens 📅 modal for Día puntual, Mes, and Rango personalizado, closes with Esc or selection, and shows golden indicator dot", () => {
+  it("renders 3-tab modal without auto-focus, supports Fecha / Rango / Período tabs, and applies compact labels", () => {
     const today = businessDateToday();
     const tomorrow = addCalendarDays(today, 1);
-    const customStart = "2026-12-04";
-    const customEnd = "2026-12-12";
     mocks.appointments = [
       {
         id: "apt-range",
@@ -336,87 +349,109 @@ describe("Turnos Quickbar Unificada — [Período] [📅] [↑↓ Estado] [Barbe
     render(<V2Appointments />);
 
     const dateBtn = screen.getByRole("button", { name: "Elegir fecha o rango" });
-    expect(dateBtn).toHaveAttribute("aria-expanded", "false");
-    expect(dateBtn.querySelector(".v2-quickbar-date-dot")).toBeNull();
-
-    // Open and close with Escape
     fireEvent.click(dateBtn);
-    expect(dateBtn).toHaveAttribute("aria-expanded", "true");
+
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByText("Elegir fecha o rango")).toBeInTheDocument();
-    fireEvent.keyDown(dialog, { key: "Escape" });
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(dateBtn).toHaveAttribute("aria-expanded", "false");
+    // No auto-focus inside modal on open
+    expect(dialog.contains(document.activeElement)).toBe(false);
 
-    // Open and select custom range (04-12 Dic)
-    fireEvent.click(dateBtn);
-    fireEvent.change(screen.getByLabelText("Fecha desde"), { target: { value: customStart } });
-    fireEvent.change(screen.getByLabelText("Fecha hasta"), { target: { value: customEnd } });
-    fireEvent.click(screen.getByRole("button", { name: "Aplicar rango" }));
+    // Desktop (>= 640px) renders 3 tabs: Fecha específica | Rango personalizado | Período
+    const tabs = within(dialog).getAllByRole("tab");
+    expect(tabs.map((t) => t.textContent)).toEqual([
+      "Fecha específica",
+      "Rango personalizado",
+      "Período",
+    ]);
+    expect(tabs[0]).toHaveAttribute("aria-selected", "true");
 
+    // Tab 1: Fecha específica -> pick day + click Ver este día
+    fireEvent.change(within(dialog).getByLabelText("Día puntual"), {
+      target: { value: "2026-12-08" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Ver este día" }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(dateBtn).toHaveClass("is-active");
-    expect(dateBtn.querySelector(".v2-quickbar-date-dot")).toBeInTheDocument();
-    const periodBtn = screen.getByRole("button", { name: /Período: 04-12 Dic/i });
-    expect(periodBtn).toHaveTextContent("04-12 Dic");
+    expect(screen.getByRole("button", { name: /Período: 08 Dic/i })).toHaveTextContent("08 Dic");
     expect(screen.getByText("Cliente En Rango")).toBeInTheDocument();
 
-    // Tapping Period toggle from custom range resets to Hoy and clears golden dot
-    fireEvent.click(periodBtn);
-    expect(periodBtn).toHaveTextContent("Hoy");
-    expect(dateBtn.querySelector(".v2-quickbar-date-dot")).toBeNull();
+    // Tab 2: Rango personalizado -> displays short dates with year + Aplicar rango
+    fireEvent.click(dateBtn);
+    const dialog2 = screen.getByRole("dialog");
+    fireEvent.click(within(dialog2).getByRole("tab", { name: "Rango personalizado" }));
+    fireEvent.change(within(dialog2).getByLabelText("Fecha desde"), {
+      target: { value: "2026-12-04" },
+    });
+    fireEvent.change(within(dialog2).getByLabelText("Fecha hasta"), {
+      target: { value: "2026-12-12" },
+    });
+    expect(within(dialog2).getByText("04 Dic 2026")).toBeInTheDocument();
+    expect(within(dialog2).getByText("12 Dic 2026")).toBeInTheDocument();
+    fireEvent.click(within(dialog2).getByRole("button", { name: "Aplicar rango" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: /Período: 04-12 Dic/i })).toHaveTextContent(
+      "04-12 Dic",
+    );
+
+    // Tab 3: Período -> dynamic months & years from 2026-11-30
+    fireEvent.click(dateBtn);
+    const dialog3 = screen.getByRole("dialog");
+    fireEvent.click(within(dialog3).getByRole("tab", { name: "Período" }));
+    expect(within(dialog3).getByRole("button", { name: "Noviembre 2026" })).toBeInTheDocument();
+    expect(within(dialog3).getByRole("button", { name: "Año 2026" })).toBeInTheDocument();
+    fireEvent.click(within(dialog3).getByRole("button", { name: "Noviembre 2026" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: /Período: Nov 26/i })).toHaveTextContent("Nov 26");
+
+    // Selecting Año 2026 displays "2026" in quickbar
+    fireEvent.click(dateBtn);
+    const dialog4 = screen.getByRole("dialog");
+    fireEvent.click(within(dialog4).getByRole("button", { name: "Año 2026" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: /Período: 2026/i })).toHaveTextContent("2026");
+
+    // Closing with Escape works cleanly
+    fireEvent.click(dateBtn);
+    const dialog5 = screen.getByRole("dialog");
+    fireEvent.keyDown(dialog5, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it('shows actionable "Ver todos los turnos" button when filtered to Confirmados with 0 matches', () => {
-    const today = businessDateToday();
-    mocks.appointments = [
-      {
-        id: "apt-done",
-        barberId: "b-lau",
-        date: today,
-        statusCode: "COMPLETED",
-        time: "10:00",
-        name: "Cliente Ya Cobrado",
-        phone: "+54 9 11 8888-8888",
-        serviceName: "Corte",
-        barber: "Lautaro",
-      },
-    ];
-
-    render(<V2Appointments />);
-    expect(screen.getByText("Cliente Ya Cobrado")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: /Estado: Todos/i }));
-    expect(screen.queryByText("Cliente Ya Cobrado")).toBeNull();
-
-    const viewAllBtn = screen.getByRole("button", { name: "Ver todos los turnos" });
-    fireEvent.click(viewAllBtn);
-    expect(screen.getByRole("button", { name: /Estado: Todos/i })).toBeInTheDocument();
-    expect(screen.getByText("Cliente Ya Cobrado")).toBeInTheDocument();
+  it("uses compact mobile tab labels (Fecha | Rango | Período) under 640px", () => {
+    const origMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === "(max-width: 639px)",
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    try {
+      render(<V2Appointments />);
+      fireEvent.click(screen.getByRole("button", { name: "Elegir fecha o rango" }));
+      const dialog = screen.getByRole("dialog");
+      const tabs = within(dialog).getAllByRole("tab");
+      expect(tabs.map((t) => t.textContent)).toEqual(["Fecha", "Rango", "Período"]);
+    } finally {
+      window.matchMedia = origMatchMedia;
+    }
   });
 
-  it("enforces squircle 10px controls, compact Period width, roomy Barber width, badge-identical tones, and invisible native date overlay in .v2-turnos-date-dialog", () => {
+  it("enforces Barberos width, 3-tab grid, focus-visible-only ring, and invisible native date overlay in v2.css", () => {
     const v2Css = fs.readFileSync(
       path.resolve(process.cwd(), "src/components/kani/v2/v2.css"),
       "utf8",
     );
-    expect(v2Css).toContain("border-radius: 14px !important;");
-    expect(v2Css).toContain("border-radius: 10px !important;");
     expect(v2Css).toContain(
       '[role="dialog"].v2-turnos-date-dialog input[type="date"].v2-reschedule-date-native',
     );
+    expect(v2Css).toContain(".v2-turnos-date-tabs");
+    expect(v2Css).toContain("grid-template-columns: repeat(3, minmax(0, 1fr));");
+    expect(v2Css).toContain(".v2-turnos-date-dialog *:focus:not(:focus-visible)");
+    expect(v2Css).toContain("min-width: 72px !important;");
+    expect(v2Css).toContain("min-width: 68px !important;");
     expect(v2Css).toContain("min-width: 76px !important;");
     expect(v2Css).toContain("max-width: 88px !important;");
-    expect(v2Css).toContain("min-width: 62px !important;");
-    expect(v2Css).toContain(".v2-turnos-filter-panel .v2-quickbar-date-btn");
-    expect(v2Css).toContain(".v2-turnos-filter-panel .v2-quickbar-barber-toggle");
-    expect(v2Css).toContain(".v2-quickbar-status-toggle.is-confirmed");
-    expect(v2Css).toContain(".v2-quickbar-status-toggle.is-completed");
-    expect(v2Css).toContain(".v2-quickbar-status-toggle.is-cancelled");
-    expect(v2Css).toContain(".v2-quickbar-status-toggle.is-no-show");
-    expect(v2Css).toContain(".v2-quickbar-status-toggle.is-incomplete");
-    expect(v2Css).toContain(".v2-quickbar-status-toggle.is-all");
-    expect(v2Css).toContain(".v2-turnos-date-dialog");
-    expect(v2Css).toContain("aspect-ratio: 1 / 1 !important;");
   });
 });

@@ -219,6 +219,7 @@ describe("V2Appointments — Reschedule modals & in-place flow", () => {
     // Open filters to navigate to yesterday
     fireEvent.click(screen.getByRole("button", { name: "Elegir fecha o rango" }));
     fireEvent.change(screen.getByLabelText("Día puntual"), { target: { value: yesterday } });
+    fireEvent.click(screen.getByRole("button", { name: "Ver este día" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Cancelar turno" }));
     const dialog = screen.getByRole("dialog");
@@ -358,6 +359,7 @@ describe("V2Appointments — Reschedule modals & in-place flow", () => {
       render(<V2Appointments />);
       fireEvent.click(screen.getByRole("button", { name: "Elegir fecha o rango" }));
       fireEvent.change(screen.getByLabelText("Día puntual"), { target: { value: yesterday } });
+      fireEvent.click(screen.getByRole("button", { name: "Ver este día" }));
       fireEvent.click(screen.getByRole("button", { name: "Cancelar turno" }));
 
       const dialog = screen.getByRole("dialog");
@@ -404,6 +406,7 @@ describe("V2Appointments — Reschedule modals & in-place flow", () => {
     render(<V2Appointments />);
     fireEvent.click(screen.getByRole("button", { name: "Elegir fecha o rango" }));
     fireEvent.change(screen.getByLabelText("Día puntual"), { target: { value: futureDate } });
+    fireEvent.click(screen.getByRole("button", { name: "Ver este día" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancelar turno" }));
 
     const dialog = screen.getByRole("dialog");
@@ -502,6 +505,7 @@ describe("V2Appointments — Reschedule modals & in-place flow", () => {
     render(<V2Appointments />);
     fireEvent.click(screen.getByRole("button", { name: "Elegir fecha o rango" }));
     fireEvent.change(screen.getByLabelText("Día puntual"), { target: { value: futureDate } });
+    fireEvent.click(screen.getByRole("button", { name: "Ver este día" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancelar turno" }));
     const dialog = screen.getByRole("dialog");
 
