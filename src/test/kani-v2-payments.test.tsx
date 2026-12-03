@@ -311,7 +311,7 @@ describe('Benefit-aware appointment collection',()=>{
   const methodFilterGroup = screen.getByRole('group', { name: 'Filtrar por método' });
   fireEvent.click(within(methodFilterGroup).getByRole('button', { name: 'Payway' }));
   const historyPanel = screen.getByRole('region', { name: 'Cobros registrados' });
-  expect(within(historyPanel).getByText('1 servicios')).toBeInTheDocument();
+  expect(within(historyPanel).getByText('1 cobro')).toBeInTheDocument();
 
   // Selección en 1 toque de Servicio y Método de pago (solo Efectivo y Transferencia)
   const serviceGroup = screen.getByRole('group', { name: 'Servicio' });

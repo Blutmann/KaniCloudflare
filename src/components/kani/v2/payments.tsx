@@ -819,7 +819,9 @@ export function V2Payments() {
           <div className="v2-section-title">
             <h2>Cobros registrados</h2>
             <div className="flex items-center gap-2.5">
-              <span>{filteredHistory.length} servicios</span>
+              <span>
+                {filteredHistory.length} {filteredHistory.length === 1 ? "cobro" : "cobros"}
+              </span>
               <ExcelExportButton
                 onClick={async () => {
                   if (exportingExcel || filteredHistory.length === 0) return;
