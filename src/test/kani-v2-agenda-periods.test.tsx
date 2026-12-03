@@ -252,31 +252,35 @@ describe('V2Appointments periods and historical queries', () => {
     expect((screen.getByLabelText('Fecha') as HTMLInputElement).value).toBe(today);
   });
 
-  it('renders mobile quick period chips (Hoy, Mañana, Semana), status toggle and icon-only Filtros button', () => {
+  it('renders 3-control mobile quickbar: Period toggle, Status toggle, and icon-only Filtros button', () => {
     window.localStorage?.clear();
     const { container } = render(<V2Appointments />);
 
-    const hoyChip = screen.getByRole('button', { name: 'Hoy' });
-    const mananaChip = screen.getByRole('button', { name: 'Mañana' });
-    const semanaChip = screen.getByRole('button', { name: 'Semana' });
+    const periodToggle = screen.getByRole('button', { name: /Período:/i });
     const statusToggle = screen.getByRole('button', { name: /Estado: Confirmados/i });
     const filtrosBtn = screen.getByRole('button', { name: 'Filtros' });
 
+    // Default NEXT_10_DAYS shows "10 días" and tapping enters Hoy -> Mañana -> Semana cycle
+    expect(periodToggle).toHaveTextContent('10 días');
     expect(statusToggle).toHaveTextContent('Confirmados');
     expect(filtrosBtn).toHaveAttribute('aria-expanded', 'false');
     expect(container.querySelector('.v2-admin-filter-collapsible')).toHaveClass('is-collapsed');
 
-    fireEvent.click(hoyChip);
-    expect(hoyChip).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(periodToggle);
+    expect(periodToggle).toHaveTextContent('Hoy');
     expect((screen.getByLabelText('Período') as HTMLSelectElement).value).toBe('TODAY');
 
-    fireEvent.click(mananaChip);
-    expect(mananaChip).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(periodToggle);
+    expect(periodToggle).toHaveTextContent('Mañana');
     expect((screen.getByLabelText('Período') as HTMLSelectElement).value).toBe('TOMORROW');
 
-    fireEvent.click(semanaChip);
-    expect(semanaChip).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(periodToggle);
+    expect(periodToggle).toHaveTextContent('Semana');
     expect((screen.getByLabelText('Período') as HTMLSelectElement).value).toBe('THIS_WEEK');
+
+    fireEvent.click(periodToggle);
+    expect(periodToggle).toHaveTextContent('Hoy');
+    expect((screen.getByLabelText('Período') as HTMLSelectElement).value).toBe('TODAY');
 
     fireEvent.click(filtrosBtn);
     expect(filtrosBtn).toHaveAttribute('aria-expanded', 'true');

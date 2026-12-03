@@ -61,7 +61,9 @@ vi.mock("@tanstack/react-router", () => ({
 
 import {
   V2Appointments,
+  nextQuickbarPeriod,
   nextQuickbarStatus,
+  quickbarPeriodLabel,
   quickbarStatusLabel,
 } from "@/components/kani/v2/agenda";
 
@@ -73,8 +75,24 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("Turnos Quickbar V2 — Hoy | Mañana | Semana | Estado | Filtros", () => {
-  it("cycles status helper cleanly: CONFIRMED -> CANCELLED -> ALL -> CONFIRMED and resets custom states to CONFIRMED", () => {
+describe("Turnos Quickbar V2 — 3 controles ([Período] [Estado] [Filtros])", () => {
+  it("cycles period and status helpers cleanly and returns custom selections to cycle start", () => {
+    expect(nextQuickbarPeriod("TODAY")).toBe("TOMORROW");
+    expect(nextQuickbarPeriod("TOMORROW")).toBe("THIS_WEEK");
+    expect(nextQuickbarPeriod("THIS_WEEK")).toBe("TODAY");
+    expect(nextQuickbarPeriod("NEXT_10_DAYS")).toBe("TODAY");
+    expect(nextQuickbarPeriod("PREVIOUS_MONTH")).toBe("TODAY");
+    expect(nextQuickbarPeriod("DATE")).toBe("TODAY");
+    expect(nextQuickbarPeriod("CUSTOM")).toBe("TODAY");
+
+    expect(quickbarPeriodLabel("TODAY", "2026-12-03")).toBe("Hoy");
+    expect(quickbarPeriodLabel("TOMORROW", "2026-12-03")).toBe("Mañana");
+    expect(quickbarPeriodLabel("THIS_WEEK", "2026-12-03")).toBe("Semana");
+    expect(quickbarPeriodLabel("NEXT_10_DAYS", "2026-12-03")).toBe("10 días");
+    expect(quickbarPeriodLabel("PREVIOUS_MONTH", "2026-12-03")).toBe("Noviembre 2026");
+    expect(quickbarPeriodLabel("DATE", "2026-12-03")).toBe("Fecha exacta");
+    expect(quickbarPeriodLabel("CUSTOM", "2026-12-03")).toBe("Rango personalizado");
+
     expect(nextQuickbarStatus("CONFIRMED")).toBe("CANCELLED");
     expect(nextQuickbarStatus("CANCELLED")).toBe("ALL");
     expect(nextQuickbarStatus("ALL")).toBe("CONFIRMED");
@@ -88,6 +106,20 @@ describe("Turnos Quickbar V2 — Hoy | Mañana | Semana | Estado | Filtros", () 
     expect(quickbarStatusLabel("COMPLETED")).toBe("Completados");
     expect(quickbarStatusLabel("NO_SHOW")).toBe("Ausentes");
     expect(quickbarStatusLabel("INCOMPLETE")).toBe("Incompletos");
+  });
+
+  it("unifies Estado select labels in plural (Todos, Confirmados, Completados, Ausentes, Cancelados, Incompletos)", () => {
+    render(<V2Appointments />);
+    const statusSelect = screen.getByLabelText("Estado") as HTMLSelectElement;
+    const optionTexts = Array.from(statusSelect.options).map((o) => o.text);
+    expect(optionTexts).toEqual([
+      "Todos",
+      "Confirmados",
+      "Completados",
+      "Ausentes",
+      "Cancelados",
+      "Incompletos",
+    ]);
   });
 
   it("defaults to Confirmados, cycles Confirmados -> Cancelados -> Todos -> Confirmados, and filters rows accordingly", () => {
@@ -130,13 +162,17 @@ describe("Turnos Quickbar V2 — Hoy | Mañana | Semana | Estado | Filtros", () 
 
     render(<V2Appointments />);
 
-    // Default status is CONFIRMED (shows only Confirmados, hides Completado/Cancelado)
+    // Default status is CONFIRMED (shows only Confirmados, hides Completados/Cancelados)
     const statusSelect = screen.getByLabelText("Estado") as HTMLSelectElement;
     expect(statusSelect.value).toBe("CONFIRMED");
 
     const statusToggle = screen.getByRole("button", { name: /Estado: Confirmados/i });
     expect(statusToggle).toHaveTextContent("Confirmados");
-    expect(statusToggle).toHaveClass("v2-quickbar-status-toggle", "is-confirmed");
+    expect(statusToggle).toHaveClass(
+      "v2-quickbar-toggle",
+      "v2-quickbar-status-toggle",
+      "is-confirmed",
+    );
     expect(screen.getByText("Cliente Confirmado")).toBeInTheDocument();
     expect(screen.queryByText("Cliente Completado")).toBeNull();
     expect(screen.queryByText("Cliente Cancelado")).toBeNull();
@@ -165,7 +201,7 @@ describe("Turnos Quickbar V2 — Hoy | Mañana | Semana | Estado | Filtros", () 
     expect(statusToggle).toHaveClass("is-confirmed");
   });
 
-  it("syncs bidirectionally with Filtros -> Estado dropdown and returns to Confirmados when tapped from custom state", () => {
+  it("syncs bidirectionally with Filtros -> Estado and Filtros -> Período dropdowns", () => {
     const today = businessDateToday();
     mocks.appointments = [
       {
@@ -184,7 +220,10 @@ describe("Turnos Quickbar V2 — Hoy | Mañana | Semana | Estado | Filtros", () 
     render(<V2Appointments />);
     const statusSelect = screen.getByLabelText("Estado") as HTMLSelectElement;
     const statusToggle = screen.getByRole("button", { name: /Estado:/i });
+    const periodSelect = screen.getByLabelText("Período") as HTMLSelectElement;
+    const periodToggle = screen.getByRole("button", { name: /Período:/i });
 
+    // Status sync: Completed -> Ausentes -> tap returns to Confirmados
     fireEvent.change(statusSelect, { target: { value: "COMPLETED" } });
     expect(statusToggle).toHaveTextContent("Completados");
     expect(statusToggle).toHaveClass("is-custom");
@@ -194,14 +233,27 @@ describe("Turnos Quickbar V2 — Hoy | Mañana | Semana | Estado | Filtros", () 
     expect(statusToggle).toHaveTextContent("Ausentes");
     expect(statusToggle).toHaveClass("is-custom");
 
-    // Tapping quickbar toggle from custom state returns to Confirmados
     fireEvent.click(statusToggle);
     expect(statusSelect.value).toBe("CONFIRMED");
     expect(statusToggle).toHaveTextContent("Confirmados");
     expect(statusToggle).toHaveClass("is-confirmed");
+
+    // Period sync: Custom range / Previous month -> reflects label -> tap returns to Hoy
+    fireEvent.change(periodSelect, { target: { value: "CUSTOM" } });
+    expect(periodToggle).toHaveTextContent("Rango personalizado");
+    expect(periodToggle).toHaveClass("is-custom");
+
+    fireEvent.change(periodSelect, { target: { value: "DATE" } });
+    expect(periodToggle).toHaveTextContent("Fecha exacta");
+    expect(periodToggle).toHaveClass("is-custom");
+
+    fireEvent.click(periodToggle);
+    expect(periodSelect.value).toBe("TODAY");
+    expect(periodToggle).toHaveTextContent("Hoy");
+    expect(periodToggle).toHaveClass("is-cycle");
   });
 
-  it("renders Hoy | Mañana | Semana chips, subtle divider, and accessible icon-only Filtros button (aria-label + aria-expanded)", () => {
+  it("renders exactly 3 controls in quickbar (Period toggle, Status toggle, icon-only Filtros) and cycles Hoy -> Mañana -> Semana -> Hoy", () => {
     const today = businessDateToday();
     const tomorrow = addCalendarDays(today, 1);
     mocks.appointments = [
@@ -220,28 +272,36 @@ describe("Turnos Quickbar V2 — Hoy | Mañana | Semana | Estado | Filtros", () 
 
     const { container } = render(<V2Appointments />);
 
-    const hoyChip = screen.getByRole("button", { name: "Hoy" });
-    const mananaChip = screen.getByRole("button", { name: "Mañana" });
-    const semanaChip = screen.getByRole("button", { name: "Semana" });
-    expect(screen.queryByRole("button", { name: "10 días" })).toBeNull();
-    expect(container.querySelector(".v2-quickbar-divider")).toBeInTheDocument();
-    expect(container.querySelector(".v2-quickbar-actions")).toBeInTheDocument();
+    const quickbar = container.querySelector(".v2-admin-filter-quickbar");
+    expect(quickbar).toBeInTheDocument();
+    expect(quickbar?.querySelectorAll("button")).toHaveLength(3);
 
-    // Icon-only Filtros button has aria-label="Filtros", aria-expanded, and no visible text
+    const periodToggle = screen.getByRole("button", { name: /Período:/i });
     const filtrosBtn = screen.getByRole("button", { name: "Filtros" });
     expect(filtrosBtn).toHaveClass("v2-filter-toggle-icon-only");
     expect(filtrosBtn.textContent?.trim()).toBe("");
     expect(filtrosBtn).toHaveAttribute("aria-expanded", "false");
     expect(container.querySelector(".v2-admin-filter-collapsible")).toHaveClass("is-collapsed");
 
-    // Clicking Mañana selects TOMORROW preset and syncs Fecha input
-    fireEvent.click(mananaChip);
-    expect(mananaChip).toHaveAttribute("aria-pressed", "true");
-    expect(hoyChip).toHaveAttribute("aria-pressed", "false");
-    expect(semanaChip).toHaveAttribute("aria-pressed", "false");
+    // Default NEXT_10_DAYS -> tap enters cycle at Hoy -> Mañana -> Semana -> Hoy
+    expect(periodToggle).toHaveTextContent("10 días");
+    fireEvent.click(periodToggle);
+    expect(periodToggle).toHaveTextContent("Hoy");
+    expect((screen.getByLabelText("Período") as HTMLSelectElement).value).toBe("TODAY");
+
+    fireEvent.click(periodToggle);
+    expect(periodToggle).toHaveTextContent("Mañana");
     expect((screen.getByLabelText("Período") as HTMLSelectElement).value).toBe("TOMORROW");
     expect((screen.getByLabelText("Fecha") as HTMLInputElement).value).toBe(tomorrow);
     expect(screen.getByText("Cliente Mañana")).toBeInTheDocument();
+
+    fireEvent.click(periodToggle);
+    expect(periodToggle).toHaveTextContent("Semana");
+    expect((screen.getByLabelText("Período") as HTMLSelectElement).value).toBe("THIS_WEEK");
+
+    fireEvent.click(periodToggle);
+    expect(periodToggle).toHaveTextContent("Hoy");
+    expect((screen.getByLabelText("Período") as HTMLSelectElement).value).toBe("TODAY");
 
     // Clicking Filtros toggles expanded panel
     fireEvent.click(filtrosBtn);
@@ -278,16 +338,17 @@ describe("Turnos Quickbar V2 — Hoy | Mañana | Semana | Estado | Filtros", () 
     expect(screen.getByText("Cliente Ya Cobrado")).toBeInTheDocument();
   });
 
-  it("enforces single-row mobile quickbar, stable status toggle width, divider, and 1:1 icon-only Filtros button in v2.css", () => {
+  it("enforces balanced 3-control quickbar, comfortable touch height, semantic tones, and 1:1 icon-only Filtros button in v2.css", () => {
     const v2Css = fs.readFileSync(
       path.resolve(process.cwd(), "src/components/kani/v2/v2.css"),
       "utf8",
     );
-    expect(v2Css).toContain(".v2-turnos-filter-panel .v2-admin-filter-quickbar");
-    expect(v2Css).toContain("flex-wrap: nowrap !important;");
-    expect(v2Css).toContain(".v2-turnos-filter-panel .v2-quickbar-divider");
-    expect(v2Css).toContain("min-width: 116px !important;");
-    expect(v2Css).toContain("min-width: 106px !important;");
+    expect(v2Css).toContain(".v2-turnos-filter-panel .v2-quickbar-toggle");
+    expect(v2Css).toContain("flex: 1 1 0 !important;");
+    expect(v2Css).toContain("min-height: 40px !important;");
+    expect(v2Css).toContain("min-height: 38px !important;");
+    expect(v2Css).toContain(".v2-quickbar-period-toggle.is-cycle");
+    expect(v2Css).toContain(".v2-quickbar-period-toggle.is-custom");
     expect(v2Css).toContain(".v2-quickbar-status-toggle.is-confirmed");
     expect(v2Css).toContain(".v2-quickbar-status-toggle.is-cancelled");
     expect(v2Css).toContain(".v2-quickbar-status-toggle.is-all");

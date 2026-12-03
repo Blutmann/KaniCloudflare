@@ -7720,27 +7720,25 @@ html[data-theme="dark"] .v2-reschedule-footer {
 }
 
 /* ==========================================================================
-   Turnos Quickbar V2: 1 fila mobile (Hoy | Mañana | Semana | Estado | Filtros)
+   Turnos Quickbar V2: 3 controles limpios ([Período] [Estado] [Filtros])
    ========================================================================== */
-.v2-turnos-filter-panel .v2-quickbar-status-toggle,
-html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle {
+.v2-turnos-filter-panel .v2-quickbar-toggle,
+html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-toggle {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  gap: 4px !important;
-  flex: 0 0 auto !important;
-  min-width: 116px !important;
-  width: 116px !important;
-  max-width: 116px !important;
-  min-height: 36px !important;
-  height: 36px !important;
-  padding: 0 10px !important;
+  gap: 6px !important;
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  min-height: 40px !important;
+  height: 40px !important;
+  padding: 0 14px !important;
   box-sizing: border-box !important;
   border-radius: 999px !important;
-  border: 1px solid rgba(28, 25, 23, 0.22) !important;
-  background: rgba(28, 25, 23, 0.05) !important;
+  border: 1px solid rgba(28, 25, 23, 0.2) !important;
+  background: rgba(28, 25, 23, 0.045) !important;
   color: var(--foreground) !important;
-  font-size: 12px !important;
+  font-size: 13px !important;
   font-weight: 600 !important;
   line-height: 1 !important;
   white-space: nowrap !important;
@@ -7748,10 +7746,124 @@ html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar
   transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease !important;
 }
 
+.v2-turnos-filter-panel .v2-quickbar-toggle:active,
+html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-toggle:active {
+  transform: scale(0.98);
+}
+
+.v2-turnos-filter-panel .v2-quickbar-toggle:focus-visible,
+html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-toggle:focus-visible {
+  outline: 2px solid var(--gold) !important;
+  outline-offset: 2px !important;
+}
+
+.v2-turnos-filter-panel .v2-quickbar-toggle-icon,
+.v2-turnos-filter-panel .v2-quickbar-toggle-cycle-icon,
+.v2-turnos-filter-panel .v2-quickbar-status-icon {
+  flex: 0 0 auto !important;
+  opacity: 0.8;
+}
+
+.v2-turnos-filter-panel .v2-quickbar-toggle-cycle-icon {
+  opacity: 0.62;
+}
+
+.v2-turnos-filter-panel .v2-quickbar-toggle-label,
+.v2-turnos-filter-panel .v2-quickbar-status-label {
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+.v2-turnos-filter-panel .v2-quickbar-period-toggle.is-cycle,
+html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-period-toggle.is-cycle {
+  background: rgba(255, 255, 255, 0.72) !important;
+  border-color: rgba(28, 25, 23, 0.2) !important;
+  color: #252323 !important;
+}
+
+html[data-theme="dark"] .v2-turnos-filter-panel .v2-quickbar-period-toggle.is-cycle,
+html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-period-toggle.is-cycle {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  color: #f3f1ed !important;
+}
+
+.v2-turnos-filter-panel .v2-quickbar-period-toggle.is-custom,
+html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-period-toggle.is-custom {
+  background: rgba(185, 154, 91, 0.14) !important;
+  border-color: rgba(154, 123, 62, 0.42) !important;
+  color: #5c461c !important;
+}
+
+html[data-theme="dark"] .v2-turnos-filter-panel .v2-quickbar-period-toggle.is-custom,
+html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-period-toggle.is-custom {
+  background: rgba(185, 154, 91, 0.18) !important;
+  border-color: rgba(212, 175, 55, 0.45) !important;
+  color: #e8cfa0 !important;
+}
+
+.v2-turnos-filter-panel .v2-quickbar-status-toggle.is-confirmed,
+html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-confirmed {
+  background: rgba(16, 185, 129, 0.12) !important;
+  border-color: rgba(16, 185, 129, 0.42) !important;
+  color: #065f46 !important;
+}
+
+html[data-theme="dark"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-confirmed,
+html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-confirmed {
+  background: rgba(16, 185, 129, 0.16) !important;
+  border-color: rgba(52, 211, 153, 0.42) !important;
+  color: #6ee7b7 !important;
+}
+
+.v2-turnos-filter-panel .v2-quickbar-status-toggle.is-cancelled,
+html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-cancelled {
+  background: rgba(239, 68, 68, 0.1) !important;
+  border-color: rgba(239, 68, 68, 0.36) !important;
+  color: #991b1b !important;
+}
+
+html[data-theme="dark"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-cancelled,
+html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-cancelled {
+  background: rgba(239, 68, 68, 0.16) !important;
+  border-color: rgba(248, 113, 113, 0.4) !important;
+  color: #fca5a5 !important;
+}
+
+.v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all,
+html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all {
+  background: rgba(28, 25, 23, 0.05) !important;
+  border-color: rgba(28, 25, 23, 0.22) !important;
+  color: #252323 !important;
+}
+
+html[data-theme="dark"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all,
+html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all {
+  background: rgba(255, 255, 255, 0.07) !important;
+  border-color: rgba(255, 255, 255, 0.24) !important;
+  color: #f3f1ed !important;
+}
+
+.v2-turnos-filter-panel .v2-quickbar-status-toggle.is-custom,
+html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-custom {
+  background: rgba(185, 154, 91, 0.16) !important;
+  border-color: rgba(154, 123, 62, 0.45) !important;
+  color: #5c461c !important;
+}
+
+html[data-theme="dark"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-custom,
+html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-custom {
+  background: rgba(185, 154, 91, 0.18) !important;
+  border-color: rgba(212, 175, 55, 0.45) !important;
+  color: #e8cfa0 !important;
+}
+
 @media (max-width: 767px) {
   .v2-turnos-filter-panel.is-mobile-collapsed,
   html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel.is-mobile-collapsed {
-    padding: 4px 5px !important;
+    padding: 6px !important;
   }
 
   .v2-turnos-filter-panel .v2-admin-filter-quickbar,
@@ -7760,150 +7872,24 @@ html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar
     flex-wrap: nowrap !important;
     align-items: center !important;
     justify-content: space-between !important;
-    gap: 5px !important;
+    gap: 8px !important;
     width: 100% !important;
     min-width: 0 !important;
-  }
-
-  .v2-turnos-filter-panel .v2-quickbar-chips,
-  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-chips {
-    display: flex !important;
-    align-items: center !important;
-    justify-content: space-between !important;
-    gap: 2px !important;
-    flex: 1 1 auto !important;
-    min-width: 0 !important;
-  }
-
-  .v2-turnos-filter-panel .v2-quickbar-chip,
-  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-chip {
-    flex: 0 1 auto !important;
-    min-width: 0 !important;
-    min-height: 36px !important;
-    height: 36px !important;
-    padding: 0 10px !important;
-    border-radius: 9px !important;
-    font-size: 12.5px !important;
-    font-weight: 600 !important;
-    line-height: 1 !important;
-    white-space: nowrap !important;
-  }
-
-  .v2-turnos-filter-panel .v2-quickbar-divider,
-  html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-divider {
-    display: block !important;
-    width: 1px !important;
-    height: 18px !important;
-    flex: 0 0 1px !important;
-    background: rgba(28, 25, 23, 0.14) !important;
-    border-radius: 1px !important;
-  }
-
-  html[data-theme="dark"] .v2-turnos-filter-panel .v2-quickbar-divider,
-  html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-divider {
-    background: rgba(255, 255, 255, 0.16) !important;
-  }
-
-  .v2-turnos-filter-panel .v2-quickbar-actions,
-  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-actions {
-    display: inline-flex !important;
-    align-items: center !important;
-    gap: 4px !important;
-    flex: 0 0 auto !important;
-  }
-
-  .v2-turnos-filter-panel .v2-quickbar-status-toggle:active,
-  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle:active {
-    transform: scale(0.97);
-  }
-
-  .v2-turnos-filter-panel .v2-quickbar-status-toggle:focus-visible,
-  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle:focus-visible {
-    outline: 2px solid var(--gold) !important;
-    outline-offset: 2px !important;
-  }
-
-  .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-confirmed,
-  html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-confirmed {
-    background: rgba(16, 185, 129, 0.12) !important;
-    border-color: rgba(16, 185, 129, 0.42) !important;
-    color: #065f46 !important;
-  }
-
-  html[data-theme="dark"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-confirmed,
-  html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-confirmed {
-    background: rgba(16, 185, 129, 0.16) !important;
-    border-color: rgba(52, 211, 153, 0.42) !important;
-    color: #6ee7b7 !important;
-  }
-
-  .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-cancelled,
-  html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-cancelled {
-    background: rgba(239, 68, 68, 0.1) !important;
-    border-color: rgba(239, 68, 68, 0.36) !important;
-    color: #991b1b !important;
-  }
-
-  html[data-theme="dark"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-cancelled,
-  html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-cancelled {
-    background: rgba(239, 68, 68, 0.16) !important;
-    border-color: rgba(248, 113, 113, 0.4) !important;
-    color: #fca5a5 !important;
-  }
-
-  .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all,
-  html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all {
-    background: rgba(28, 25, 23, 0.05) !important;
-    border-color: rgba(28, 25, 23, 0.22) !important;
-    color: #252323 !important;
-  }
-
-  html[data-theme="dark"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all,
-  html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all {
-    background: rgba(255, 255, 255, 0.07) !important;
-    border-color: rgba(255, 255, 255, 0.24) !important;
-    color: #f3f1ed !important;
-  }
-
-  .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-custom,
-  html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-custom {
-    background: rgba(185, 154, 91, 0.16) !important;
-    border-color: rgba(154, 123, 62, 0.45) !important;
-    color: #5c461c !important;
-  }
-
-  html[data-theme="dark"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-custom,
-  html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-custom {
-    background: rgba(185, 154, 91, 0.18) !important;
-    border-color: rgba(212, 175, 55, 0.45) !important;
-    color: #e8cfa0 !important;
-  }
-
-  .v2-turnos-filter-panel .v2-quickbar-status-icon {
-    flex: 0 0 auto !important;
-    opacity: 0.85;
-  }
-
-  .v2-turnos-filter-panel .v2-quickbar-status-label {
-    min-width: 0 !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
-    white-space: nowrap !important;
   }
 
   .v2-turnos-filter-panel .v2-filter-toggle-btn.v2-filter-toggle-icon-only,
   html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-filter-toggle-btn.v2-filter-toggle-icon-only {
     position: relative !important;
-    width: 36px !important;
-    height: 36px !important;
-    min-width: 36px !important;
-    min-height: 36px !important;
-    max-width: 36px !important;
-    max-height: 36px !important;
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    min-height: 40px !important;
+    max-width: 40px !important;
+    max-height: 40px !important;
     aspect-ratio: 1 / 1 !important;
     padding: 0 !important;
     margin-left: 0 !important;
-    border-radius: 10px !important;
+    border-radius: 12px !important;
     gap: 0 !important;
     flex: 0 0 auto !important;
   }
@@ -7911,8 +7897,8 @@ html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar
   .v2-turnos-filter-panel .v2-filter-toggle-btn.v2-filter-toggle-icon-only .v2-filter-toggle-dot,
   html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-filter-toggle-btn.v2-filter-toggle-icon-only .v2-filter-toggle-dot {
     position: absolute !important;
-    top: 5px !important;
-    right: 5px !important;
+    top: 6px !important;
+    right: 6px !important;
     width: 6px !important;
     height: 6px !important;
   }
@@ -7921,25 +7907,26 @@ html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar
 @media (max-width: 420px) {
   .v2-turnos-filter-panel .v2-admin-filter-quickbar,
   html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-admin-filter-quickbar {
-    gap: 4px !important;
+    gap: 8px !important;
   }
 
-  .v2-turnos-filter-panel .v2-quickbar-status-toggle,
-  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle {
-    min-width: 106px !important;
-    width: 106px !important;
-    max-width: 106px !important;
-    justify-content: center !important;
-    padding: 0 6px !important;
-    font-size: 11.5px !important;
-  }
-}
-
-@media (max-width: 390px) {
-  .v2-turnos-filter-panel .v2-quickbar-chip,
-  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-chip {
-    padding: 0 8px !important;
+  .v2-turnos-filter-panel .v2-quickbar-toggle,
+  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-toggle {
+    min-height: 38px !important;
+    height: 38px !important;
+    padding: 0 11px !important;
+    gap: 5px !important;
     font-size: 12.5px !important;
+  }
+
+  .v2-turnos-filter-panel .v2-filter-toggle-btn.v2-filter-toggle-icon-only,
+  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-filter-toggle-btn.v2-filter-toggle-icon-only {
+    width: 38px !important;
+    height: 38px !important;
+    min-width: 38px !important;
+    min-height: 38px !important;
+    max-width: 38px !important;
+    max-height: 38px !important;
   }
 }
 
