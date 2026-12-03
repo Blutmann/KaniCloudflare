@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertCircle, AlertTriangle, Check, CheckCircle2, ChevronDown, Clock3, Plus, SlidersHorizontal, X, XCircle } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowUpDown, CalendarDays, Check, CheckCircle2, Clock3, Plus, SlidersHorizontal, X, XCircle } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,6 +22,11 @@ import {
   schedulePresets,
   type ScheduleDatePreset,
 } from "@/lib/kani-mobile-appointments";
+import {
+  formatCompactQuickbarDate,
+  formatLongSpanishDate,
+  formatQuickbarBarberCode,
+} from "@/lib/kani-quickbar-format";
 import { dateLabel, minutes, formatAdminV2Date, type Barber } from "@/lib/kani-model";
 import {
   AdminFilterPanel,
@@ -45,6 +50,110 @@ const datePresets: ScheduleDatePreset[] = schedulePresets;
 export type ScheduleStatusFilter = "ALL" | "AVAILABLE" | "UNAVAILABLE" | "RESERVED";
 type ScheduleSlot = AvailabilitySlot & { barberName: Barber; occupied: boolean };
 type ScheduleStart = Awaited<ReturnType<typeof readAvailabilityStartsForRange>>[number] & { barberName: Barber };
+
+export const SCHEDULE_QUICKBAR_PERIOD_CYCLE: readonly ScheduleDatePreset[] = [
+  "TODAY",
+  "TOMORROW",
+  "THIS_WEEK",
+  "NEXT_14_DAYS",
+];
+
+export const SCHEDULE_MODAL_PERIOD_PRESETS: readonly ScheduleDatePreset[] = [
+  "NEXT_7_DAYS",
+  "NEXT_14_DAYS",
+  "NEXT_21_DAYS",
+  "THIS_MONTH",
+];
+
+export const SCHEDULE_QUICKBAR_STATUS_CYCLE: readonly ScheduleStatusFilter[] = [
+  "ALL",
+  "AVAILABLE",
+  "RESERVED",
+  "UNAVAILABLE",
+];
+
+export function nextScheduleQuickbarPeriod(current: ScheduleDatePreset): ScheduleDatePreset {
+  const idx = SCHEDULE_QUICKBAR_PERIOD_CYCLE.indexOf(current);
+  if (idx === -1) return "TODAY";
+  return SCHEDULE_QUICKBAR_PERIOD_CYCLE[(idx + 1) % SCHEDULE_QUICKBAR_PERIOD_CYCLE.length] ?? "TODAY";
+}
+
+export function scheduleQuickbarPeriodLabel(
+  preset: ScheduleDatePreset,
+  today: string,
+  specificDate: string,
+): string {
+  switch (preset) {
+    case "TODAY":
+      return "Hoy";
+    case "TOMORROW":
+      return "Mañana";
+    case "THIS_WEEK":
+      return "Semana";
+    case "NEXT_7_DAYS":
+      return "7 días";
+    case "NEXT_14_DAYS":
+      return "14 días";
+    case "NEXT_21_DAYS":
+      return "21 días";
+    case "THIS_MONTH":
+      return "Este mes";
+    case "SPECIFIC":
+      return formatCompactQuickbarDate(specificDate || today, today);
+    default:
+      return schedulePresetLabels[preset] ?? "Hoy";
+  }
+}
+
+export function scheduleQuickbarPeriodTone(preset: ScheduleDatePreset): "is-cycle" | "is-custom" {
+  return SCHEDULE_QUICKBAR_PERIOD_CYCLE.includes(preset) ? "is-cycle" : "is-custom";
+}
+
+export function scheduleQuickbarStatusLabel(status: ScheduleStatusFilter): string {
+  switch (status) {
+    case "AVAILABLE":
+      return "Disponibles";
+    case "RESERVED":
+      return "Reservados";
+    case "UNAVAILABLE":
+      return "Bloqueados";
+    default:
+      return "Todos";
+  }
+}
+
+export function scheduleQuickbarStatusTone(status: ScheduleStatusFilter): string {
+  switch (status) {
+    case "AVAILABLE":
+      return "is-confirmed";
+    case "RESERVED":
+      return "is-completed";
+    case "UNAVAILABLE":
+      return "is-incomplete";
+    default:
+      return "is-all";
+  }
+}
+
+export function nextScheduleQuickbarStatus(current: ScheduleStatusFilter): ScheduleStatusFilter {
+  const idx = SCHEDULE_QUICKBAR_STATUS_CYCLE.indexOf(current);
+  if (idx === -1) return "ALL";
+  return SCHEDULE_QUICKBAR_STATUS_CYCLE[(idx + 1) % SCHEDULE_QUICKBAR_STATUS_CYCLE.length] ?? "ALL";
+}
+
+export function nextScheduleQuickbarBarberName(
+  currentBarberName: string,
+  permittedBarbers: string[],
+): string {
+  if (!permittedBarbers.length) return currentBarberName;
+  const idx = permittedBarbers.indexOf(currentBarberName);
+  if (idx === -1) return permittedBarbers[0] ?? currentBarberName;
+  return (
+    permittedBarbers[(idx + 1) % permittedBarbers.length] ??
+    permittedBarbers[0] ??
+    currentBarberName
+  );
+}
 
 const SCHEDULE_TIME_OPTIONS = Array.from({ length: 96 }, (_, index) => {
   const totalMinutes = index * 15;
@@ -139,7 +248,24 @@ export function AdminScheduleManager() {
   const [specificDate, setSpecificDate] = useState(() => businessDateToday());
   const [barberFilter, setBarberFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<ScheduleStatusFilter>("ALL");
-  const [showFilters, setShowFilters] = useState(false);
+  const [dateModalOpen, setDateModalOpen] = useState(false);
+  const [dateModalTab, setDateModalTab] = useState<"DATE" | "PERIOD">("DATE");
+  const [draftSpecificDate, setDraftSpecificDate] = useState(() => businessDateToday());
+  const [draftModalPreset, setDraftModalPreset] = useState<ScheduleDatePreset | null>(null);
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mql = window.matchMedia("(min-width: 768px)");
+    const closeOnDesktop = () => {
+      if (mql.matches) setDateModalOpen(false);
+    };
+    closeOnDesktop();
+    if (typeof mql.addEventListener === "function") {
+      mql.addEventListener("change", closeOnDesktop);
+      return () => mql.removeEventListener("change", closeOnDesktop);
+    }
+    mql.addListener?.(closeOnDesktop);
+    return () => mql.removeListener?.(closeOnDesktop);
+  }, []);
   const [slots, setSlots] = useState<ScheduleSlot[]>([]);
   const [validStarts, setValidStarts] = useState<ScheduleStart[]>([]);
   const [loading, setLoading] = useState(true);
@@ -447,61 +573,100 @@ export function AdminScheduleManager() {
     return [...groups.entries()];
   }, [filteredSlots]);
 
+  const showBarberToggle = isStaffOperator(profile.role);
+  const periodQuickLabel = scheduleQuickbarPeriodLabel(datePreset, businessToday, specificDate);
+  const isCustomDateActive = !SCHEDULE_QUICKBAR_PERIOD_CYCLE.includes(datePreset);
+  const activeBarberRow =
+    permittedRows.find((row) => row.name === barberFilter) ?? permittedRows[0];
+  const barberQuickInfo = formatQuickbarBarberCode(activeBarberRow?.id ?? "", permittedRows);
+
+  function openDateModal() {
+    setDraftSpecificDate(
+      specificDate && specificDate >= businessToday ? specificDate : businessToday,
+    );
+    if (SCHEDULE_MODAL_PERIOD_PRESETS.includes(datePreset)) {
+      setDraftModalPreset(datePreset);
+      setDateModalTab("PERIOD");
+    } else {
+      setDraftModalPreset(null);
+      setDateModalTab("DATE");
+    }
+    setDateModalOpen(true);
+  }
+
+  function handleApplyModalDate() {
+    if (!draftSpecificDate || draftSpecificDate < businessToday) return;
+    selectSpecificDate(draftSpecificDate);
+    setDateModalOpen(false);
+  }
+
+  function handleApplyModalPreset() {
+    if (!draftModalPreset) return;
+    selectPreset(draftModalPreset);
+    setDateModalOpen(false);
+  }
+
   return (
     <>
       {/* 1. Card unificada de Filtros y Estados de horarios */}
       <AdminFilterPanel
         ariaLabel="Filtros de horarios"
-        mobileExpanded={showFilters}
+        className="v2-turnos-filter-panel v2-horarios-filter-panel"
+        mobileExpanded={false}
+        mobileQuickBarClassName={showBarberToggle ? undefined : "is-barber-only"}
         mobileQuickBar={
           <>
-            <div className="v2-quickbar-chips" role="group" aria-label="Períodos rápidos">
-              <button
-                type="button"
-                className={`v2-quickbar-chip${datePreset === "TODAY" ? " is-active" : ""}`}
-                aria-pressed={datePreset === "TODAY"}
-                onClick={() => selectPreset("TODAY")}
-              >
-                Hoy
-              </button>
-              <button
-                type="button"
-                className={`v2-quickbar-chip${datePreset === "TOMORROW" ? " is-active" : ""}`}
-                aria-pressed={datePreset === "TOMORROW"}
-                onClick={() => selectPreset("TOMORROW")}
-              >
-                Mañana
-              </button>
-              <button
-                type="button"
-                className={`v2-quickbar-chip${datePreset === "THIS_WEEK" ? " is-active" : ""}`}
-                aria-pressed={datePreset === "THIS_WEEK"}
-                onClick={() => selectPreset("THIS_WEEK")}
-              >
-                Semana
-              </button>
-            </div>
             <button
               type="button"
-              className={`v2-filter-toggle-btn${showFilters ? " is-open" : ""}`}
-              aria-expanded={showFilters}
-              onClick={() => setShowFilters((prev) => !prev)}
+              className={`v2-quickbar-date-btn${isCustomDateActive ? " is-active" : ""}`}
+              aria-label="Elegir fecha o período"
+              aria-expanded={dateModalOpen}
+              aria-haspopup="dialog"
+              title="Elegir fecha o período"
+              onClick={openDateModal}
             >
-              <SlidersHorizontal size={13} aria-hidden="true" />
-              <span>Filtros</span>
-              {((isStaffOperator(profile.role) &&
-                Boolean(barberFilter) &&
-                barberFilter !== permittedBarbers[0]) ||
-                statusFilter !== "ALL" ||
-                !["TODAY", "TOMORROW", "THIS_WEEK"].includes(datePreset)) && (
-                <span className="v2-filter-toggle-dot" aria-hidden="true" />
-              )}
-              <ChevronDown
-                size={14}
-                className={`v2-filter-toggle-chevron${showFilters ? " is-open" : ""}`}
-                aria-hidden="true"
-              />
+              <CalendarDays size={16} aria-hidden="true" />
+              {isCustomDateActive && <span className="v2-quickbar-date-dot" aria-hidden="true" />}
             </button>
+            <button
+              type="button"
+              className={`v2-quickbar-toggle v2-quickbar-period-toggle ${scheduleQuickbarPeriodTone(datePreset)}`}
+              data-period-value={datePreset}
+              aria-label={`Período: ${periodQuickLabel}. Tocar para cambiar`}
+              title={`Período: ${periodQuickLabel} (tocar para cambiar)`}
+              onClick={() => selectPreset(nextScheduleQuickbarPeriod(datePreset))}
+            >
+              <span className="v2-quickbar-toggle-label">{periodQuickLabel}</span>
+            </button>
+            <button
+              type="button"
+              className={`v2-quickbar-toggle v2-quickbar-status-toggle ${scheduleQuickbarStatusTone(statusFilter)}`}
+              data-status-value={statusFilter}
+              aria-label={`Estado: ${scheduleQuickbarStatusLabel(statusFilter)}. Tocar para cambiar`}
+              title={`Estado: ${scheduleQuickbarStatusLabel(statusFilter)} (tocar para cambiar)`}
+              onClick={() => setStatusFilter((prev) => nextScheduleQuickbarStatus(prev))}
+            >
+              <ArrowUpDown size={12} className="v2-quickbar-status-icon" aria-hidden="true" />
+              <span className="v2-quickbar-status-label">
+                {scheduleQuickbarStatusLabel(statusFilter)}
+              </span>
+            </button>
+            {showBarberToggle && (
+              <button
+                type="button"
+                className="v2-quickbar-barber-toggle"
+                data-barber-name={barberFilter}
+                aria-label={`Barbero activo: ${barberQuickInfo.fullName}. Tocar para cambiar`}
+                title={barberQuickInfo.fullName}
+                onClick={() =>
+                  setBarberFilter((prev) =>
+                    nextScheduleQuickbarBarberName(prev, permittedBarbers),
+                  )
+                }
+              >
+                {barberQuickInfo.shortLabel}
+              </button>
+            )}
           </>
         }
       >
@@ -533,7 +698,7 @@ export function AdminScheduleManager() {
 
         {/* 3. Barbero */}
         <AdminFilterCell label="Barbero" htmlFor="schedule-barber-filter">
-          {isStaffOperator(profile.role) ? (
+          {showBarberToggle ? (
             <select
               id="schedule-barber-filter"
               value={barberFilter}
@@ -552,7 +717,7 @@ export function AdminScheduleManager() {
           )}
         </AdminFilterCell>
 
-        {/* 4. Estado (Fila 2 Col 2 en Mobile / Fila 1 Col 4 en Desktop) */}
+        {/* 4. Estado (Desktop: Fila 1 Col 4) */}
         <AdminFilterCell label="Estado" htmlFor="schedule-status-filter">
           <select
             id="schedule-status-filter"
@@ -566,6 +731,126 @@ export function AdminScheduleManager() {
           </select>
         </AdminFilterCell>
       </AdminFilterPanel>
+
+      <Dialog open={dateModalOpen} onOpenChange={setDateModalOpen}>
+        <DialogContent
+          className="v2-dialog v2-turnos-date-dialog v2-horarios-date-dialog"
+          transitionMode="container-transform"
+          onOpenAutoFocus={(e) => e.preventDefault()}
+        >
+          <DialogTitle>Elegir fecha o período</DialogTitle>
+          <DialogDescription className="sr-only">
+            Seleccioná un día puntual desde hoy en adelante o un período predefinido.
+          </DialogDescription>
+
+          <div
+            className="v2-turnos-date-tabs is-two-cols"
+            role="tablist"
+            aria-label="Tipo de selección de fecha en horarios"
+          >
+            <button
+              type="button"
+              role="tab"
+              id="v2-horarios-tab-date"
+              aria-selected={dateModalTab === "DATE"}
+              aria-controls="v2-horarios-panel-date"
+              className={`v2-turnos-date-tab${dateModalTab === "DATE" ? " is-active" : ""}`}
+              onClick={() => setDateModalTab("DATE")}
+            >
+              Fecha
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="v2-horarios-tab-period"
+              aria-selected={dateModalTab === "PERIOD"}
+              aria-controls="v2-horarios-panel-period"
+              className={`v2-turnos-date-tab${dateModalTab === "PERIOD" ? " is-active" : ""}`}
+              onClick={() => setDateModalTab("PERIOD")}
+            >
+              Período
+            </button>
+          </div>
+
+          {dateModalTab === "DATE" && (
+            <div
+              id="v2-horarios-panel-date"
+              role="tabpanel"
+              aria-labelledby="v2-horarios-tab-date"
+              className="v2-turnos-date-panel"
+            >
+              <div className="v2-turnos-date-section">
+                <div className="v2-reschedule-date-trigger">
+                  <span className="v2-reschedule-date-display">
+                    {draftSpecificDate ? formatLongSpanishDate(draftSpecificDate) : "Seleccionar día"}
+                  </span>
+                  <CalendarDays size={16} className="v2-reschedule-date-icon" aria-hidden="true" />
+                  <input
+                    id="schedule-modal-date"
+                    type="date"
+                    min={businessToday}
+                    aria-label="Día puntual"
+                    className="v2-reschedule-date-native"
+                    value={draftSpecificDate}
+                    onClick={(e) => {
+                      try {
+                        (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
+                      } catch {
+                        // Fallback al comportamiento nativo
+                      }
+                    }}
+                    onChange={(e) => setDraftSpecificDate(e.target.value)}
+                  />
+                </div>
+              </div>
+              <button
+                type="button"
+                className="v2-primary v2-turnos-date-apply-btn"
+                disabled={!draftSpecificDate || draftSpecificDate < businessToday}
+                onClick={handleApplyModalDate}
+              >
+                Ver este día
+              </button>
+            </div>
+          )}
+
+          {dateModalTab === "PERIOD" && (
+            <div
+              id="v2-horarios-panel-period"
+              role="tabpanel"
+              aria-labelledby="v2-horarios-tab-period"
+              className="v2-turnos-date-panel"
+            >
+              <div className="v2-turnos-date-section">
+                <div className="v2-turnos-date-months-grid">
+                  {SCHEDULE_MODAL_PERIOD_PRESETS.map((preset) => {
+                    const isActivePreset = draftModalPreset === preset;
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        className={`v2-turnos-date-month-btn${isActivePreset ? " is-active" : ""}`}
+                        aria-pressed={isActivePreset}
+                        onClick={() => setDraftModalPreset(preset)}
+                      >
+                        {schedulePresetLabels[preset]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="v2-primary v2-turnos-date-apply-btn"
+                disabled={!draftModalPreset}
+                onClick={handleApplyModalPreset}
+              >
+                Aplicar período
+              </button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
         {/* 3. Avisos contextuales */}
         {notice && (

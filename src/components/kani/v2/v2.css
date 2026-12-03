@@ -8170,6 +8170,10 @@ html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-q
   background: rgba(28, 25, 23, 0.06);
 }
 
+.v2-turnos-date-tabs.is-two-cols {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 html[data-theme="dark"] .v2-turnos-date-tabs {
   border-color: rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.06);

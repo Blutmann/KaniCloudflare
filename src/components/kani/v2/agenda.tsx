@@ -570,37 +570,8 @@ export function getTurnosAvailableYears(today: string): TurnosPeriodYearOption[]
   return years;
 }
 
-const QUICKBAR_BARBER_NICKNAMES: Record<string, string> = {
-  lautaro: "Lauti",
-  gonzalo: "Gonza",
-  valentin: "Valen",
-  franco: "Fran",
-};
-
-export function formatQuickbarBarberCode(
-  currentBarberId: string,
-  barbers: Array<{ id: string; name: string }>,
-): { shortLabel: string; fullName: string } {
-  if (!currentBarberId || currentBarberId === "ALL") {
-    return { shortLabel: "Barberos", fullName: "Todos los barberos" };
-  }
-  const match = barbers.find((b) => b.id === currentBarberId);
-  if (!match) {
-    return { shortLabel: "Barberos", fullName: "Todos los barberos" };
-  }
-  const cleanName = match.name.trim();
-  const firstToken = cleanName.split(/\s+/)[0] ?? cleanName;
-  const normalized = firstToken
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-  const mapped = QUICKBAR_BARBER_NICKNAMES[normalized];
-  if (mapped) {
-    return { shortLabel: mapped, fullName: cleanName };
-  }
-  const fallback = Array.from(firstToken).slice(0, 5).join("");
-  return { shortLabel: fallback || "Barberos", fullName: cleanName };
-}
+import { formatQuickbarBarberCode } from "@/lib/kani-quickbar-format";
+export { formatQuickbarBarberCode };
 
 export function V2Appointments({
   paymentsTo = "/panel-administracion/pagos",
