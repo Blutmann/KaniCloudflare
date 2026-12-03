@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { addCalendarDays, businessDateToday } from "@/lib/kani-mobile-appointments";
 
@@ -365,7 +365,8 @@ describe("Turnos Quickbar Unificada — [📅] [Período] [↑↓ Estado] [Barbe
     ]);
     expect(tabs[0]).toHaveAttribute("aria-selected", "true");
 
-    // Tab 1: Fecha específica -> pick day + click Ver este día
+    // Tab 1: Fecha específica -> no redundant "Día puntual" visible subtitle, pick day + click Ver este día
+    expect(within(dialog).queryByText("Día puntual")).toBeNull();
     fireEvent.change(within(dialog).getByLabelText("Día puntual"), {
       target: { value: "2026-12-08" },
     });
@@ -374,10 +375,12 @@ describe("Turnos Quickbar Unificada — [📅] [Período] [↑↓ Estado] [Barbe
     expect(screen.getByRole("button", { name: /Período: 08 Dic/i })).toHaveTextContent("08 Dic");
     expect(screen.getByText("Cliente En Rango")).toBeInTheDocument();
 
-    // Tab 2: Rango personalizado -> displays short dates with year + Aplicar rango
+    // Tab 2: Rango personalizado -> no redundant subtitle inside panel, short dates with year + Aplicar rango
     fireEvent.click(dateBtn);
     const dialog2 = screen.getByRole("dialog");
     fireEvent.click(within(dialog2).getByRole("tab", { name: "Rango personalizado" }));
+    const rangePanel = dialog2.querySelector("#v2-turnos-panel-range") as HTMLElement;
+    expect(within(rangePanel).queryByText("Rango personalizado")).toBeNull();
     fireEvent.change(within(dialog2).getByLabelText("Fecha desde"), {
       target: { value: "2026-12-04" },
     });
@@ -392,20 +395,35 @@ describe("Turnos Quickbar Unificada — [📅] [Período] [↑↓ Estado] [Barbe
       "04-12 Dic",
     );
 
-    // Tab 3: Período -> dynamic months & years from 2026-11-30
+    // Tab 3: Período -> dynamic months & years select without closing until "Aplicar período"
     fireEvent.click(dateBtn);
     const dialog3 = screen.getByRole("dialog");
     fireEvent.click(within(dialog3).getByRole("tab", { name: "Período" }));
-    expect(within(dialog3).getByRole("button", { name: "Noviembre 2026" })).toBeInTheDocument();
+    const applyPeriodBtn = within(dialog3).getByRole("button", { name: "Aplicar período" });
+    expect(applyPeriodBtn).toBeDisabled();
+    const novBtn = within(dialog3).getByRole("button", { name: "Noviembre 2026" });
+    expect(novBtn).toBeInTheDocument();
     expect(within(dialog3).getByRole("button", { name: "Año 2026" })).toBeInTheDocument();
-    fireEvent.click(within(dialog3).getByRole("button", { name: "Noviembre 2026" }));
+    fireEvent.click(novBtn);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(novBtn).toHaveAttribute("aria-pressed", "true");
+    expect(applyPeriodBtn).not.toBeDisabled();
+    fireEvent.click(applyPeriodBtn);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("button", { name: /Período: Nov 26/i })).toHaveTextContent("Nov 26");
 
-    // Selecting Año 2026 displays "2026" in quickbar
+    // Reopening shows active month selected; picking Año 2026 + Aplicar período updates to "2026"
     fireEvent.click(dateBtn);
     const dialog4 = screen.getByRole("dialog");
-    fireEvent.click(within(dialog4).getByRole("button", { name: "Año 2026" }));
+    expect(within(dialog4).getByRole("button", { name: "Noviembre 2026" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    const yearBtn = within(dialog4).getByRole("button", { name: "Año 2026" });
+    fireEvent.click(yearBtn);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(yearBtn).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(dialog4).getByRole("button", { name: "Aplicar período" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("button", { name: /Período: 2026/i })).toHaveTextContent("2026");
 
@@ -414,6 +432,96 @@ describe("Turnos Quickbar Unificada — [📅] [Período] [↑↓ Estado] [Barbe
     const dialog5 = screen.getByRole("dialog");
     fireEvent.keyDown(dialog5, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("clears notification highlight on manual filter changes and scrolls at most once per focus event", () => {
+    vi.useFakeTimers();
+    const origScrollIntoView = HTMLElement.prototype.scrollIntoView;
+    const scrollSpy = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scrollSpy;
+    try {
+      const today = businessDateToday();
+      mocks.appointments = [
+        {
+          id: "apt-focus",
+          barberId: "b-lau",
+          date: today,
+          statusCode: "CONFIRMED",
+          time: "10:00",
+          name: "Cliente Notificado",
+          phone: "+54 9 11 1111-1111",
+          serviceName: "Corte",
+          barber: "Lautaro",
+        },
+        {
+          id: "apt-other",
+          barberId: "b-lau",
+          date: today,
+          statusCode: "COMPLETED",
+          time: "11:00",
+          name: "Cliente Otro",
+          phone: "+54 9 11 2222-2222",
+          serviceName: "Barba",
+          barber: "Lautaro",
+        },
+      ];
+
+      const { container } = render(<V2Appointments />);
+
+      // Simulate navigating from a notification
+      act(() => {
+        window.dispatchEvent(
+          new CustomEvent("kani:focus-appointment", {
+            detail: { appointmentId: "apt-focus", date: today },
+          }),
+        );
+      });
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+
+      const focusedCard = container.querySelector('[data-appointment-id="apt-focus"]');
+      expect(focusedCard).toHaveClass("v2-appointment--highlighted");
+      expect(scrollSpy).toHaveBeenCalledTimes(1);
+
+      // Manual quickbar interaction clears highlight and prevents future auto-scroll
+      const statusBtn = screen.getByRole("button", { name: /Estado: Todos/i });
+      fireEvent.click(statusBtn);
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+      expect(container.querySelector('[data-appointment-id="apt-focus"]')).not.toHaveClass(
+        "v2-appointment--highlighted",
+      );
+      expect(scrollSpy).toHaveBeenCalledTimes(1);
+
+      // Cycling period and coming back must not trigger another scroll
+      const periodBtn = screen.getByRole("button", { name: /Período:/i });
+      fireEvent.click(periodBtn);
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+      expect(scrollSpy).toHaveBeenCalledTimes(1);
+
+      // A brand-new notification click focuses and scrolls once again
+      act(() => {
+        window.dispatchEvent(
+          new CustomEvent("kani:focus-appointment", {
+            detail: { appointmentId: "apt-focus", date: today },
+          }),
+        );
+      });
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
+      expect(container.querySelector('[data-appointment-id="apt-focus"]')).toHaveClass(
+        "v2-appointment--highlighted",
+      );
+      expect(scrollSpy).toHaveBeenCalledTimes(2);
+    } finally {
+      HTMLElement.prototype.scrollIntoView = origScrollIntoView;
+      vi.useRealTimers();
+    }
   });
 
   it("uses compact mobile tab labels (Fecha | Rango | Período) under 640px", () => {
@@ -439,9 +547,13 @@ describe("Turnos Quickbar Unificada — [📅] [Período] [↑↓ Estado] [Barbe
     }
   });
 
-  it("enforces Barberos width, 50/50 BARBER proportion, 3-tab grid, focus-visible-only ring, and invisible native date overlay in v2.css", () => {
+  it("enforces uniform Todos color, compact modal tabs, liquid-glass exclusions, Barberos width, 50/50 BARBER proportion, and invisible native date overlay", () => {
     const v2Css = fs.readFileSync(
       path.resolve(process.cwd(), "src/components/kani/v2/v2.css"),
+      "utf8",
+    );
+    const liquidGlassCss = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/kani/experimental/liquid-glass.css"),
       "utf8",
     );
     expect(v2Css).toContain(
@@ -449,7 +561,12 @@ describe("Turnos Quickbar Unificada — [📅] [Período] [↑↓ Estado] [Barbe
     );
     expect(v2Css).toContain(".v2-turnos-date-tabs");
     expect(v2Css).toContain("grid-template-columns: repeat(3, minmax(0, 1fr));");
+    expect(v2Css).toContain("height: 34px !important;");
+    expect(v2Css).toContain("border: 1px solid rgba(185, 154, 91, 0.55) !important;");
     expect(v2Css).toContain(".v2-turnos-date-dialog *:focus:not(:focus-visible)");
+    expect(v2Css).toContain(
+      '.v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all,\nhtml[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all {\n  background: rgba(255, 255, 255, 0.72) !important;',
+    );
     expect(v2Css).toContain(
       ".v2-turnos-filter-panel .v2-admin-filter-quickbar.is-barber-only .v2-quickbar-period-toggle",
     );
@@ -458,5 +575,6 @@ describe("Turnos Quickbar Unificada — [📅] [Período] [↑↓ Estado] [Barbe
     expect(v2Css).toContain("min-width: 68px !important;");
     expect(v2Css).toContain("min-width: 76px !important;");
     expect(v2Css).toContain("max-width: 88px !important;");
+    expect(liquidGlassCss).toContain(":not(.v2-turnos-date-tab):not(.v2-turnos-date-month-btn)");
   });
 });

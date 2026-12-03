@@ -247,7 +247,12 @@ describe('V2Appointments periods and historical queries', () => {
     fireEvent.click(dateBtn);
     fireEvent.click(screen.getByRole('tab', { name: 'Período' }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Noviembre 2026' }));
+    const novBtn = screen.getByRole('button', { name: 'Noviembre 2026' });
+    fireEvent.click(novBtn);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(novBtn).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar período' }));
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(dateBtn).toHaveClass('is-active');
@@ -255,7 +260,16 @@ describe('V2Appointments periods and historical queries', () => {
     expect(screen.getByRole('button', { name: /Período: Nov 26/i })).toHaveTextContent('Nov 26');
 
     fireEvent.click(dateBtn);
-    fireEvent.click(screen.getByRole('button', { name: 'Año 2026' }));
+    expect(screen.getByRole('button', { name: 'Noviembre 2026' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const yearBtn = screen.getByRole('button', { name: 'Año 2026' });
+    fireEvent.click(yearBtn);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(yearBtn).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar período' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('button', { name: /Período: 2026/i })).toHaveTextContent('2026');
   });

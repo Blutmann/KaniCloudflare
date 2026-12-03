@@ -640,10 +640,16 @@ export function V2Appointments({
   const [draftSingleDate, setDraftSingleDate] = useState(() => initialQuery.date || today);
   const [draftRangeStart, setDraftRangeStart] = useState(() => initialQuery.date || today);
   const [draftRangeEnd, setDraftRangeEnd] = useState(() => addCalendarDays(today, 9));
+  const [draftPeriodSelection, setDraftPeriodSelection] = useState<{
+    start: string;
+    end: string;
+    shortLabel: string;
+  } | null>(null);
   const [highlightedAppointmentId, setHighlightedAppointmentId] = useState<string | null>(
     () => initialQuery.appointmentId,
   );
   const [highlightNonce, setHighlightNonce] = useState(0);
+  const lastScrolledHighlightNonceRef = useRef(-1);
   const [action, setAction] = useState<{
     appointment: RealAppointment;
     mode: "CANCEL" | "CLOSE_PAST";
@@ -752,6 +758,7 @@ export function V2Appointments({
       if (targetDate && /^\d{4}-\d{2}-\d{2}$/.test(targetDate)) {
         setDate(targetDate);
         setPeriod("DATE");
+        setCustomPeriodLabel(null);
       }
       setStatus("ALL");
       if (isStaffOperator(staff.profile.role) && data.barberId !== "ALL") {
@@ -793,9 +800,12 @@ export function V2Appointments({
 
   useEffect(() => {
     if (!highlightedAppointmentId || typeof document === "undefined") return;
+    if (lastScrolledHighlightNonceRef.current === highlightNonce) return;
     const timer = window.setTimeout(() => {
+      if (lastScrolledHighlightNonceRef.current === highlightNonce) return;
       const el = document.querySelector(`[data-appointment-id="${highlightedAppointmentId}"]`) as HTMLElement | null;
       if (el) {
+        lastScrolledHighlightNonceRef.current = highlightNonce;
         el.scrollIntoView?.({ behavior: "smooth", block: "center" });
       }
     }, 60);
@@ -838,8 +848,15 @@ export function V2Appointments({
       });
 
   const rows = sortV2AgendaAppointments(filteredRows, period);
+  const availableMonths = getTurnosAvailableMonths(today);
+  const availableYears = getTurnosAvailableYears(today);
+
+  function clearHighlight() {
+    setHighlightedAppointmentId(null);
+  }
 
   function handlePeriodChange(next: V2AgendaPeriodPreset) {
+    clearHighlight();
     setPeriod(next);
     setCustomPeriodLabel(null);
     if (next === "TODAY") {
@@ -862,6 +879,19 @@ export function V2Appointments({
     setDraftSingleDate(date || today);
     setDraftRangeStart(period === "CUSTOM" ? date : startDate);
     setDraftRangeEnd(period === "CUSTOM" ? customEndDate : endDate);
+    const matchingPeriod =
+      availableMonths.find((m) => m.start === startDate && m.end === endDate) ??
+      availableYears.find((y) => y.start === startDate && y.end === endDate) ??
+      null;
+    setDraftPeriodSelection(
+      matchingPeriod
+        ? {
+            start: matchingPeriod.start,
+            end: matchingPeriod.end,
+            shortLabel: matchingPeriod.shortLabel,
+          }
+        : null,
+    );
     if (
       customPeriodLabel ||
       period === "THIS_MONTH" ||
@@ -879,17 +909,20 @@ export function V2Appointments({
 
   function handleApplySingleDate() {
     if (!draftSingleDate) return;
+    clearHighlight();
     setDate(draftSingleDate);
     setPeriod("DATE");
     setCustomPeriodLabel(null);
     setDateModalOpen(false);
   }
 
-  function handleSelectDynamicPeriod(option: { start: string; end: string; shortLabel: string }) {
-    setDate(option.start);
-    setCustomEndDate(option.end);
+  function handleApplyDynamicPeriod() {
+    if (!draftPeriodSelection) return;
+    clearHighlight();
+    setDate(draftPeriodSelection.start);
+    setCustomEndDate(draftPeriodSelection.end);
     setPeriod("CUSTOM");
-    setCustomPeriodLabel(option.shortLabel);
+    setCustomPeriodLabel(draftPeriodSelection.shortLabel);
     setDateModalOpen(false);
   }
 
@@ -899,6 +932,7 @@ export function V2Appointments({
 
   function handleApplyCustomRange() {
     if (!draftRangeStart || !draftRangeEnd || draftRangeEnd < draftRangeStart) return;
+    clearHighlight();
     setDate(draftRangeStart);
     setCustomEndDate(draftRangeEnd);
     setPeriod("CUSTOM");
@@ -1258,8 +1292,6 @@ export function V2Appointments({
   const isCustomDateActive = !QUICKBAR_PERIOD_CYCLE.includes(period);
   const showBarberToggle = isStaffOperator(staff.profile.role);
   const barberQuickInfo = formatQuickbarBarberCode(data.barberId, staff.barbers);
-  const availableMonths = getTurnosAvailableMonths(today);
-  const availableYears = getTurnosAvailableYears(today);
 
   return (
     <main className="v2-page v2-appointments-page">
@@ -1298,7 +1330,10 @@ export function V2Appointments({
             data-status-value={status}
             aria-label={`Estado: ${quickbarStatusLabel(status)}. Tocar para cambiar`}
             title={`Estado: ${quickbarStatusLabel(status)} (tocar para cambiar)`}
-            onClick={() => setStatus((prev) => nextQuickbarStatus(prev, canViewIncomplete))}
+            onClick={() => {
+              clearHighlight();
+              setStatus((prev) => nextQuickbarStatus(prev, canViewIncomplete));
+            }}
           >
             <ArrowUpDown size={12} className="v2-quickbar-status-icon" aria-hidden="true" />
             <span className="v2-quickbar-status-label">{quickbarStatusLabel(status)}</span>
@@ -1310,7 +1345,10 @@ export function V2Appointments({
               data-barber-id={data.barberId}
               aria-label={`Filtrar por barbero: ${barberQuickInfo.fullName}`}
               title={barberQuickInfo.fullName}
-              onClick={() => data.setBarberId(nextQuickbarBarberId(data.barberId, staff.barbers))}
+              onClick={() => {
+                clearHighlight();
+                data.setBarberId(nextQuickbarBarberId(data.barberId, staff.barbers));
+              }}
             >
               {barberQuickInfo.shortLabel}
             </button>
@@ -1372,9 +1410,6 @@ export function V2Appointments({
               className="v2-turnos-date-panel"
             >
               <div className="v2-turnos-date-section">
-                <label htmlFor="v2-appointments-date" className="v2-turnos-date-section-label">
-                  Día puntual
-                </label>
                 <div className="v2-reschedule-date-trigger">
                   <span className="v2-reschedule-date-display">
                     {draftSingleDate ? formatRescheduleLongDate(draftSingleDate) : "Seleccionar día"}
@@ -1416,7 +1451,6 @@ export function V2Appointments({
               className="v2-turnos-date-panel"
             >
               <div className="v2-turnos-date-section">
-                <span className="v2-turnos-date-section-label">Rango personalizado</span>
                 <div className="v2-turnos-date-range-grid">
                   <div className="v2-turnos-date-range-field">
                     <label htmlFor="v2-appointments-range-start">Fecha desde</label>
@@ -1495,14 +1529,22 @@ export function V2Appointments({
                 <span className="v2-turnos-date-section-label">Meses</span>
                 <div className="v2-turnos-date-months-grid">
                   {availableMonths.map((monthOpt) => {
-                    const isActiveMonth = startDate === monthOpt.start && endDate === monthOpt.end;
+                    const isActiveMonth =
+                      draftPeriodSelection?.start === monthOpt.start &&
+                      draftPeriodSelection?.end === monthOpt.end;
                     return (
                       <button
                         key={monthOpt.key}
                         type="button"
                         className={`v2-turnos-date-month-btn${isActiveMonth ? " is-active" : ""}`}
                         aria-pressed={isActiveMonth}
-                        onClick={() => handleSelectDynamicPeriod(monthOpt)}
+                        onClick={() =>
+                          setDraftPeriodSelection({
+                            start: monthOpt.start,
+                            end: monthOpt.end,
+                            shortLabel: monthOpt.shortLabel,
+                          })
+                        }
                       >
                         {monthOpt.label}
                       </button>
@@ -1514,14 +1556,22 @@ export function V2Appointments({
                 <span className="v2-turnos-date-section-label">Años</span>
                 <div className="v2-turnos-date-years-grid">
                   {availableYears.map((yearOpt) => {
-                    const isActiveYear = startDate === yearOpt.start && endDate === yearOpt.end;
+                    const isActiveYear =
+                      draftPeriodSelection?.start === yearOpt.start &&
+                      draftPeriodSelection?.end === yearOpt.end;
                     return (
                       <button
                         key={yearOpt.year}
                         type="button"
                         className={`v2-turnos-date-month-btn${isActiveYear ? " is-active" : ""}`}
                         aria-pressed={isActiveYear}
-                        onClick={() => handleSelectDynamicPeriod(yearOpt)}
+                        onClick={() =>
+                          setDraftPeriodSelection({
+                            start: yearOpt.start,
+                            end: yearOpt.end,
+                            shortLabel: yearOpt.shortLabel,
+                          })
+                        }
                       >
                         {yearOpt.label}
                       </button>
@@ -1529,6 +1579,14 @@ export function V2Appointments({
                   })}
                 </div>
               </div>
+              <button
+                type="button"
+                className="v2-primary v2-turnos-date-apply-btn"
+                disabled={!draftPeriodSelection}
+                onClick={handleApplyDynamicPeriod}
+              >
+                Aplicar período
+              </button>
             </div>
           )}
         </DialogContent>
@@ -1556,7 +1614,10 @@ export function V2Appointments({
                 <button
                   type="button"
                   className="v2-secondary v2-agenda-empty-action"
-                  onClick={() => setStatus("ALL")}
+                  onClick={() => {
+                    clearHighlight();
+                    setStatus("ALL");
+                  }}
                 >
                   Ver todos los turnos
                 </button>

@@ -8038,14 +8038,14 @@ html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-q
 
 .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all,
 html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all {
-  background: rgba(28, 25, 23, 0.045) !important;
+  background: rgba(255, 255, 255, 0.72) !important;
   border-color: rgba(28, 25, 23, 0.2) !important;
   color: #252323 !important;
 }
 
 html[data-theme="dark"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all,
 html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all {
-  background: rgba(255, 255, 255, 0.07) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
   border-color: rgba(255, 255, 255, 0.22) !important;
   color: #f3f1ed !important;
 }
@@ -8141,7 +8141,7 @@ html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-q
   padding: 4px;
   border-radius: 12px;
   border: 1px solid rgba(28, 25, 23, 0.12);
-  background: rgba(28, 25, 23, 0.055);
+  background: rgba(28, 25, 23, 0.06);
 }
 
 html[data-theme="dark"] .v2-turnos-date-tabs {
@@ -8149,48 +8149,65 @@ html[data-theme="dark"] .v2-turnos-date-tabs {
   background: rgba(255, 255, 255, 0.06);
 }
 
-.v2-turnos-date-tab {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 36px !important;
-  height: 36px !important;
+.v2-turnos-date-tab,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-turnos-date-dialog button.v2-turnos-date-tab {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  max-height: 34px !important;
   padding: 0 6px !important;
   border-radius: 9px !important;
   border: 1px solid transparent !important;
   background: transparent !important;
-  color: color-mix(in srgb, var(--foreground) 72%, transparent);
+  background-color: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  color: color-mix(in srgb, var(--foreground) 70%, transparent) !important;
+  -webkit-text-fill-color: currentColor !important;
   font-size: 12.5px !important;
-  font-weight: 600 !important;
+  font-weight: 500 !important;
   line-height: 1.1 !important;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease !important;
 }
 
-.v2-turnos-date-tab:focus-visible {
+.v2-turnos-date-tab:focus-visible,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-turnos-date-dialog button.v2-turnos-date-tab:focus-visible {
   outline: 2px solid var(--gold) !important;
   outline-offset: 2px !important;
 }
 
-.v2-turnos-date-tab.is-active {
-  background: rgba(255, 255, 255, 0.92) !important;
-  border-color: rgba(28, 25, 23, 0.12) !important;
+.v2-turnos-date-tab.is-active,
+.v2-turnos-date-tab[aria-selected="true"],
+html[data-theme="light"] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-turnos-date-dialog button.v2-turnos-date-tab[aria-selected="true"] {
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  border: 1px solid rgba(185, 154, 91, 0.55) !important;
   color: #1c1917 !important;
-  box-shadow: 0 1px 3px rgba(28, 25, 23, 0.08);
+  font-weight: 600 !important;
+  box-shadow: 0 1px 4px rgba(28, 25, 23, 0.1) !important;
 }
 
-html[data-theme="dark"] .v2-turnos-date-tab.is-active {
-  background: rgba(255, 255, 255, 0.14) !important;
-  border-color: rgba(255, 255, 255, 0.18) !important;
+html[data-theme="dark"] .v2-turnos-date-tab.is-active,
+html[data-theme="dark"] .v2-turnos-date-tab[aria-selected="true"],
+html[data-theme="dark"] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-turnos-date-dialog button.v2-turnos-date-tab[aria-selected="true"] {
+  background: rgba(200, 169, 107, 0.22) !important;
+  background-color: rgba(200, 169, 107, 0.22) !important;
+  border: 1px solid rgba(212, 175, 55, 0.56) !important;
   color: #faf8f5 !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  font-weight: 600 !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28) !important;
 }
 
 .v2-turnos-date-panel {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
+  margin-top: 2px;
 }
 
 .v2-turnos-date-section {
@@ -8222,41 +8239,55 @@ html[data-theme="dark"] .v2-turnos-date-tab.is-active {
   gap: 8px;
 }
 
-.v2-turnos-date-month-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 38px !important;
-  padding: 0 10px;
-  border-radius: 10px;
-  border: 1px solid rgba(28, 25, 23, 0.18);
-  background: rgba(28, 25, 23, 0.04);
-  color: var(--foreground);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+.v2-turnos-date-month-btn,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-turnos-date-dialog button.v2-turnos-date-month-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  padding: 0 10px !important;
+  border-radius: 10px !important;
+  border: 1px solid rgba(28, 25, 23, 0.16) !important;
+  background: rgba(255, 255, 255, 0.65) !important;
+  box-shadow: none !important;
+  color: var(--foreground) !important;
+  -webkit-text-fill-color: currentColor !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease !important;
 }
 
-.v2-turnos-date-month-btn:focus-visible {
+.v2-turnos-date-month-btn:focus-visible,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-turnos-date-dialog button.v2-turnos-date-month-btn:focus-visible {
   outline: 2px solid var(--gold) !important;
   outline-offset: 2px !important;
 }
 
-html[data-theme="dark"] .v2-turnos-date-month-btn {
-  border-color: rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.07);
+html[data-theme="dark"] .v2-turnos-date-month-btn,
+html[data-theme="dark"] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-turnos-date-dialog button.v2-turnos-date-month-btn {
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  background: rgba(255, 255, 255, 0.07) !important;
 }
 
-.v2-turnos-date-month-btn.is-active {
-  background: rgba(200, 169, 107, 0.18);
-  border-color: rgba(180, 146, 82, 0.56);
-  color: #6e521b;
+.v2-turnos-date-month-btn.is-active,
+.v2-turnos-date-month-btn[aria-pressed="true"],
+html[data-theme="light"] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-turnos-date-dialog button.v2-turnos-date-month-btn[aria-pressed="true"] {
+  background: rgba(200, 169, 107, 0.2) !important;
+  border-color: rgba(185, 154, 91, 0.62) !important;
+  color: #5c4314 !important;
+  font-weight: 600 !important;
 }
 
-html[data-theme="dark"] .v2-turnos-date-month-btn.is-active {
-  color: #ebd094;
-  border-color: rgba(212, 175, 55, 0.52);
+html[data-theme="dark"] .v2-turnos-date-month-btn.is-active,
+html[data-theme="dark"] .v2-turnos-date-month-btn[aria-pressed="true"],
+html[data-theme="dark"] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-turnos-date-dialog button.v2-turnos-date-month-btn[aria-pressed="true"] {
+  background: rgba(200, 169, 107, 0.22) !important;
+  border-color: rgba(212, 175, 55, 0.56) !important;
+  color: #f2da9f !important;
+  font-weight: 600 !important;
 }
 
 .v2-turnos-date-range-field {
