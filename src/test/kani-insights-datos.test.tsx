@@ -473,4 +473,124 @@ describe('V2Insights — Datos', () => {
     expect(periodBtn).toHaveTextContent('04 Dic');
     expect((screen.getByLabelText('Período') as HTMLSelectElement).value).toBe('CUSTOM');
   });
+
+  it('normalizes "Seña — Corte de cabello" + "Corte", counts unique appointments in Por fecha de turno with real collected total, shows CONFIRMED pending deposits, and computes discounts/extras only on COMPLETED', () => {
+    mockState.appointments = [
+      {
+        id: 'apt-comp-discount',
+        barberId: 'b-lautaro',
+        barber: 'Lautaro',
+        date: '2026-11-29',
+        time: '10:00',
+        statusCode: 'COMPLETED',
+        servicePrice: 28000,
+      },
+      {
+        id: 'apt-comp-extra',
+        barberId: 'b-gonzalo',
+        barber: 'Gonzalo',
+        date: '2026-11-29',
+        time: '11:00',
+        statusCode: 'COMPLETED',
+        servicePrice: 20000,
+      },
+      {
+        id: 'apt-confirmed-open',
+        barberId: 'b-lautaro',
+        barber: 'Lautaro',
+        date: '2026-11-29',
+        time: '12:00',
+        statusCode: 'CONFIRMED',
+        servicePrice: 28000,
+      },
+    ];
+    mockState.payments = [
+      {
+        id: 'p-dep-1',
+        barberId: 'b-lautaro',
+        barberName: 'Lautaro',
+        serviceName: 'Seña — Corte de cabello' as ServicePayment['serviceName'],
+        paymentMethod: 'Tarjeta — Payway',
+        collectedAmountArs: 5000,
+        servicePriceArs: 28000,
+        finalAmountArs: 28000,
+        onlineDepositAmountArs: 5000,
+        paymentDate: '2026-11-27',
+        appointmentId: 'apt-comp-discount',
+        isDepositMovement: true,
+        serviceOrigin: 'online_deposit',
+      },
+      {
+        id: 'p-bal-1',
+        barberId: 'b-lautaro',
+        barberName: 'Lautaro',
+        serviceName: 'Corte',
+        paymentMethod: 'Efectivo',
+        collectedAmountArs: 18000,
+        servicePriceArs: 28000,
+        finalAmountArs: 23000,
+        onlineDepositAmountArs: 5000,
+        paymentDate: '2026-11-29',
+        appointmentId: 'apt-comp-discount',
+        isDepositMovement: false,
+      },
+      {
+        id: 'p-extra-2',
+        barberId: 'b-gonzalo',
+        barberName: 'Gonzalo',
+        serviceName: 'Barba',
+        paymentMethod: 'Efectivo',
+        collectedAmountArs: 22000,
+        servicePriceArs: 20000,
+        finalAmountArs: 22000,
+        onlineDepositAmountArs: 0,
+        paymentDate: '2026-11-29',
+        appointmentId: 'apt-comp-extra',
+        isDepositMovement: false,
+      },
+      {
+        id: 'p-dep-confirmed',
+        barberId: 'b-lautaro',
+        barberName: 'Lautaro',
+        serviceName: 'Seña — Corte de cabello' as ServicePayment['serviceName'],
+        paymentMethod: 'Tarjeta — Payway',
+        collectedAmountArs: 5000,
+        servicePriceArs: 28000,
+        finalAmountArs: 28000,
+        onlineDepositAmountArs: 5000,
+        paymentDate: '2026-11-29',
+        appointmentId: 'apt-confirmed-open',
+        isDepositMovement: true,
+        serviceOrigin: 'online_deposit',
+      },
+    ];
+
+    render(<V2Insights />);
+
+    // Default: Por fecha de cobro — no "Seña — " prefix shown; Corte unifies all 3 Corte movements
+    expect(screen.queryByText(/Seña —/)).toBeNull();
+    const servicesPanel = screen.getByText('Qué eligen tus clientes').closest('section') as HTMLElement;
+    expect(servicesPanel).toHaveTextContent('Corte');
+    expect(servicesPanel).toHaveTextContent('3 · 75% · $28.000');
+    expect(servicesPanel).toHaveTextContent('Barba');
+    expect(servicesPanel).toHaveTextContent('1 · 25% · $22.000');
+
+    // Pending CONFIRMED deposit note
+    expect(servicesPanel).toHaveTextContent('Señas de turnos sin cerrar (Confirmados): $5.000 (1 turno)');
+
+    // Discounts and extras ONLY on COMPLETED (CONFIRMED deposit does NOT count as -$23.000 discount)
+    expect(servicesPanel).toHaveTextContent(
+      'En turnos completados: -$5.000 en descuentos · +$2.000 en extras/propinas',
+    );
+
+    // Switch to Por fecha de turno: apt-comp-discount (deposit + balance) counts as 1 unique Corte!
+    // Total unique services = 2 Corte (apt-comp-discount $23.000 + apt-confirmed-open $5.000 = $28.000) + 1 Barba ($22.000) = 3
+    fireEvent.change(screen.getByLabelText('Criterio'), { target: { value: 'appointment_date' } });
+    expect(servicesPanel).toHaveTextContent('2 · 67% · $28.000');
+    expect(servicesPanel).toHaveTextContent('1 · 33% · $22.000');
+    expect(servicesPanel).toHaveTextContent('Señas de turnos sin cerrar (Confirmados): $5.000 (1 turno)');
+    expect(servicesPanel).toHaveTextContent(
+      'En turnos completados: -$5.000 en descuentos · +$2.000 en extras/propinas',
+    );
+  });
 });

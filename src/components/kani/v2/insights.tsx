@@ -8,6 +8,9 @@ import {
   changePercent,
   deduplicatePaymentMovements,
   applyPaymentsDateBasis,
+  summarizeInsightsServices,
+  summarizePendingConfirmedDeposits,
+  summarizeCompletedAdjustments,
   type InsightsDateBasis,
 } from "@/lib/kani-v2";
 import { isIncompleteCheckoutAppointment } from "@/lib/kani-appointments";
@@ -17,7 +20,7 @@ import {
   formatLongSpanishDate,
   formatQuickbarBarberCode,
 } from "@/lib/kani-quickbar-format";
-import { money, formatServiceName } from "@/lib/kani-model";
+import { money } from "@/lib/kani-model";
 import { buildInsightSuggestions, formatCountEs } from "@/lib/kani-statistics";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -444,11 +447,20 @@ export function V2Insights() {
 
   const maxCount = Math.max(1, ...points.map((p) => p.count));
 
-  const byService = useMemo(() => {
-    return [...new Set(payments.map((p) => formatServiceName(p.serviceName)))]
-      .map((name) => ({ name, count: payments.filter((p) => formatServiceName(p.serviceName) === name).length }))
-      .sort((a, b) => b.count - a.count);
-  }, [payments]);
+  const byService = useMemo(
+    () => summarizeInsightsServices(payments, dateBasis),
+    [payments, dateBasis],
+  );
+
+  const pendingConfirmedDeposits = useMemo(
+    () => summarizePendingConfirmedDeposits(payments, data.appointments),
+    [payments, data.appointments],
+  );
+
+  const completedAdjustments = useMemo(
+    () => summarizeCompletedAdjustments(payments, data.appointments),
+    [payments, data.appointments],
+  );
 
   const isOperator = isStaffOperator(staff.profile.role);
   const effectiveBarberId = isOperator ? data.barberId : (staff.profile.barber_id ?? "");
@@ -919,27 +931,52 @@ export function V2Insights() {
 
         <section className="v2-panel">
           <h2>Qué eligen tus clientes</h2>
-          <p className="v2-muted">Distribución de servicios registrados</p>
-          {!byService.length && (
+          <p className="v2-muted">
+            {dateBasis === "appointment_date"
+              ? "Servicios únicos y cobro real imputado al día del turno"
+              : "Distribución de servicios registrados"}
+          </p>
+          {!byService.items.length && (
             <Empty>Sin servicios cobrados en este período. Probá cambiar el rango de fechas o revisá Pagos.</Empty>
           )}
-          {byService.map((s) => (
+          {byService.items.map((s) => (
             <div className="v2-distribution" key={s.name}>
               <div>
                 <span>{s.name}</span>
                 <strong>
-                  {s.count} · {summary.count > 0 ? Math.round((s.count / summary.count) * 100) : 0}%
+                  {s.count} · {s.share}% · {money(s.collectedAmountArs)}
                 </strong>
               </div>
               <div className="v2-track">
                 <i
                   style={{
-                    width: `${summary.count > 0 ? (s.count / summary.count) * 100 : 0}%`,
+                    width: `${s.share}%`,
                   }}
                 />
               </div>
             </div>
           ))}
+          {pendingConfirmedDeposits.count > 0 && (
+            <p className="v2-footnote" style={{ marginTop: "12px" }}>
+              Señas de turnos sin cerrar (Confirmados): {money(pendingConfirmedDeposits.amountArs)} (
+              {formatCountEs(pendingConfirmedDeposits.count, "turno", "turnos")})
+            </p>
+          )}
+          {(completedAdjustments.discountsArs > 0 || completedAdjustments.extrasArs > 0) && (
+            <p className="v2-footnote" style={{ marginTop: "6px" }}>
+              En turnos completados:{" "}
+              {[
+                completedAdjustments.discountsArs > 0
+                  ? `-${money(completedAdjustments.discountsArs)} en descuentos`
+                  : null,
+                completedAdjustments.extrasArs > 0
+                  ? `+${money(completedAdjustments.extrasArs)} en extras/propinas`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          )}
         </section>
       </div>
 
