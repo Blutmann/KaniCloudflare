@@ -7551,7 +7551,8 @@ html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active)
 
 /* Input nativo invisible superpuesto: supera opacity:1 !important de liquid-glass-admin.css en Chrome y Safari/WebKit */
 .v2-reschedule-date-native,
-html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-reschedule-dialog input[type="date"].v2-reschedule-date-native {
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-reschedule-dialog input[type="date"].v2-reschedule-date-native,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-turnos-date-dialog input[type="date"].v2-reschedule-date-native {
   position: absolute !important;
   inset: 0 !important;
   width: 100% !important;
@@ -7572,19 +7573,19 @@ html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active)
   appearance: none !important;
 }
 
-html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-reschedule-dialog input[type="date"].v2-reschedule-date-native::-webkit-date-and-time-value,
-html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-reschedule-dialog input[type="date"].v2-reschedule-date-native::-webkit-datetime-edit,
-html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-reschedule-dialog input[type="date"].v2-reschedule-date-native::-webkit-datetime-edit-fields-wrapper,
-html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-reschedule-dialog input[type="date"].v2-reschedule-date-native::-webkit-datetime-edit-text,
-html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-reschedule-dialog input[type="date"].v2-reschedule-date-native::-webkit-datetime-edit-day-field,
-html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-reschedule-dialog input[type="date"].v2-reschedule-date-native::-webkit-datetime-edit-month-field,
-html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-reschedule-dialog input[type="date"].v2-reschedule-date-native::-webkit-datetime-edit-year-field {
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"]:is(.v2-reschedule-dialog, .v2-turnos-date-dialog) input[type="date"].v2-reschedule-date-native::-webkit-date-and-time-value,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"]:is(.v2-reschedule-dialog, .v2-turnos-date-dialog) input[type="date"].v2-reschedule-date-native::-webkit-datetime-edit,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"]:is(.v2-reschedule-dialog, .v2-turnos-date-dialog) input[type="date"].v2-reschedule-date-native::-webkit-datetime-edit-fields-wrapper,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"]:is(.v2-reschedule-dialog, .v2-turnos-date-dialog) input[type="date"].v2-reschedule-date-native::-webkit-datetime-edit-text,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"]:is(.v2-reschedule-dialog, .v2-turnos-date-dialog) input[type="date"].v2-reschedule-date-native::-webkit-datetime-edit-day-field,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"]:is(.v2-reschedule-dialog, .v2-turnos-date-dialog) input[type="date"].v2-reschedule-date-native::-webkit-datetime-edit-month-field,
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"]:is(.v2-reschedule-dialog, .v2-turnos-date-dialog) input[type="date"].v2-reschedule-date-native::-webkit-datetime-edit-year-field {
   opacity: 0 !important;
   color: transparent !important;
   -webkit-text-fill-color: transparent !important;
 }
 
-html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"].v2-reschedule-dialog input[type="date"].v2-reschedule-date-native::-webkit-calendar-picker-indicator {
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [role="dialog"]:is(.v2-reschedule-dialog, .v2-turnos-date-dialog) input[type="date"].v2-reschedule-date-native::-webkit-calendar-picker-indicator {
   position: absolute !important;
   inset: 0 !important;
   width: 100% !important;
@@ -7802,8 +7803,16 @@ html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar
   transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease !important;
 }
 
-.v2-turnos-filter-panel .v2-quickbar-toggle,
-html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-toggle {
+.v2-turnos-filter-panel .v2-quickbar-period-toggle,
+html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-period-toggle {
+  flex: 0 0 auto !important;
+  min-width: 76px !important;
+  max-width: 88px !important;
+  padding: 0 8px !important;
+}
+
+.v2-turnos-filter-panel .v2-quickbar-status-toggle,
+html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle {
   flex: 1 1 0 !important;
   min-width: 0 !important;
   gap: 5px !important;
@@ -7858,12 +7867,11 @@ html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-q
 
 .v2-turnos-filter-panel .v2-quickbar-barber-toggle,
 html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-barber-toggle {
-  flex: 0 0 52px !important;
-  width: 52px !important;
-  min-width: 46px !important;
-  max-width: 52px !important;
-  padding: 0 6px !important;
-  letter-spacing: 0.01em !important;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 62px !important;
+  max-width: 88px !important;
+  padding: 0 10px !important;
   background: rgba(255, 255, 255, 0.72) !important;
   border-color: rgba(28, 25, 23, 0.2) !important;
   color: #252323 !important;
@@ -8068,12 +8076,6 @@ html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-q
     max-width: 38px !important;
     max-height: 38px !important;
   }
-
-  .v2-turnos-filter-panel .v2-quickbar-barber-toggle,
-  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-barber-toggle {
-    flex: 0 0 48px !important;
-    width: 48px !important;
-  }
 }
 
 @media (max-width: 390px) {
@@ -8088,8 +8090,8 @@ html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-q
     font-size: 12px !important;
   }
 
-  .v2-turnos-filter-panel .v2-quickbar-toggle,
-  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-toggle {
+  .v2-turnos-filter-panel .v2-quickbar-status-toggle,
+  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle {
     padding: 0 7px !important;
     gap: 4px !important;
   }
@@ -8105,10 +8107,8 @@ html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-q
 
   .v2-turnos-filter-panel .v2-quickbar-barber-toggle,
   html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-barber-toggle {
-    flex: 0 0 46px !important;
-    width: 46px !important;
-    min-width: 46px !important;
-    padding: 0 4px !important;
+    min-width: 62px !important;
+    padding: 0 8px !important;
   }
 }
 

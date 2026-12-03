@@ -137,33 +137,37 @@ describe("Turnos Quickbar Unificada — [Período] [📅] [↑↓ Estado] [Barbe
     expect(quickbarStatusLabel("INCOMPLETE")).toBe("Incompletos");
     expect(statusLabels.NO_SHOW).toBe("Ausente");
 
-    // Barber cycle All -> Lau -> Gon -> Val -> Fra -> All
-    const bList = mocks.barbers;
+    // Barber cycle Todos -> Lauti -> Gonza -> Valen -> Fran -> Todos (+ 5-char fallback)
+    const bList = [...mocks.barbers, { id: "b-seb", name: "Sebastián" }];
     expect(formatQuickbarBarberCode("ALL", bList)).toEqual({
-      shortLabel: "All",
+      shortLabel: "Todos",
       fullName: "Todos los barberos",
     });
     expect(nextQuickbarBarberId("ALL", bList)).toBe("b-lau");
     expect(formatQuickbarBarberCode("b-lau", bList)).toEqual({
-      shortLabel: "Lau",
+      shortLabel: "Lauti",
       fullName: "Lautaro",
     });
     expect(formatQuickbarBarberCode("b-gon", bList)).toEqual({
-      shortLabel: "Gon",
+      shortLabel: "Gonza",
       fullName: "Gonzalo",
     });
     expect(formatQuickbarBarberCode("b-val", bList)).toEqual({
-      shortLabel: "Val",
+      shortLabel: "Valen",
       fullName: "Valentín",
     });
     expect(formatQuickbarBarberCode("b-fra", bList)).toEqual({
-      shortLabel: "Fra",
+      shortLabel: "Fran",
       fullName: "Franco",
     });
-    expect(nextQuickbarBarberId("b-fra", bList)).toBe("ALL");
+    expect(formatQuickbarBarberCode("b-seb", bList)).toEqual({
+      shortLabel: "Sebas",
+      fullName: "Sebastián",
+    });
+    expect(nextQuickbarBarberId("b-seb", bList)).toBe("ALL");
   });
 
-  it("renders 4 controls for ADMIN & MANAGER (including Incompletos + Barber toggle) and 3 controls for BARBER (no Barber, no Incompletos)", () => {
+  it("renders 4 controls in order [📅] [Período] [↑↓ Estado] [Barbero] for ADMIN & MANAGER and 3 controls [📅] [Período] [↑↓ Estado] for BARBER", () => {
     const today = businessDateToday();
     mocks.appointments = [
       {
@@ -203,7 +207,7 @@ describe("Turnos Quickbar Unificada — [Período] [📅] [↑↓ Estado] [Barbe
       },
     ];
 
-    // 1. ADMIN & MANAGER see 4 controls and no collapsible Filtros drawer
+    // 1. ADMIN & MANAGER see 4 controls in exact order: [📅] [Período] [↑↓ Estado] [Barbero]
     for (const role of ["ADMIN", "MANAGER"] as const) {
       mocks.role = role;
       mocks.staffBarberId = null;
@@ -212,7 +216,12 @@ describe("Turnos Quickbar Unificada — [Período] [📅] [↑↓ Estado] [Barbe
 
       expect(container.querySelector(".v2-admin-filter-collapsible")).toBeNull();
       const quickbar = container.querySelector(".v2-admin-filter-quickbar");
-      expect(quickbar?.querySelectorAll("button")).toHaveLength(4);
+      const buttons = Array.from(quickbar?.querySelectorAll("button") ?? []);
+      expect(buttons).toHaveLength(4);
+      expect(buttons[0]).toHaveClass("v2-quickbar-date-btn");
+      expect(buttons[1]).toHaveClass("v2-quickbar-period-toggle");
+      expect(buttons[2]).toHaveClass("v2-quickbar-status-toggle");
+      expect(buttons[3]).toHaveClass("v2-quickbar-barber-toggle");
 
       // Period toggle has no calendar icon
       const periodBtn = screen.getByRole("button", { name: /Período: Hoy/i });
@@ -223,11 +232,11 @@ describe("Turnos Quickbar Unificada — [Período] [📅] [↑↓ Estado] [Barbe
       const noShowCard = container.querySelector('[data-appointment-id="apt-noshow"]');
       expect(noShowCard?.querySelector(".v2-status-no_show")).toHaveTextContent("Ausente");
 
-      // Barber toggle starts at All and cycles to Lau
+      // Barber toggle starts at Todos and cycles to Lauti
       const barberBtn = screen.getByRole("button", {
         name: "Filtrar por barbero: Todos los barberos",
       });
-      expect(barberBtn).toHaveTextContent("All");
+      expect(barberBtn).toHaveTextContent("Todos");
       expect(barberBtn).toHaveAttribute("title", "Todos los barberos");
       fireEvent.click(barberBtn);
       expect(mocks.setBarberId).toHaveBeenCalledWith("b-lau");
@@ -265,12 +274,16 @@ describe("Turnos Quickbar Unificada — [Período] [📅] [↑↓ Estado] [Barbe
       unmount();
     }
 
-    // 2. BARBER sees exactly 3 controls (no Barber toggle, no Incompletos)
+    // 2. BARBER sees exactly 3 controls in order [📅] [Período] [↑↓ Estado] (no Barber, no Incompletos)
     mocks.role = "BARBER";
     mocks.staffBarberId = "b-lau";
     const { container } = render(<V2Appointments />);
     const barberQuickbar = container.querySelector(".v2-admin-filter-quickbar");
-    expect(barberQuickbar?.querySelectorAll("button")).toHaveLength(3);
+    const barberButtons = Array.from(barberQuickbar?.querySelectorAll("button") ?? []);
+    expect(barberButtons).toHaveLength(3);
+    expect(barberButtons[0]).toHaveClass("v2-quickbar-date-btn");
+    expect(barberButtons[1]).toHaveClass("v2-quickbar-period-toggle");
+    expect(barberButtons[2]).toHaveClass("v2-quickbar-status-toggle");
     expect(screen.queryByRole("button", { name: /Filtrar por barbero/i })).toBeNull();
     expect(screen.queryByText("Cliente Incompleto")).toBeNull();
 
@@ -382,13 +395,19 @@ describe("Turnos Quickbar Unificada — [Período] [📅] [↑↓ Estado] [Barbe
     expect(screen.getByText("Cliente Ya Cobrado")).toBeInTheDocument();
   });
 
-  it("enforces squircle 10px controls, 14px container, badge-identical status colors, 1:1 calendar btn, barber toggle, and desktop visibility in v2.css", () => {
+  it("enforces squircle 10px controls, compact Period width, roomy Barber width, badge-identical tones, and invisible native date overlay in .v2-turnos-date-dialog", () => {
     const v2Css = fs.readFileSync(
       path.resolve(process.cwd(), "src/components/kani/v2/v2.css"),
       "utf8",
     );
     expect(v2Css).toContain("border-radius: 14px !important;");
     expect(v2Css).toContain("border-radius: 10px !important;");
+    expect(v2Css).toContain(
+      '[role="dialog"].v2-turnos-date-dialog input[type="date"].v2-reschedule-date-native',
+    );
+    expect(v2Css).toContain("min-width: 76px !important;");
+    expect(v2Css).toContain("max-width: 88px !important;");
+    expect(v2Css).toContain("min-width: 62px !important;");
     expect(v2Css).toContain(".v2-turnos-filter-panel .v2-quickbar-date-btn");
     expect(v2Css).toContain(".v2-turnos-filter-panel .v2-quickbar-barber-toggle");
     expect(v2Css).toContain(".v2-quickbar-status-toggle.is-confirmed");

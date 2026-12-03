@@ -470,23 +470,37 @@ export function nextQuickbarBarberId(
   return cycle[(idx + 1) % cycle.length] ?? "ALL";
 }
 
+const QUICKBAR_BARBER_NICKNAMES: Record<string, string> = {
+  lautaro: "Lauti",
+  gonzalo: "Gonza",
+  valentin: "Valen",
+  franco: "Fran",
+  francisco: "Fran",
+};
+
 export function formatQuickbarBarberCode(
   currentBarberId: string,
   barbers: Array<{ id: string; name: string }>,
 ): { shortLabel: string; fullName: string } {
   if (!currentBarberId || currentBarberId === "ALL") {
-    return { shortLabel: "All", fullName: "Todos los barberos" };
+    return { shortLabel: "Todos", fullName: "Todos los barberos" };
   }
   const match = barbers.find((b) => b.id === currentBarberId);
   if (!match) {
-    return { shortLabel: "All", fullName: "Todos los barberos" };
+    return { shortLabel: "Todos", fullName: "Todos los barberos" };
   }
   const cleanName = match.name.trim();
-  const letters = Array.from(cleanName).slice(0, 3).join("");
-  const shortLabel = letters
-    ? letters.charAt(0).toUpperCase() + letters.slice(1).toLowerCase()
-    : "All";
-  return { shortLabel, fullName: cleanName };
+  const firstToken = cleanName.split(/\s+/)[0] ?? cleanName;
+  const normalized = firstToken
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  const mapped = QUICKBAR_BARBER_NICKNAMES[normalized];
+  if (mapped) {
+    return { shortLabel: mapped, fullName: cleanName };
+  }
+  const fallback = Array.from(firstToken).slice(0, 5).join("");
+  return { shortLabel: fallback || "Todos", fullName: cleanName };
 }
 
 export function V2Appointments({
@@ -1133,16 +1147,6 @@ export function V2Appointments({
         <div className="v2-admin-filter-quickbar">
           <button
             type="button"
-            className={`v2-quickbar-toggle v2-quickbar-period-toggle ${quickbarPeriodTone(period)}`}
-            data-period-value={period}
-            aria-label={`Período: ${periodQuickLabel}. Tocar para cambiar`}
-            title={`Período: ${periodQuickLabel} (tocar para cambiar)`}
-            onClick={() => handlePeriodChange(nextQuickbarPeriod(period))}
-          >
-            <span className="v2-quickbar-toggle-label">{periodQuickLabel}</span>
-          </button>
-          <button
-            type="button"
             className={`v2-quickbar-date-btn${isCustomDateActive ? " is-active" : ""}`}
             aria-label="Elegir fecha o rango"
             aria-expanded={dateModalOpen}
@@ -1152,6 +1156,16 @@ export function V2Appointments({
           >
             <CalendarDays size={16} aria-hidden="true" />
             {isCustomDateActive && <span className="v2-quickbar-date-dot" aria-hidden="true" />}
+          </button>
+          <button
+            type="button"
+            className={`v2-quickbar-toggle v2-quickbar-period-toggle ${quickbarPeriodTone(period)}`}
+            data-period-value={period}
+            aria-label={`Período: ${periodQuickLabel}. Tocar para cambiar`}
+            title={`Período: ${periodQuickLabel} (tocar para cambiar)`}
+            onClick={() => handlePeriodChange(nextQuickbarPeriod(period))}
+          >
+            <span className="v2-quickbar-toggle-label">{periodQuickLabel}</span>
           </button>
           <button
             type="button"
