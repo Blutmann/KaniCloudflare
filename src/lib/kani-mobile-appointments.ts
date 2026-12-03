@@ -263,6 +263,7 @@ export function filterMobileAppointments(
 
 export type V2AgendaPeriodPreset =
   | 'TODAY'
+  | 'TOMORROW'
   | 'NEXT_5_DAYS'
   | 'THIS_WEEK'
   | 'NEXT_10_DAYS'
@@ -274,6 +275,7 @@ export type V2AgendaPeriodPreset =
 
 export const v2AgendaPeriodOrder: V2AgendaPeriodPreset[] = [
   'TODAY',
+  'TOMORROW',
   'NEXT_5_DAYS',
   'THIS_WEEK',
   'NEXT_10_DAYS',
@@ -357,6 +359,8 @@ export function formatV2AgendaPeriodLabel(
   switch (preset) {
     case 'TODAY':
       return 'Hoy';
+    case 'TOMORROW':
+      return 'Mañana';
     case 'NEXT_5_DAYS':
       return 'Próx. 5 días';
     case 'THIS_WEEK':
@@ -394,6 +398,10 @@ export function dateRangeForV2AgendaPeriod(
   switch (preset) {
     case 'TODAY':
       return { start: today, end: today };
+    case 'TOMORROW': {
+      const tomorrow = addCalendarDays(today, 1);
+      return { start: tomorrow, end: tomorrow };
+    }
     case 'NEXT_5_DAYS':
       return { start: today, end: addCalendarDays(today, 4) };
     case 'THIS_WEEK': {

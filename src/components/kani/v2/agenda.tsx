@@ -3,7 +3,7 @@ import { formatPhoneDisplay, formatPhoneWithCountryAndWhatsApp, getWhatsAppDirec
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
-import { AlertCircle, ArrowLeft, ArrowRight, CalendarDays, Check, ChevronDown, Clock3, Copy, Info, Loader2, Mail, Pencil, Plus, SlidersHorizontal, X } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, ArrowUpDown, CalendarDays, Check, ChevronDown, Clock3, Copy, Info, Loader2, Mail, Pencil, Plus, SlidersHorizontal, X } from "lucide-react";
 import { useAdminStaff } from "@/lib/kani-admin-context";
 import {
   businessDateToday,
@@ -292,6 +292,48 @@ function readInitialV2Period(): V2AgendaPeriodPreset {
   return "NEXT_10_DAYS";
 }
 
+const QUICKBAR_STATUS_CYCLE = ["CONFIRMED", "CANCELLED", "ALL"] as const;
+
+export function nextQuickbarStatus(current: string): string {
+  const idx = QUICKBAR_STATUS_CYCLE.indexOf(
+    current as (typeof QUICKBAR_STATUS_CYCLE)[number],
+  );
+  if (idx === -1) return "CONFIRMED";
+  return QUICKBAR_STATUS_CYCLE[(idx + 1) % QUICKBAR_STATUS_CYCLE.length] ?? "CONFIRMED";
+}
+
+export function quickbarStatusLabel(current: string): string {
+  switch (current) {
+    case "CONFIRMED":
+      return "Confirmados";
+    case "CANCELLED":
+      return "Cancelados";
+    case "ALL":
+      return "Todos";
+    case "COMPLETED":
+      return "Completados";
+    case "NO_SHOW":
+      return "Inasistencias";
+    case "INCOMPLETE":
+      return "Incompletos";
+    default:
+      return "Todos";
+  }
+}
+
+function quickbarStatusTone(current: string): string {
+  switch (current) {
+    case "CONFIRMED":
+      return "is-confirmed";
+    case "CANCELLED":
+      return "is-cancelled";
+    case "ALL":
+      return "is-all";
+    default:
+      return "is-custom";
+  }
+}
+
 export function V2Appointments({
   paymentsTo = "/panel-administracion/pagos",
 }: {
@@ -320,7 +362,7 @@ export function V2Appointments({
     }
   })();
   const [date, setDate] = useState(() => initialQuery.date || today);
-  const [status, setStatus] = useState("ALL");
+  const [status, setStatus] = useState("CONFIRMED");
   const [period, setPeriod] = useState<V2AgendaPeriodPreset>(() =>
     initialQuery.date ? "DATE" : readInitialV2Period(),
   );
@@ -529,6 +571,8 @@ export function V2Appointments({
     setPeriod(next);
     if (next === "TODAY") {
       setDate(today);
+    } else if (next === "TOMORROW") {
+      setDate(addCalendarDays(today, 1));
     }
     if (typeof window !== "undefined") {
       try {
@@ -919,39 +963,46 @@ export function V2Appointments({
               </button>
               <button
                 type="button"
+                className={`v2-quickbar-chip${period === "TOMORROW" ? " is-active" : ""}`}
+                aria-pressed={period === "TOMORROW"}
+                onClick={() => handlePeriodChange("TOMORROW")}
+              >
+                Mañana
+              </button>
+              <button
+                type="button"
                 className={`v2-quickbar-chip${period === "THIS_WEEK" ? " is-active" : ""}`}
                 aria-pressed={period === "THIS_WEEK"}
                 onClick={() => handlePeriodChange("THIS_WEEK")}
               >
                 Semana
               </button>
-              <button
-                type="button"
-                className={`v2-quickbar-chip${period === "NEXT_10_DAYS" ? " is-active" : ""}`}
-                aria-pressed={period === "NEXT_10_DAYS"}
-                onClick={() => handlePeriodChange("NEXT_10_DAYS")}
-              >
-                10 días
-              </button>
             </div>
             <button
               type="button"
-              className={`v2-filter-toggle-btn${showFilters ? " is-open" : ""}`}
+              className={`v2-quickbar-status-toggle ${quickbarStatusTone(status)}`}
+              data-status-value={status}
+              aria-label={`Estado: ${quickbarStatusLabel(status)}. Tocar para cambiar`}
+              title={`Estado: ${quickbarStatusLabel(status)} (tocar para cambiar)`}
+              onClick={() => setStatus((prev) => nextQuickbarStatus(prev))}
+            >
+              <ArrowUpDown size={12} className="v2-quickbar-status-icon" aria-hidden="true" />
+              <span className="v2-quickbar-status-label">{quickbarStatusLabel(status)}</span>
+            </button>
+            <button
+              type="button"
+              className={`v2-filter-toggle-btn v2-filter-toggle-icon-only${showFilters ? " is-open" : ""}`}
+              aria-label="Filtros"
               aria-expanded={showFilters}
+              title="Filtros"
               onClick={() => setShowFilters((prev) => !prev)}
             >
-              <SlidersHorizontal size={13} aria-hidden="true" />
-              <span>Filtros</span>
+              <SlidersHorizontal size={15} aria-hidden="true" />
               {((isStaffOperator(staff.profile.role) && data.barberId !== "ALL") ||
-                status !== "ALL" ||
-                !["TODAY", "THIS_WEEK", "NEXT_10_DAYS"].includes(period)) && (
+                !["TODAY", "TOMORROW", "THIS_WEEK"].includes(period) ||
+                !["CONFIRMED", "CANCELLED", "ALL"].includes(status)) && (
                 <span className="v2-filter-toggle-dot" aria-hidden="true" />
               )}
-              <ChevronDown
-                size={14}
-                className={`v2-filter-toggle-chevron${showFilters ? " is-open" : ""}`}
-                aria-hidden="true"
-              />
             </button>
           </>
         }
@@ -1046,9 +1097,24 @@ export function V2Appointments({
       <div className="v2-agenda">
         {!rows.length && (
           <Empty>
-            {isInvalidRange
-              ? "Revisá el rango seleccionado: la fecha 'Fecha hasta' debe ser igual o posterior a 'Fecha'."
-              : "No hay turnos para esta selección. Podés consultar otro día."}
+            {isInvalidRange ? (
+              "Revisá el rango seleccionado: la fecha 'Fecha hasta' debe ser igual o posterior a 'Fecha'."
+            ) : status === "CONFIRMED" ? (
+              <div className="v2-agenda-empty-confirmed">
+                <p className="v2-agenda-empty-text">
+                  No hay turnos confirmados pendientes para esta selección.
+                </p>
+                <button
+                  type="button"
+                  className="v2-secondary v2-agenda-empty-action"
+                  onClick={() => setStatus("ALL")}
+                >
+                  Ver todos los turnos
+                </button>
+              </div>
+            ) : (
+              "No hay turnos para esta selección. Podés consultar otro día."
+            )}
           </Empty>
         )}
         {rows.map((a, index) => {

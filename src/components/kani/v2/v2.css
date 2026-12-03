@@ -7718,3 +7718,204 @@ html[data-theme="dark"] .v2-reschedule-footer {
   color: var(--muted-foreground);
   line-height: 1.4 !important;
 }
+
+/* ==========================================================================
+   Turnos Quickbar V2: 1 fila mobile (Hoy | Mañana | Semana | Estado | Filtros)
+   ========================================================================== */
+@media (max-width: 767px) {
+  .v2-turnos-filter-panel.is-mobile-collapsed,
+  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel.is-mobile-collapsed {
+    padding: 5px !important;
+  }
+
+  .v2-turnos-filter-panel .v2-admin-filter-quickbar,
+  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-admin-filter-quickbar {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 4px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .v2-turnos-filter-panel .v2-quickbar-chips,
+  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-chips {
+    display: flex !important;
+    align-items: center !important;
+    gap: 2px !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
+
+  .v2-turnos-filter-panel .v2-quickbar-chip,
+  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-chip {
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+    min-height: 36px !important;
+    height: 36px !important;
+    padding: 0 7px !important;
+    border-radius: 9px !important;
+    font-size: 11.5px !important;
+    font-weight: 600 !important;
+    line-height: 1 !important;
+    white-space: nowrap !important;
+  }
+
+  .v2-turnos-filter-panel .v2-quickbar-status-toggle,
+  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 4px !important;
+    flex: 0 0 auto !important;
+    min-height: 36px !important;
+    height: 36px !important;
+    padding: 0 9px !important;
+    border-radius: 999px !important;
+    border: 1px solid rgba(28, 25, 23, 0.22) !important;
+    background: rgba(28, 25, 23, 0.05) !important;
+    color: var(--foreground) !important;
+    font-size: 11.5px !important;
+    font-weight: 600 !important;
+    line-height: 1 !important;
+    white-space: nowrap !important;
+    cursor: pointer !important;
+    transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease !important;
+  }
+
+  .v2-turnos-filter-panel .v2-quickbar-status-toggle:active,
+  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle:active {
+    transform: scale(0.97);
+  }
+
+  .v2-turnos-filter-panel .v2-quickbar-status-toggle:focus-visible,
+  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle:focus-visible {
+    outline: 2px solid var(--gold) !important;
+    outline-offset: 2px !important;
+  }
+
+  .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-confirmed,
+  html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-confirmed {
+    background: rgba(16, 185, 129, 0.12) !important;
+    border-color: rgba(16, 185, 129, 0.42) !important;
+    color: #065f46 !important;
+  }
+
+  html[data-theme="dark"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-confirmed,
+  html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-confirmed {
+    background: rgba(16, 185, 129, 0.16) !important;
+    border-color: rgba(52, 211, 153, 0.42) !important;
+    color: #6ee7b7 !important;
+  }
+
+  .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-cancelled,
+  html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-cancelled {
+    background: rgba(239, 68, 68, 0.1) !important;
+    border-color: rgba(239, 68, 68, 0.36) !important;
+    color: #991b1b !important;
+  }
+
+  html[data-theme="dark"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-cancelled,
+  html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-cancelled {
+    background: rgba(239, 68, 68, 0.16) !important;
+    border-color: rgba(248, 113, 113, 0.4) !important;
+    color: #fca5a5 !important;
+  }
+
+  .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all,
+  html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all {
+    background: rgba(28, 25, 23, 0.05) !important;
+    border-color: rgba(28, 25, 23, 0.22) !important;
+    color: #252323 !important;
+  }
+
+  html[data-theme="dark"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all,
+  html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-all {
+    background: rgba(255, 255, 255, 0.07) !important;
+    border-color: rgba(255, 255, 255, 0.24) !important;
+    color: #f3f1ed !important;
+  }
+
+  .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-custom,
+  html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-custom {
+    background: rgba(185, 154, 91, 0.16) !important;
+    border-color: rgba(154, 123, 62, 0.45) !important;
+    color: #5c461c !important;
+  }
+
+  html[data-theme="dark"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-custom,
+  html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-custom {
+    background: rgba(185, 154, 91, 0.18) !important;
+    border-color: rgba(212, 175, 55, 0.45) !important;
+    color: #e8cfa0 !important;
+  }
+
+  .v2-turnos-filter-panel .v2-quickbar-status-icon {
+    flex: 0 0 auto !important;
+    opacity: 0.85;
+  }
+
+  .v2-turnos-filter-panel .v2-quickbar-status-label {
+    white-space: nowrap !important;
+  }
+
+  .v2-turnos-filter-panel .v2-filter-toggle-btn.v2-filter-toggle-icon-only,
+  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-filter-toggle-btn.v2-filter-toggle-icon-only {
+    position: relative !important;
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    min-height: 36px !important;
+    max-width: 36px !important;
+    max-height: 36px !important;
+    aspect-ratio: 1 / 1 !important;
+    padding: 0 !important;
+    margin-left: 0 !important;
+    border-radius: 10px !important;
+    gap: 0 !important;
+    flex: 0 0 auto !important;
+  }
+
+  .v2-turnos-filter-panel .v2-filter-toggle-btn.v2-filter-toggle-icon-only .v2-filter-toggle-dot,
+  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-filter-toggle-btn.v2-filter-toggle-icon-only .v2-filter-toggle-dot {
+    position: absolute !important;
+    top: 5px !important;
+    right: 5px !important;
+    width: 6px !important;
+    height: 6px !important;
+  }
+}
+
+@media (min-width: 400px) and (max-width: 767px) {
+  .v2-turnos-filter-panel .v2-quickbar-chip,
+  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-chip {
+    padding: 0 9px !important;
+    font-size: 12px !important;
+  }
+
+  .v2-turnos-filter-panel .v2-quickbar-status-toggle,
+  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle {
+    padding: 0 10px !important;
+    font-size: 12px !important;
+  }
+}
+
+.v2-agenda-empty-confirmed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.v2-agenda-empty-text {
+  margin: 0;
+  color: inherit;
+}
+
+.v2-agenda-empty-action {
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 600;
+}

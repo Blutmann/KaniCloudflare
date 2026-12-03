@@ -142,6 +142,7 @@ describe('V2Appointments periods and historical queries', () => {
 
     expect(optionTexts).toEqual([
       formatV2AgendaPeriodLabel('TODAY', today),
+      formatV2AgendaPeriodLabel('TOMORROW', today),
       formatV2AgendaPeriodLabel('NEXT_5_DAYS', today),
       formatV2AgendaPeriodLabel('THIS_WEEK', today),
       formatV2AgendaPeriodLabel('NEXT_10_DAYS', today),
@@ -251,22 +252,27 @@ describe('V2Appointments periods and historical queries', () => {
     expect((screen.getByLabelText('Fecha') as HTMLInputElement).value).toBe(today);
   });
 
-  it('renders mobile quick period chips (Hoy, Semana, 10 días) and collapsible Filtros toggle', () => {
+  it('renders mobile quick period chips (Hoy, Mañana, Semana), status toggle and icon-only Filtros button', () => {
     window.localStorage?.clear();
     const { container } = render(<V2Appointments />);
 
     const hoyChip = screen.getByRole('button', { name: 'Hoy' });
+    const mananaChip = screen.getByRole('button', { name: 'Mañana' });
     const semanaChip = screen.getByRole('button', { name: 'Semana' });
-    const tenDaysChip = screen.getByRole('button', { name: '10 días' });
-    const filtrosBtn = screen.getByRole('button', { name: /Filtros/i });
+    const statusToggle = screen.getByRole('button', { name: /Estado: Confirmados/i });
+    const filtrosBtn = screen.getByRole('button', { name: 'Filtros' });
 
-    expect(tenDaysChip).toHaveAttribute('aria-pressed', 'true');
+    expect(statusToggle).toHaveTextContent('Confirmados');
     expect(filtrosBtn).toHaveAttribute('aria-expanded', 'false');
     expect(container.querySelector('.v2-admin-filter-collapsible')).toHaveClass('is-collapsed');
 
     fireEvent.click(hoyChip);
     expect(hoyChip).toHaveAttribute('aria-pressed', 'true');
     expect((screen.getByLabelText('Período') as HTMLSelectElement).value).toBe('TODAY');
+
+    fireEvent.click(mananaChip);
+    expect(mananaChip).toHaveAttribute('aria-pressed', 'true');
+    expect((screen.getByLabelText('Período') as HTMLSelectElement).value).toBe('TOMORROW');
 
     fireEvent.click(semanaChip);
     expect(semanaChip).toHaveAttribute('aria-pressed', 'true');
