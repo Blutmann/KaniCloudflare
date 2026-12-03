@@ -1,5 +1,5 @@
 import { isStaffOperator } from './kani-permissions';
-import type { RealAppointment } from "./kani-appointments";
+import { isIncompleteCheckoutAppointment, type RealAppointment } from "./kani-appointments";
 import type { ServicePayment } from "./kani-payments";
 import type { AvailabilitySlot } from "./kani-availability";
 import { minutes } from "./kani-model";
@@ -136,15 +136,16 @@ export function clientHistory(
   payments: ServicePayment[],
 ) {
   const history = appointments.filter((a) => a.clientId === clientId);
-  const ids = new Set(history.map((a) => a.id));
+  const realHistory = history.filter((a) => !isIncompleteCheckoutAppointment(a));
+  const ids = new Set(realHistory.map((a) => a.id));
   const linked = payments.filter((p) => p.clientId === clientId || (p.appointmentId && ids.has(p.appointmentId)));
   const paid = linked.filter((p) => !p.isDepositMovement && p.serviceName !== 'Anulado');
   const paidIds = new Set(paid.map(p => p.appointmentId ?? `payment:${p.id}`));
   const visits = new Set([
-    ...history.filter((a) => a.statusCode === "COMPLETED").map((a) => a.id),
+    ...realHistory.filter((a) => a.statusCode === "COMPLETED").map((a) => a.id),
     ...paidIds,
   ]);
-  const dates = [...new Set([...history.filter((a) => visits.has(a.id)).map((a) => a.date), ...paid.filter(p => !p.appointmentId).map(p => p.paymentDate)])].sort();
+  const dates = [...new Set([...realHistory.filter((a) => visits.has(a.id)).map((a) => a.date), ...paid.filter(p => !p.appointmentId).map(p => p.paymentDate)])].sort();
   const lastVisit = dates.at(-1) ?? null;
   const frequency =
     dates.length > 1
@@ -159,7 +160,7 @@ export function clientHistory(
     payments: linked,
     visits: visits.size,
     recordedSpend: paymentSummary(linked).value,
-    cancellations: history.filter((a) => a.statusCode === "CANCELLED").length,
+    cancellations: realHistory.filter((a) => a.statusCode === "CANCELLED").length,
     lastVisit,
     frequency,
   };

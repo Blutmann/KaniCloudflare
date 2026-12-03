@@ -3,6 +3,7 @@ import { useState, useMemo } from "react";
 import { Lightbulb, TrendingUp } from "lucide-react";
 import { useAdminStaff } from "@/lib/kani-admin-context";
 import { scopeV2, paymentSummary, changePercent, deduplicatePaymentMovements } from "@/lib/kani-v2";
+import { isIncompleteCheckoutAppointment } from "@/lib/kani-appointments";
 import { businessDateToday, addCalendarDays } from "@/lib/kani-mobile-appointments";
 import { money, formatServiceName } from "@/lib/kani-model";
 import { buildInsightSuggestions, formatCountEs } from "@/lib/kani-statistics";
@@ -292,7 +293,7 @@ export function V2Insights() {
         staff.profile.role,
         staff.profile.barber_id,
         data.barberId,
-      ).filter((a) => a.date >= start && a.date <= end);
+      ).filter((a) => a.date >= start && a.date <= end && !isIncompleteCheckoutAppointment(a));
 
   const summary = paymentSummary(payments);
   const previousSummary = paymentSummary(previous);

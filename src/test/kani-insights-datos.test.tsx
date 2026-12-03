@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import type { RealAppointment } from '@/lib/kani-appointments';
 
 const mockState = {
   role: 'ADMIN' as 'ADMIN' | 'MANAGER' | 'BARBER',
@@ -52,7 +53,7 @@ const mockState = {
       time: '12:00',
       statusCode: 'CONFIRMED',
     },
-  ],
+  ] as Partial<RealAppointment>[],
 };
 
 vi.mock('@/lib/kani-mobile-appointments', async (importOriginal) => {
@@ -102,11 +103,31 @@ vi.mock('@/components/kani/v2/data', () => ({
 
 import { V2Insights } from '@/components/kani/v2/insights';
 
+const defaultAppointments: Partial<RealAppointment>[] = [
+  {
+    id: 'a-1',
+    barberId: 'b-lautaro',
+    barber: 'Lautaro',
+    date: '2026-11-29',
+    time: '11:00',
+    statusCode: 'CONFIRMED',
+  },
+  {
+    id: 'a-2',
+    barberId: 'b-gonzalo',
+    barber: 'Gonzalo',
+    date: '2026-11-29',
+    time: '12:00',
+    statusCode: 'CONFIRMED',
+  },
+];
+
 describe('V2Insights — Datos', () => {
   beforeEach(() => {
     mockState.role = 'ADMIN';
     mockState.barber_id = null;
     mockState.selectedBarberId = 'ALL';
+    mockState.appointments = [...defaultAppointments];
   });
 
   afterEach(() => {
@@ -144,5 +165,64 @@ describe('V2Insights — Datos', () => {
     expect(select.disabled).toBe(true);
     expect(Array.from(select.options).map((o) => o.text)).toEqual(['Gonzalo']);
     expect(screen.getByText('1 turno en el período')).toBeInTheDocument();
+  });
+
+  it('excludes incomplete checkout attempts from Cancelaciones, % de la agenda, and total appointments while counting real cancellations', () => {
+    mockState.appointments = [
+      ...defaultAppointments,
+      {
+        id: 'a-real-cancel',
+        barberId: 'b-lautaro',
+        barber: 'Lautaro',
+        date: '2026-11-29',
+        time: '13:00',
+        statusCode: 'CANCELLED',
+        depositPaid: true,
+        cancellationReason: 'CLIENT_CANCELLED',
+      },
+      {
+        id: 'a-inc-abandoned',
+        barberId: 'b-lautaro',
+        barber: 'Lautaro',
+        date: '2026-11-29',
+        time: '14:00',
+        statusCode: 'CANCELLED',
+        depositPaid: false,
+        isManual: false,
+        origin: 'ONLINE',
+        cancellationReason: 'HOLD_ABANDONED',
+      },
+      {
+        id: 'a-inc-expired',
+        barberId: 'b-gonzalo',
+        barber: 'Gonzalo',
+        date: '2026-11-29',
+        time: '15:00',
+        statusCode: 'CANCELLED',
+        depositPaid: false,
+        isManual: false,
+        origin: 'ONLINE',
+        cancellationReason: 'PAYMENT_EXPIRED',
+      },
+      {
+        id: 'a-inc-flag',
+        barberId: 'b-gonzalo',
+        barber: 'Gonzalo',
+        date: '2026-11-29',
+        time: '16:00',
+        statusCode: 'CANCELLED',
+        isIncompleteCheckout: true,
+      },
+    ];
+
+    render(<V2Insights />);
+
+    // 2 confirmed + 1 real cancellation = 3 real appointments (3 incomplete excluded)
+    expect(screen.getByText('3 turnos en el período')).toBeInTheDocument();
+
+    const cancellationsCard = screen.getByText('Cancelaciones').closest('article');
+    expect(cancellationsCard).not.toBeNull();
+    expect(cancellationsCard?.querySelector('strong')).toHaveTextContent('1');
+    expect(cancellationsCard).toHaveTextContent('33% de la agenda');
   });
 });
