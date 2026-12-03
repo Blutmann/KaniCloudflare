@@ -583,14 +583,169 @@ describe('V2Insights — Datos', () => {
       'En turnos completados: -$5.000 en descuentos · +$2.000 en extras/propinas',
     );
 
-    // Switch to Por fecha de turno: apt-comp-discount (deposit + balance) counts as 1 unique Corte!
-    // Total unique services = 2 Corte (apt-comp-discount $23.000 + apt-confirmed-open $5.000 = $28.000) + 1 Barba ($22.000) = 3
+    // Switch to Por fecha de turno: production view over COMPLETED appointments only (CONFIRMED excluded from executed rows)
+    // COMPLETED: 1 Corte (list $28.000, paid $23.000 -> -$5.000 discount) + 1 Barba (list $20.000, paid $22.000 -> +$2.000 extra)
     fireEvent.change(screen.getByLabelText('Criterio'), { target: { value: 'appointment_date' } });
-    expect(servicesPanel).toHaveTextContent('2 · 67% · $28.000');
-    expect(servicesPanel).toHaveTextContent('1 · 33% · $22.000');
+    expect(servicesPanel).toHaveTextContent('1 · $28.000');
+    expect(servicesPanel).toHaveTextContent('1 · $20.000');
+    expect(servicesPanel).toHaveTextContent('Descuentos');
+    expect(servicesPanel).toHaveTextContent('-$5.000');
+    expect(servicesPanel).toHaveTextContent('Extras / propinas');
+    expect(servicesPanel).toHaveTextContent('+$2.000');
+    expect(servicesPanel).toHaveTextContent('Total producido');
+    expect(servicesPanel).toHaveTextContent('$45.000');
     expect(servicesPanel).toHaveTextContent('Señas de turnos sin cerrar (Confirmados): $5.000 (1 turno)');
-    expect(servicesPanel).toHaveTextContent(
-      'En turnos completados: -$5.000 en descuentos · +$2.000 en extras/propinas',
-    );
+  });
+
+  it('Por fecha de turno — caso Gonza: 10 cortes de $28.000 (2 a $25.000, 3 con seña previa de $5.000) -> $280.000 / -$6.000 / $274.000 y seña confirmada aparte', () => {
+    const gonzaAppointments: Partial<RealAppointment>[] = [];
+    const gonzaPayments: Partial<ServicePayment>[] = [];
+
+    // 3 completed cortes with prior $5.000 deposit on 2026-12-04 + $23.000 balance on 2026-12-21
+    for (let i = 1; i <= 3; i++) {
+      const aptId = `gonza-dep-${i}`;
+      gonzaAppointments.push({
+        id: aptId,
+        barberId: 'b-gonzalo',
+        barber: 'Gonzalo',
+        date: '2026-12-21',
+        time: `10:0${i}`,
+        statusCode: 'COMPLETED',
+        servicePrice: 28000,
+      });
+      gonzaPayments.push(
+        {
+          id: `p-dep-${i}`,
+          barberId: 'b-gonzalo',
+          barberName: 'Gonzalo',
+          serviceName: 'Seña — Corte de cabello' as ServicePayment['serviceName'],
+          paymentMethod: 'Mercado Pago',
+          collectedAmountArs: 5000,
+          servicePriceArs: 28000,
+          finalAmountArs: 28000,
+          onlineDepositAmountArs: 5000,
+          paymentDate: '2026-12-04',
+          appointmentId: aptId,
+          isDepositMovement: true,
+          serviceOrigin: 'online_deposit',
+        },
+        {
+          id: `p-bal-${i}`,
+          barberId: 'b-gonzalo',
+          barberName: 'Gonzalo',
+          serviceName: 'Corte',
+          paymentMethod: 'Efectivo',
+          collectedAmountArs: 23000,
+          servicePriceArs: 28000,
+          finalAmountArs: 28000,
+          onlineDepositAmountArs: 5000,
+          paymentDate: '2026-12-21',
+          appointmentId: aptId,
+          isDepositMovement: false,
+        },
+      );
+    }
+
+    // 5 completed cortes paid in full ($28.000) on 2026-12-21
+    for (let i = 1; i <= 5; i++) {
+      const aptId = `gonza-full-${i}`;
+      gonzaAppointments.push({
+        id: aptId,
+        barberId: 'b-gonzalo',
+        barber: 'Gonzalo',
+        date: '2026-12-21',
+        time: `11:0${i}`,
+        statusCode: 'COMPLETED',
+        servicePrice: 28000,
+      });
+      gonzaPayments.push({
+        id: `p-full-${i}`,
+        barberId: 'b-gonzalo',
+        barberName: 'Gonzalo',
+        serviceName: 'Corte de cabello',
+        paymentMethod: 'Efectivo',
+        collectedAmountArs: 28000,
+        servicePriceArs: 28000,
+        finalAmountArs: 28000,
+        onlineDepositAmountArs: 0,
+        paymentDate: '2026-12-21',
+        appointmentId: aptId,
+        isDepositMovement: false,
+      });
+    }
+
+    // 2 completed cortes discounted to $25.000 (-$3.000 each -> -$6.000)
+    for (let i = 1; i <= 2; i++) {
+      const aptId = `gonza-disc-${i}`;
+      gonzaAppointments.push({
+        id: aptId,
+        barberId: 'b-gonzalo',
+        barber: 'Gonzalo',
+        date: '2026-12-21',
+        time: `12:0${i}`,
+        statusCode: 'COMPLETED',
+        servicePrice: 28000,
+      });
+      gonzaPayments.push({
+        id: `p-disc-${i}`,
+        barberId: 'b-gonzalo',
+        barberName: 'Gonzalo',
+        serviceName: 'Corte',
+        paymentMethod: 'Transferencia',
+        collectedAmountArs: 25000,
+        servicePriceArs: 28000,
+        finalAmountArs: 25000,
+        onlineDepositAmountArs: 0,
+        paymentDate: '2026-12-21',
+        appointmentId: aptId,
+        isDepositMovement: false,
+      });
+    }
+
+    // 1 open CONFIRMED appointment with $5.000 deposit on 2026-12-21 (kept separate)
+    gonzaAppointments.push({
+      id: 'gonza-open-1',
+      barberId: 'b-gonzalo',
+      barber: 'Gonzalo',
+      date: '2026-12-21',
+      time: '18:00',
+      statusCode: 'CONFIRMED',
+      servicePrice: 28000,
+    });
+    gonzaPayments.push({
+      id: 'p-open-1',
+      barberId: 'b-gonzalo',
+      barberName: 'Gonzalo',
+      serviceName: 'Seña — Corte de cabello' as ServicePayment['serviceName'],
+      paymentMethod: 'Mercado Pago',
+      collectedAmountArs: 5000,
+      servicePriceArs: 28000,
+      finalAmountArs: 28000,
+      onlineDepositAmountArs: 5000,
+      paymentDate: '2026-12-19',
+      appointmentId: 'gonza-open-1',
+      isDepositMovement: true,
+      serviceOrigin: 'online_deposit',
+    });
+
+    mockState.appointments = gonzaAppointments;
+    mockState.payments = gonzaPayments;
+
+    render(<V2Insights />);
+
+    fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'CUSTOM' } });
+    fireEvent.change(screen.getByLabelText('Fecha desde'), { target: { value: '2026-12-21' } });
+    fireEvent.change(screen.getByLabelText('Fecha hasta'), { target: { value: '2026-12-21' } });
+    fireEvent.change(screen.getByLabelText('Criterio'), { target: { value: 'appointment_date' } });
+
+    const servicesPanel = screen.getByText('Qué eligen tus clientes').closest('section') as HTMLElement;
+    expect(servicesPanel).toHaveTextContent('Corte');
+    expect(servicesPanel).toHaveTextContent('10 · $280.000');
+    expect(servicesPanel).toHaveTextContent('Descuentos');
+    expect(servicesPanel).toHaveTextContent('-$6.000');
+    expect(servicesPanel).not.toHaveTextContent('Extras / propinas');
+    expect(servicesPanel).toHaveTextContent('Total producido');
+    expect(servicesPanel).toHaveTextContent('$274.000');
+    expect(servicesPanel).toHaveTextContent('Señas de turnos sin cerrar (Confirmados): $5.000 (1 turno)');
   });
 });

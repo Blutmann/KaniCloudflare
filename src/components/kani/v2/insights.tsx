@@ -9,6 +9,7 @@ import {
   deduplicatePaymentMovements,
   applyPaymentsDateBasis,
   summarizeInsightsServices,
+  summarizeCompletedServicesProduction,
   summarizePendingConfirmedDeposits,
   summarizeCompletedAdjustments,
   type InsightsDateBasis,
@@ -450,6 +451,11 @@ export function V2Insights() {
   const byService = useMemo(
     () => summarizeInsightsServices(payments, dateBasis),
     [payments, dateBasis],
+  );
+
+  const productionByService = useMemo(
+    () => summarizeCompletedServicesProduction(payments, data.appointments),
+    [payments, data.appointments],
   );
 
   const pendingConfirmedDeposits = useMemo(
@@ -933,49 +939,105 @@ export function V2Insights() {
           <h2>Qué eligen tus clientes</h2>
           <p className="v2-muted">
             {dateBasis === "appointment_date"
-              ? "Servicios únicos y cobro real imputado al día del turno"
+              ? "Producción en turnos completados (valor de lista y resultado real)"
               : "Distribución de servicios registrados"}
           </p>
-          {!byService.items.length && (
-            <Empty>Sin servicios cobrados en este período. Probá cambiar el rango de fechas o revisá Pagos.</Empty>
-          )}
-          {byService.items.map((s) => (
-            <div className="v2-distribution" key={s.name}>
-              <div>
-                <span>{s.name}</span>
-                <strong>
-                  {s.count} · {s.share}% · {money(s.collectedAmountArs)}
-                </strong>
-              </div>
-              <div className="v2-track">
-                <i
-                  style={{
-                    width: `${s.share}%`,
-                  }}
-                />
-              </div>
-            </div>
-          ))}
-          {pendingConfirmedDeposits.count > 0 && (
-            <p className="v2-footnote" style={{ marginTop: "12px" }}>
-              Señas de turnos sin cerrar (Confirmados): {money(pendingConfirmedDeposits.amountArs)} (
-              {formatCountEs(pendingConfirmedDeposits.count, "turno", "turnos")})
-            </p>
-          )}
-          {(completedAdjustments.discountsArs > 0 || completedAdjustments.extrasArs > 0) && (
-            <p className="v2-footnote" style={{ marginTop: "6px" }}>
-              En turnos completados:{" "}
-              {[
-                completedAdjustments.discountsArs > 0
-                  ? `-${money(completedAdjustments.discountsArs)} en descuentos`
-                  : null,
-                completedAdjustments.extrasArs > 0
-                  ? `+${money(completedAdjustments.extrasArs)} en extras/propinas`
-                  : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
+          {dateBasis === "appointment_date" ? (
+            <>
+              {!productionByService.items.length ? (
+                <Empty>
+                  Sin turnos completados en este período. Probá cambiar el rango de fechas o revisá Pagos.
+                </Empty>
+              ) : (
+                <>
+                  {productionByService.items.map((s) => (
+                    <div className="v2-distribution" key={s.name}>
+                      <div>
+                        <span>{s.name}</span>
+                        <strong>
+                          {s.count} · {money(s.listValueArs)}
+                        </strong>
+                      </div>
+                      <div className="v2-track">
+                        <i
+                          style={{
+                            width: `${s.share}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                  <div style={{ marginTop: "12px", borderTop: "1px solid var(--v2-line, var(--border))", paddingTop: "8px" }}>
+                    {productionByService.discountsArs > 0 && (
+                      <div className="v2-history-row">
+                        <span>Descuentos</span>
+                        <strong>-{money(productionByService.discountsArs)}</strong>
+                      </div>
+                    )}
+                    {productionByService.extrasArs > 0 && (
+                      <div className="v2-history-row">
+                        <span>Extras / propinas</span>
+                        <strong>+{money(productionByService.extrasArs)}</strong>
+                      </div>
+                    )}
+                    <div className="v2-history-row">
+                      <span>Total producido</span>
+                      <strong>{money(productionByService.producedTotalArs)}</strong>
+                    </div>
+                  </div>
+                </>
+              )}
+              {pendingConfirmedDeposits.count > 0 && (
+                <p className="v2-footnote" style={{ marginTop: "12px" }}>
+                  Señas de turnos sin cerrar (Confirmados): {money(pendingConfirmedDeposits.amountArs)} (
+                  {formatCountEs(pendingConfirmedDeposits.count, "turno", "turnos")})
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              {!byService.items.length && (
+                <Empty>Sin servicios cobrados en este período. Probá cambiar el rango de fechas o revisá Pagos.</Empty>
+              )}
+              {byService.items.map((s) => (
+                <div className="v2-distribution" key={s.name}>
+                  <div>
+                    <span>{s.name}</span>
+                    <strong>
+                      {s.count} · {s.share}% · {money(s.collectedAmountArs)}
+                    </strong>
+                  </div>
+                  <div className="v2-track">
+                    <i
+                      style={{
+                        width: `${s.share}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+              {pendingConfirmedDeposits.count > 0 && (
+                <p className="v2-footnote" style={{ marginTop: "12px" }}>
+                  Señas de turnos sin cerrar (Confirmados): {money(pendingConfirmedDeposits.amountArs)} (
+                  {formatCountEs(pendingConfirmedDeposits.count, "turno", "turnos")})
+                </p>
+              )}
+              {(completedAdjustments.discountsArs > 0 || completedAdjustments.extrasArs > 0) && (
+                <p className="v2-footnote" style={{ marginTop: "6px" }}>
+                  En turnos completados:{" "}
+                  {[
+                    completedAdjustments.discountsArs > 0
+                      ? `-${money(completedAdjustments.discountsArs)} en descuentos`
+                      : null,
+                    completedAdjustments.extrasArs > 0
+                      ? `+${money(completedAdjustments.extrasArs)} en extras/propinas`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              )}
+            </>
           )}
         </section>
       </div>
