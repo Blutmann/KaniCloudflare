@@ -9,6 +9,7 @@ import {
   changePercent,
   slotReserved,
   applyPaymentsDateBasis,
+  countUniqueRealServices,
   PREVIEW_PROJECT,
 } from "./kani-v2";
 import type { RealAppointment } from "./kani-appointments";
@@ -318,5 +319,89 @@ describe("V2 verified financial and client history", () => {
     expect(dec21Summary.value).toBe(28000);
     // Original payment record was not mutated
     expect(depositDec04.paymentDate).toBe("2026-12-04");
+  });
+
+  it("countUniqueRealServices counts unique COMPLETED appointments + non-deposit walk-ins, excluding standalone deposits", () => {
+    const appts: RealAppointment[] = [];
+    const pays: ServicePayment[] = [];
+
+    // 4 COMPLETED with deposit + balance (8 movements)
+    for (let i = 1; i <= 4; i++) {
+      const id = `comp-dep-${i}`;
+      appts.push({ ...appointment, id, date: "2026-11-29", statusCode: "COMPLETED" });
+      pays.push(
+        {
+          ...payment,
+          id: `p-dep-${i}`,
+          appointmentId: id,
+          paymentDate: "2026-11-29",
+          isDepositMovement: true,
+          serviceOrigin: "online_deposit",
+          collectedAmountArs: 5000,
+        } as ServicePayment,
+        {
+          ...payment,
+          id: `p-bal-${i}`,
+          appointmentId: id,
+          paymentDate: "2026-11-29",
+          isDepositMovement: false,
+          collectedAmountArs: 23000,
+        } as ServicePayment,
+      );
+    }
+
+    // 4 COMPLETED paid in full (4 movements)
+    for (let i = 1; i <= 4; i++) {
+      const id = `comp-full-${i}`;
+      appts.push({ ...appointment, id, date: "2026-11-29", statusCode: "COMPLETED" });
+      pays.push({
+        ...payment,
+        id: `p-full-${i}`,
+        appointmentId: id,
+        paymentDate: "2026-11-29",
+        isDepositMovement: false,
+        collectedAmountArs: 28000,
+      } as ServicePayment);
+    }
+
+    // 6 CONFIRMED deposits (6 movements -> 18 total movements)
+    for (let i = 1; i <= 6; i++) {
+      const id = `conf-open-${i}`;
+      appts.push({ ...appointment, id, date: "2026-11-29", statusCode: "CONFIRMED" });
+      pays.push({
+        ...payment,
+        id: `p-conf-${i}`,
+        appointmentId: id,
+        paymentDate: "2026-11-29",
+        isDepositMovement: true,
+        serviceOrigin: "online_deposit",
+        collectedAmountArs: 5000,
+      } as ServicePayment);
+    }
+
+    expect(pays).toHaveLength(18);
+    expect(countUniqueRealServices(pays, appts, { exactDate: "2026-11-29" })).toBe(8);
+
+    // Adding a direct walk-in (no appointmentId) increments to 9; Anulado and NO_SHOW deposits add 0
+    const withExtras = [
+      ...pays,
+      {
+        ...payment,
+        id: "p-walkin",
+        appointmentId: null,
+        paymentDate: "2026-11-29",
+        isDepositMovement: false,
+        serviceName: "Corte",
+      } as ServicePayment,
+      {
+        ...payment,
+        id: "p-voided",
+        appointmentId: null,
+        paymentDate: "2026-11-29",
+        isDepositMovement: false,
+        serviceName: "Anulado",
+      } as ServicePayment,
+    ];
+    expect(countUniqueRealServices(withExtras, appts, { exactDate: "2026-11-29" })).toBe(9);
   });
 });

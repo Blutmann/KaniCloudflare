@@ -418,6 +418,57 @@ export function summarizeCompletedServicesProduction(
   };
 }
 
+export type RealServicesDateFilter =
+  | { start: string; end: string }
+  | { exactDate: string }
+  | { prefix: string };
+
+function matchesDateFilter(date: string, filter?: RealServicesDateFilter): boolean {
+  if (!filter) return true;
+  if ("exactDate" in filter) return date === filter.exactDate;
+  if ("prefix" in filter) return date.startsWith(filter.prefix);
+  return date >= filter.start && date <= filter.end;
+}
+
+/**
+ * Cuenta servicios reales únicos en el período/slice:
+ * - Turnos en estado COMPLETED (agrupados por appointmentId, evitando doble conteo seña + saldo).
+ * - Más pagos directos sin turno vinculado (!appointmentId y !isDepositMovement, excluyendo Anulado).
+ * - Nunca cuenta señas sueltas (isDepositMovement / online_deposit) como servicios realizados.
+ */
+export function countUniqueRealServices(
+  payments: ServicePayment[],
+  appointments: Pick<RealAppointment, "id" | "statusCode" | "date">[],
+  dateFilter?: RealServicesDateFilter,
+): number {
+  const appointmentById = new Map<string, Pick<RealAppointment, "id" | "statusCode" | "date">>();
+  const uniqueServiceKeys = new Set<string>();
+
+  for (const a of appointments) {
+    if (!a.id) continue;
+    appointmentById.set(a.id, a);
+    if (a.statusCode === "COMPLETED" && matchesDateFilter(a.date, dateFilter)) {
+      uniqueServiceKeys.add(`apt:${a.id}`);
+    }
+  }
+
+  for (const p of payments) {
+    if (p.serviceName === "Anulado") continue;
+    const isDeposit = Boolean(p.isDepositMovement || p.serviceOrigin === "online_deposit");
+    if (isDeposit) continue;
+
+    if (p.appointmentId) {
+      const appt = appointmentById.get(p.appointmentId);
+      if (appt && appt.statusCode !== "COMPLETED") continue;
+      uniqueServiceKeys.add(`apt:${p.appointmentId}`);
+    } else {
+      uniqueServiceKeys.add(`pay:${p.id}`);
+    }
+  }
+
+  return uniqueServiceKeys.size;
+}
+
 export function deduplicatePaymentMovements(payments: ServicePayment[]): ServicePayment[] {
   const seen = new Set<string>();
   const result: ServicePayment[] = [];

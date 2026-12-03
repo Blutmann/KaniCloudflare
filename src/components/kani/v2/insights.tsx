@@ -12,6 +12,7 @@ import {
   summarizeCompletedServicesProduction,
   summarizePendingConfirmedDeposits,
   summarizeCompletedAdjustments,
+  countUniqueRealServices,
   type InsightsDateBasis,
 } from "@/lib/kani-v2";
 import { isIncompleteCheckoutAppointment } from "@/lib/kani-appointments";
@@ -392,24 +393,35 @@ export function V2Insights() {
   const payments = isInvalidRange ? [] : allPayments.filter((p) => p.paymentDate >= start && p.paymentDate <= end);
   const previous = isInvalidRange ? [] : allPayments.filter((p) => p.paymentDate >= previousStart && p.paymentDate <= previousEnd);
 
+  const allScopedAppointments = scopeV2(
+    data.appointments,
+    staff.profile.role,
+    staff.profile.barber_id,
+    data.barberId,
+  ).filter((a) => !isIncompleteCheckoutAppointment(a));
+
   const appointments = isInvalidRange
     ? []
-    : scopeV2(
-        data.appointments,
-        staff.profile.role,
-        staff.profile.barber_id,
-        data.barberId,
-      ).filter((a) => a.date >= start && a.date <= end && !isIncompleteCheckoutAppointment(a));
+    : allScopedAppointments.filter((a) => a.date >= start && a.date <= end);
 
   const summary = paymentSummary(payments);
   const previousSummary = paymentSummary(previous);
-  const comparison = changePercent(summary.count, previous.length);
+  const realServicesCount = isInvalidRange
+    ? 0
+    : countUniqueRealServices(payments, allScopedAppointments, { start, end });
+  const previousRealServicesCount = isInvalidRange
+    ? 0
+    : countUniqueRealServices(previous, allScopedAppointments, {
+        start: previousStart,
+        end: previousEnd,
+      });
+  const comparison = changePercent(realServicesCount, previousRealServicesCount);
   const revenueComparison = changePercent(summary.collected, previousSummary.collected);
   const cancelledCount = appointments.filter((a) => a.statusCode === "CANCELLED").length;
   const pendingCount = appointments.filter((a) => a.statusCode === "PENDING").length;
   const suggestions = buildInsightSuggestions({
-    currentServicesCount: summary.count,
-    previousServicesCount: previous.length,
+    currentServicesCount: realServicesCount,
+    previousServicesCount: previousRealServicesCount,
     servicesChangePercent: comparison,
     revenueChangePercent: revenueComparison,
     previousLabel: activeRange.prevLabel,
@@ -425,7 +437,11 @@ export function V2Insights() {
       const targetY = activeRange.year;
       return Array.from({ length: 12 }, (_, m) => {
         const ym = `${targetY}-${String(m + 1).padStart(2, "0")}`;
-        const count = payments.filter((p) => p.paymentDate.startsWith(ym)).length;
+        const count = countUniqueRealServices(
+          payments.filter((p) => p.paymentDate.startsWith(ym)),
+          allScopedAppointments,
+          { prefix: ym },
+        );
         return { date: ym, label: MONTH_SHORT[m], count };
       });
     }
@@ -441,10 +457,14 @@ export function V2Insights() {
       return {
         date: d,
         label: d === today ? "Hoy" : d.slice(8),
-        count: payments.filter((p) => p.paymentDate === d).length,
+        count: countUniqueRealServices(
+          payments.filter((p) => p.paymentDate === d),
+          allScopedAppointments,
+          { exactDate: d },
+        ),
       };
     });
-  }, [activeRange, start, end, payments, today, isInvalidRange]);
+  }, [activeRange, start, end, payments, allScopedAppointments, today, isInvalidRange]);
 
   const maxCount = Math.max(1, ...points.map((p) => p.count));
 
@@ -855,12 +875,25 @@ export function V2Insights() {
       <div className="v2-metrics v2-metrics-four">
         <Metric
           label="Servicios"
-          value={summary.count}
+          value={realServicesCount}
           note={
-            comparison !== null ? (
-              <span className={`v2-trend-badge ${comparison >= 0 ? "positive" : "negative"}`}>
-                {comparison > 0 ? "+" : ""}{comparison}% vs {activeRange.prevLabel}
-              </span>
+            comparison !== null ||
+            (dateBasis === "payment_date" && summary.count !== realServicesCount) ? (
+              <>
+                {comparison !== null && (
+                  <span className={`v2-trend-badge ${comparison >= 0 ? "positive" : "negative"}`}>
+                    {comparison > 0 ? "+" : ""}{comparison}% vs {activeRange.prevLabel}
+                  </span>
+                )}
+                {dateBasis === "payment_date" && summary.count !== realServicesCount && (
+                  <span
+                    className="v2-muted"
+                    style={{ display: "block", marginTop: comparison !== null ? "4px" : undefined }}
+                  >
+                    {formatCountEs(summary.count, "cobro", "cobros")} en caja
+                  </span>
+                )}
+              </>
             ) : null
           }
         />
@@ -879,9 +912,9 @@ export function V2Insights() {
           label="Valor total"
           value={money(summary.value)}
           note={
-            summary.count > 0 ? (
+            realServicesCount > 0 ? (
               <span className="v2-muted">
-                Promedio {money(Math.round(summary.value / summary.count))} por servicio
+                Promedio {money(Math.round(summary.value / realServicesCount))} por servicio
               </span>
             ) : null
           }
@@ -913,8 +946,8 @@ export function V2Insights() {
             <h2>Ritmo de servicios</h2>
             <TrendingUp size={20} />
           </div>
-          <p className="v2-muted">Cobros registrados en el período</p>
-          {!payments.length ? (
+          <p className="v2-muted">Servicios realizados en el período</p>
+          {realServicesCount === 0 && !payments.length ? (
             <Empty>
               Todavía no hay cobros en este período. Cuando registres un cobro en Pagos o se acredite una seña, vas a ver la evolución diaria acá.
             </Empty>
