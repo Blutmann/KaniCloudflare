@@ -1,6 +1,6 @@
 import { isStaffOperator } from "@/lib/kani-permissions";
 import { useState, useMemo } from "react";
-import { Lightbulb, TrendingUp } from "lucide-react";
+import { ArrowUpDown, CalendarDays, Lightbulb, TrendingUp } from "lucide-react";
 import { useAdminStaff } from "@/lib/kani-admin-context";
 import {
   scopeV2,
@@ -12,13 +12,17 @@ import {
 } from "@/lib/kani-v2";
 import { isIncompleteCheckoutAppointment } from "@/lib/kani-appointments";
 import { businessDateToday, addCalendarDays } from "@/lib/kani-mobile-appointments";
+import {
+  formatCompactQuickbarDate,
+  formatLongSpanishDate,
+  formatQuickbarBarberCode,
+} from "@/lib/kani-quickbar-format";
 import { money, formatServiceName } from "@/lib/kani-model";
 import { buildInsightSuggestions, formatCountEs } from "@/lib/kani-statistics";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
   AdminFilterPanel,
   AdminFilterCell,
-  AdminV2FiltersPanel,
-  AdminV2FilterField,
   Empty,
   Metric,
   statusLabels,
@@ -68,6 +72,87 @@ const MONTH_SHORT = [
   "Dic",
 ];
 
+const INSIGHTS_QUICKBAR_PERIOD_CYCLE: readonly InsightsPeriodKey[] = [
+  "HOY",
+  "ULTIMOS_7",
+  "ESTE_MES",
+  "ULTIMOS_30",
+];
+
+const INSIGHTS_MODAL_PERIOD_PRESETS: readonly InsightsPeriodKey[] = [
+  "AYER",
+  "ESTA_SEMANA",
+  "ULTIMOS_14",
+  "MES_ANTERIOR",
+  "ESTE_ANIO",
+  "ANIO_ANTERIOR",
+];
+
+export function nextInsightsQuickbarPeriod(current: InsightsPeriodKey): InsightsPeriodKey {
+  const idx = INSIGHTS_QUICKBAR_PERIOD_CYCLE.indexOf(current);
+  if (idx === -1) return "HOY";
+  return INSIGHTS_QUICKBAR_PERIOD_CYCLE[(idx + 1) % INSIGHTS_QUICKBAR_PERIOD_CYCLE.length];
+}
+
+export function isInsightsQuickbarCyclePeriod(period: InsightsPeriodKey): boolean {
+  return INSIGHTS_QUICKBAR_PERIOD_CYCLE.includes(period);
+}
+
+export function insightsQuickbarPeriodLabel(
+  period: InsightsPeriodKey,
+  customStartDate: string,
+  customEndDate: string,
+  today: string,
+): string {
+  switch (period) {
+    case "HOY":
+      return "Hoy";
+    case "ULTIMOS_7":
+      return "7 días";
+    case "ESTE_MES":
+      return "Este mes";
+    case "ULTIMOS_30":
+      return "30 días";
+    case "AYER":
+      return "Ayer";
+    case "ESTA_SEMANA":
+      return "Semana";
+    case "ULTIMOS_14":
+      return "14 días";
+    case "MES_ANTERIOR":
+      return "Mes ant.";
+    case "ESTE_ANIO":
+      return "Año";
+    case "ANIO_ANTERIOR":
+      return "Año ant.";
+    case "CUSTOM": {
+      const startCompact = formatCompactQuickbarDate(customStartDate, today);
+      if (!customEndDate || customStartDate === customEndDate) {
+        return startCompact;
+      }
+      return `${startCompact}–${formatCompactQuickbarDate(customEndDate, today)}`;
+    }
+  }
+}
+
+export function nextInsightsQuickbarBasis(current: InsightsDateBasis): InsightsDateBasis {
+  return current === "payment_date" ? "appointment_date" : "payment_date";
+}
+
+export function insightsQuickbarBasisLabel(basis: InsightsDateBasis): string {
+  return basis === "appointment_date" ? "Por turno" : "Por cobro";
+}
+
+export function nextInsightsQuickbarBarberId(
+  currentBarberId: string,
+  barbers: Array<{ id: string }>,
+): string {
+  const order = ["ALL", ...barbers.map((b) => b.id)];
+  if (order.length <= 1) return "ALL";
+  const idx = order.indexOf(currentBarberId);
+  return order[(idx + 1) % order.length];
+}
+
 export function V2Insights() {
   const data = useV2();
   const staff = useAdminStaff();
@@ -76,6 +161,11 @@ export function V2Insights() {
   const [dateBasis, setDateBasis] = useState<InsightsDateBasis>("payment_date");
   const [customStartDate, setCustomStartDate] = useState(today);
   const [customEndDate, setCustomEndDate] = useState(today);
+  const [dateModalOpen, setDateModalOpen] = useState(false);
+  const [dateModalTab, setDateModalTab] = useState<"DATE" | "PERIOD">("DATE");
+  const [draftStartDate, setDraftStartDate] = useState(today);
+  const [draftEndDate, setDraftEndDate] = useState(today);
+  const [draftModalPeriod, setDraftModalPeriod] = useState<InsightsPeriodKey>("AYER");
 
   const isInvalidRange = period === "CUSTOM" && customStartDate > customEndDate;
 
@@ -415,10 +505,92 @@ export function V2Insights() {
     });
   }, [payments, summary.collected, selectedBarberName]);
 
+  const isCustomOrModalPeriod = !isInsightsQuickbarCyclePeriod(period);
+  const periodQuickLabel = insightsQuickbarPeriodLabel(period, customStartDate, customEndDate, today);
+  const basisQuickLabel = insightsQuickbarBasisLabel(dateBasis);
+  const barberQuickInfo = formatQuickbarBarberCode(data.barberId, staff.barbers);
+  const isDraftRangeInvalid = Boolean(draftStartDate && draftEndDate && draftStartDate > draftEndDate);
+
+  function openDateModal() {
+    setDraftStartDate(customStartDate || today);
+    setDraftEndDate(customEndDate || today);
+    setDraftModalPeriod(
+      INSIGHTS_MODAL_PERIOD_PRESETS.includes(period) ? period : "AYER",
+    );
+    setDateModalTab(INSIGHTS_MODAL_PERIOD_PRESETS.includes(period) ? "PERIOD" : "DATE");
+    setDateModalOpen(true);
+  }
+
+  function handleApplyModalDate() {
+    if (!draftStartDate || !draftEndDate || draftStartDate > draftEndDate) return;
+    setCustomStartDate(draftStartDate);
+    setCustomEndDate(draftEndDate);
+    setPeriod("CUSTOM");
+    setDateModalOpen(false);
+  }
+
+  function handleApplyModalPeriod() {
+    setPeriod(draftModalPeriod);
+    setDateModalOpen(false);
+  }
+
   return (
     <main className="v2-page v2-insights-page">
       <AdminFilterPanel
         ariaLabel="Filtros de datos"
+        className={`v2-turnos-filter-panel v2-insights-filter-panel${period === "CUSTOM" ? " is-custom-range" : ""}${!isOperator ? " is-barber-only" : ""}`}
+        mobileQuickBarClassName={!isOperator ? "is-barber-only" : undefined}
+        mobileExpanded={false}
+        mobileQuickBar={
+          <>
+            <button
+              type="button"
+              className={`v2-quickbar-date-btn${isCustomOrModalPeriod ? " is-active" : ""}`}
+              aria-label="Elegir fecha o período"
+              title="Elegir fecha o período"
+              aria-haspopup="dialog"
+              aria-expanded={dateModalOpen}
+              onClick={openDateModal}
+            >
+              <CalendarDays size={16} aria-hidden="true" />
+              {isCustomOrModalPeriod && <span className="v2-quickbar-date-dot" aria-hidden="true" />}
+            </button>
+            <button
+              type="button"
+              className={`v2-quickbar-toggle v2-quickbar-period-toggle ${isCustomOrModalPeriod ? "is-custom" : "is-cycle"}`}
+              aria-label={`Período activo: ${periodQuickLabel}. Tocar para cambiar`}
+              title={`Período: ${periodQuickLabel} (tocar para cambiar)`}
+              onClick={() => setPeriod((prev) => nextInsightsQuickbarPeriod(prev))}
+            >
+              <span className="v2-quickbar-toggle-label">{periodQuickLabel}</span>
+            </button>
+            <button
+              type="button"
+              className={`v2-quickbar-toggle v2-quickbar-status-toggle ${dateBasis === "appointment_date" ? "is-completed" : "is-all"}`}
+              data-basis-value={dateBasis}
+              aria-label={`Criterio: ${basisQuickLabel}. Tocar para cambiar`}
+              title={`Criterio: ${basisQuickLabel} (tocar para cambiar)`}
+              onClick={() => setDateBasis((prev) => nextInsightsQuickbarBasis(prev))}
+            >
+              <ArrowUpDown size={12} className="v2-quickbar-status-icon" aria-hidden="true" />
+              <span className="v2-quickbar-status-label">{basisQuickLabel}</span>
+            </button>
+            {isOperator && (
+              <button
+                type="button"
+                className={`v2-quickbar-barber-toggle${data.barberId !== "ALL" ? " is-filtered" : ""}`}
+                data-barber-id={data.barberId}
+                aria-label={`Barbero activo: ${barberQuickInfo.fullName}. Tocar para cambiar`}
+                title={barberQuickInfo.fullName}
+                onClick={() =>
+                  data.setBarberId(nextInsightsQuickbarBarberId(data.barberId, staff.barbers))
+                }
+              >
+                {barberQuickInfo.shortLabel}
+              </button>
+            )}
+          </>
+        }
         footer={
           isInvalidRange ? (
             <p className="v2-range-warning" role="alert" style={{ marginTop: "8px", color: "var(--destructive, #ef4444)" }}>
@@ -503,6 +675,164 @@ export function V2Insights() {
           </>
         )}
       </AdminFilterPanel>
+
+      <Dialog open={dateModalOpen} onOpenChange={setDateModalOpen}>
+        <DialogContent
+          className="v2-dialog v2-turnos-date-dialog v2-insights-date-dialog"
+          transitionMode="container-transform"
+          onOpenAutoFocus={(e) => e.preventDefault()}
+        >
+          <DialogTitle>Elegir fecha o período</DialogTitle>
+          <DialogDescription className="sr-only">
+            Seleccioná un rango de fechas o un período predefinido para Datos.
+          </DialogDescription>
+
+          <div
+            className="v2-turnos-date-tabs is-two-cols"
+            role="tablist"
+            aria-label="Tipo de selección de fecha en datos"
+          >
+            <button
+              type="button"
+              role="tab"
+              id="v2-insights-tab-date"
+              aria-selected={dateModalTab === "DATE"}
+              aria-controls="v2-insights-panel-date"
+              className={`v2-turnos-date-tab${dateModalTab === "DATE" ? " is-active" : ""}`}
+              onClick={() => setDateModalTab("DATE")}
+            >
+              Fecha
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="v2-insights-tab-period"
+              aria-selected={dateModalTab === "PERIOD"}
+              aria-controls="v2-insights-panel-period"
+              className={`v2-turnos-date-tab${dateModalTab === "PERIOD" ? " is-active" : ""}`}
+              onClick={() => setDateModalTab("PERIOD")}
+            >
+              Período
+            </button>
+          </div>
+
+          {dateModalTab === "DATE" && (
+            <div
+              id="v2-insights-panel-date"
+              role="tabpanel"
+              aria-labelledby="v2-insights-tab-date"
+              className="v2-turnos-date-panel"
+            >
+              <div className="v2-turnos-date-section">
+                <label className="v2-turnos-date-label" htmlFor="v2-insights-modal-start">
+                  Desde
+                </label>
+                <div className="v2-reschedule-date-trigger">
+                  <span className="v2-reschedule-date-display">
+                    {draftStartDate ? formatLongSpanishDate(draftStartDate) : "Seleccionar inicio"}
+                  </span>
+                  <CalendarDays size={16} className="v2-reschedule-date-icon" aria-hidden="true" />
+                  <input
+                    id="v2-insights-modal-start"
+                    type="date"
+                    aria-label="Fecha desde (modal)"
+                    className="v2-reschedule-date-native"
+                    value={draftStartDate}
+                    onClick={(e) => {
+                      try {
+                        (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
+                      } catch {
+                        // Fallback al comportamiento nativo
+                      }
+                    }}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setDraftStartDate(next);
+                      if (next && draftEndDate && next > draftEndDate) {
+                        setDraftEndDate(next);
+                      }
+                    }}
+                  />
+                </div>
+              </div>
+              <div className="v2-turnos-date-section">
+                <label className="v2-turnos-date-label" htmlFor="v2-insights-modal-end">
+                  Hasta
+                </label>
+                <div className="v2-reschedule-date-trigger">
+                  <span className="v2-reschedule-date-display">
+                    {draftEndDate ? formatLongSpanishDate(draftEndDate) : "Seleccionar fin"}
+                  </span>
+                  <CalendarDays size={16} className="v2-reschedule-date-icon" aria-hidden="true" />
+                  <input
+                    id="v2-insights-modal-end"
+                    type="date"
+                    aria-label="Fecha hasta (modal)"
+                    className="v2-reschedule-date-native"
+                    value={draftEndDate}
+                    onClick={(e) => {
+                      try {
+                        (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
+                      } catch {
+                        // Fallback al comportamiento nativo
+                      }
+                    }}
+                    onChange={(e) => setDraftEndDate(e.target.value)}
+                  />
+                </div>
+              </div>
+              {isDraftRangeInvalid && (
+                <p className="v2-range-warning" role="alert" style={{ color: "var(--destructive, #ef4444)", fontSize: "12px" }}>
+                  Rango no válido: Fecha desde debe ser menor o igual a Fecha hasta.
+                </p>
+              )}
+              <button
+                type="button"
+                className="v2-primary v2-turnos-date-apply-btn"
+                disabled={!draftStartDate || !draftEndDate || isDraftRangeInvalid}
+                onClick={handleApplyModalDate}
+              >
+                Aplicar fecha
+              </button>
+            </div>
+          )}
+
+          {dateModalTab === "PERIOD" && (
+            <div
+              id="v2-insights-panel-period"
+              role="tabpanel"
+              aria-labelledby="v2-insights-tab-period"
+              className="v2-turnos-date-panel"
+            >
+              <div className="v2-turnos-date-section">
+                <div className="v2-turnos-date-months-grid">
+                  {INSIGHTS_MODAL_PERIOD_PRESETS.map((preset) => {
+                    const isActivePreset = draftModalPeriod === preset;
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        className={`v2-turnos-date-month-btn${isActivePreset ? " is-active" : ""}`}
+                        aria-pressed={isActivePreset}
+                        onClick={() => setDraftModalPeriod(preset)}
+                      >
+                        {periodConfig[preset].label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="v2-primary v2-turnos-date-apply-btn"
+                onClick={handleApplyModalPeriod}
+              >
+                Aplicar período
+              </button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <div className="v2-metrics v2-metrics-four">
         <Metric

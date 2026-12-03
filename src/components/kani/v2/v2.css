@@ -8065,6 +8065,20 @@ html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-q
     grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
   }
 
+  .v2-insights-filter-panel .v2-admin-filter-grid,
+  .v2-insights-filter-panel.is-barber-only .v2-admin-filter-grid,
+  html[data-theme] body[data-lg-admin="true"] .v2-insights-filter-panel .v2-admin-filter-grid,
+  html[data-theme] body[data-lg-admin="true"] .v2-insights-filter-panel.is-barber-only .v2-admin-filter-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+
+  .v2-insights-filter-panel.is-custom-range .v2-admin-filter-grid,
+  .v2-insights-filter-panel.is-barber-only.is-custom-range .v2-admin-filter-grid,
+  html[data-theme] body[data-lg-admin="true"] .v2-insights-filter-panel.is-custom-range .v2-admin-filter-grid,
+  html[data-theme] body[data-lg-admin="true"] .v2-insights-filter-panel.is-barber-only.is-custom-range .v2-admin-filter-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  }
+
   [role="dialog"].v2-turnos-date-dialog {
     display: none !important;
   }
