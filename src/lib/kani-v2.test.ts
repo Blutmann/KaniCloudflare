@@ -8,6 +8,7 @@ import {
   clientHistory,
   changePercent,
   slotReserved,
+  applyPaymentsDateBasis,
   PREVIEW_PROJECT,
 } from "./kani-v2";
 import type { RealAppointment } from "./kani-appointments";
@@ -239,5 +240,83 @@ describe("V2 verified financial and client history", () => {
     expect(
       slotReserved({ ...slot, start_time: "10:45" }, [{ ...appointment, statusCode: "CONFIRMED" }]),
     ).toBe(false);
+  });
+
+  it("imputes linked deposit and balance payments to appointment date under appointment_date basis without mutating originals", () => {
+    const apptDec21 = {
+      ...appointment,
+      id: "apt-dec-21",
+      date: "2026-12-21",
+    } as RealAppointment;
+    const depositDec04 = {
+      id: "p-dep",
+      appointmentId: "apt-dec-21",
+      barberId: "b1",
+      paymentDate: "2026-12-04",
+      isDepositMovement: true,
+      serviceOrigin: "online_deposit",
+      collectedAmountArs: 5000,
+      finalAmountArs: 28000,
+      onlineDepositAmountArs: 5000,
+    } as ServicePayment;
+    const balanceDec21 = {
+      id: "p-bal",
+      appointmentId: "apt-dec-21",
+      barberId: "b1",
+      paymentDate: "2026-12-21",
+      isDepositMovement: false,
+      collectedAmountArs: 23000,
+      finalAmountArs: 28000,
+      onlineDepositAmountArs: 5000,
+    } as ServicePayment;
+    const walkInDec04 = {
+      id: "p-walkin",
+      appointmentId: null,
+      barberId: "b1",
+      paymentDate: "2026-12-04",
+      isDepositMovement: false,
+      collectedAmountArs: 12000,
+      finalAmountArs: 12000,
+      onlineDepositAmountArs: 0,
+    } as ServicePayment;
+    const orphanDec04 = {
+      id: "p-orphan",
+      appointmentId: "missing-apt",
+      barberId: "b1",
+      paymentDate: "2026-12-04",
+      isDepositMovement: false,
+      collectedAmountArs: 7000,
+      finalAmountArs: 7000,
+      onlineDepositAmountArs: 0,
+    } as ServicePayment;
+
+    const byPaymentDate = applyPaymentsDateBasis(
+      [depositDec04, balanceDec21, walkInDec04, orphanDec04],
+      [apptDec21],
+      "payment_date",
+    );
+    expect(
+      paymentSummary(byPaymentDate.filter((p) => p.paymentDate === "2026-12-04")).collected,
+    ).toBe(24000);
+    expect(
+      paymentSummary(byPaymentDate.filter((p) => p.paymentDate === "2026-12-21")).collected,
+    ).toBe(23000);
+
+    const byAppointmentDate = applyPaymentsDateBasis(
+      [depositDec04, balanceDec21, walkInDec04, orphanDec04],
+      [apptDec21],
+      "appointment_date",
+    );
+    // Deposit moved to 2026-12-21; walk-in and orphan remain on 2026-12-04
+    expect(
+      paymentSummary(byAppointmentDate.filter((p) => p.paymentDate === "2026-12-04")).collected,
+    ).toBe(19000);
+    const dec21Summary = paymentSummary(
+      byAppointmentDate.filter((p) => p.paymentDate === "2026-12-21"),
+    );
+    expect(dec21Summary.collected).toBe(28000);
+    expect(dec21Summary.value).toBe(28000);
+    // Original payment record was not mutated
+    expect(depositDec04.paymentDate).toBe("2026-12-04");
   });
 });

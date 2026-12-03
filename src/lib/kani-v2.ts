@@ -76,6 +76,40 @@ export function slotReserved(slot: AvailabilitySlot, appointments: RealAppointme
   );
 }
 
+export type InsightsDateBasis = "payment_date" | "appointment_date";
+
+export function resolvePaymentEffectiveDate(
+  payment: Pick<ServicePayment, "paymentDate" | "appointmentId">,
+  appointmentDateById: ReadonlyMap<string, string>,
+  basis: InsightsDateBasis,
+): string {
+  if (basis === "appointment_date" && payment.appointmentId) {
+    const appointmentDate = appointmentDateById.get(payment.appointmentId);
+    if (appointmentDate) return appointmentDate;
+  }
+  return payment.paymentDate;
+}
+
+export function applyPaymentsDateBasis(
+  payments: ServicePayment[],
+  appointments: Pick<RealAppointment, "id" | "date">[],
+  basis: InsightsDateBasis,
+): ServicePayment[] {
+  if (basis === "payment_date") return payments;
+  const appointmentDateById = new Map<string, string>();
+  for (const appointment of appointments) {
+    if (appointment.id && appointment.date) {
+      appointmentDateById.set(appointment.id, appointment.date);
+    }
+  }
+  return payments.map((payment) => {
+    const effectiveDate = resolvePaymentEffectiveDate(payment, appointmentDateById, basis);
+    return effectiveDate === payment.paymentDate
+      ? payment
+      : { ...payment, paymentDate: effectiveDate };
+  });
+}
+
 export function deduplicatePaymentMovements(payments: ServicePayment[]): ServicePayment[] {
   const seen = new Set<string>();
   const result: ServicePayment[] = [];
