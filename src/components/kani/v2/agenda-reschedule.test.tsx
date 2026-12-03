@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { render, screen, fireEvent, cleanup, within, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addCalendarDays, businessDateToday } from "@/lib/kani-mobile-appointments";
 
 type MockAppointment = {
@@ -99,6 +99,10 @@ function nextWeekdayAfter(baseDate: string, days = 2): string {
   }
   return candidate;
 }
+
+beforeEach(() => {
+  window.localStorage?.setItem("kani_admin_turnos_period_v1", "NEXT_10_DAYS");
+});
 
 afterEach(() => {
   cleanup();
@@ -213,8 +217,9 @@ describe("V2Appointments — Reschedule modals & in-place flow", () => {
     render(<V2Appointments />);
 
     // Open filters to navigate to yesterday
-    const dateInput = screen.getByLabelText("Fecha");
-    fireEvent.change(dateInput, { target: { value: yesterday } });
+    fireEvent.click(screen.getByRole("button", { name: "Elegir fecha o rango" }));
+    fireEvent.change(screen.getByLabelText("Día puntual"), { target: { value: yesterday } });
+    fireEvent.click(screen.getByRole("button", { name: "Ver este día" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Cancelar turno" }));
     const dialog = screen.getByRole("dialog");
@@ -224,7 +229,7 @@ describe("V2Appointments — Reschedule modals & in-place flow", () => {
     ).toBeInTheDocument();
     expect(within(dialog).getByText("¿Qué querés hacer con este turno?")).toBeInTheDocument();
 
-    const noShowBtn = within(dialog).getByRole("button", { name: "Marcar inasistencia" });
+    const noShowBtn = within(dialog).getByRole("button", { name: "Marcar ausente" });
     const rescheduleBtn = within(dialog).getByRole("button", { name: "Reprogramar turno" });
     const cancelBtn = within(dialog).getByRole("button", { name: "Cancelar turno" });
     expect(noShowBtn).toBeInTheDocument();
@@ -326,7 +331,7 @@ describe("V2Appointments — Reschedule modals & in-place flow", () => {
     });
   });
 
-  it('uses compact mobile labels ("No asistió" / "Reprogramar") in Cerrar turno pasado modal under 640px', () => {
+  it('uses unified "Marcar ausente" / "Reprogramar" labels in Cerrar turno pasado modal under 640px', () => {
     const originalMatchMedia = window.matchMedia;
     window.matchMedia = vi.fn().mockImplementation((query: string) => ({
       matches: query === "(max-width: 639px)",
@@ -352,7 +357,9 @@ describe("V2Appointments — Reschedule modals & in-place flow", () => {
       ];
 
       render(<V2Appointments />);
-      fireEvent.change(screen.getByLabelText("Fecha"), { target: { value: yesterday } });
+      fireEvent.click(screen.getByRole("button", { name: "Elegir fecha o rango" }));
+      fireEvent.change(screen.getByLabelText("Día puntual"), { target: { value: yesterday } });
+      fireEvent.click(screen.getByRole("button", { name: "Ver este día" }));
       fireEvent.click(screen.getByRole("button", { name: "Cancelar turno" }));
 
       const dialog = screen.getByRole("dialog");
@@ -360,7 +367,7 @@ describe("V2Appointments — Reschedule modals & in-place flow", () => {
         within(dialog).getByRole("heading", { name: "Cerrar turno pasado" }),
       ).toBeInTheDocument();
       expect(within(dialog).getByText("¿Qué querés hacer con este turno?")).toBeInTheDocument();
-      expect(within(dialog).getByRole("button", { name: "No asistió" })).toBeInTheDocument();
+      expect(within(dialog).getByRole("button", { name: "Marcar ausente" })).toBeInTheDocument();
       expect(within(dialog).getByRole("button", { name: "Reprogramar" })).toBeInTheDocument();
       expect(within(dialog).getByRole("button", { name: "Cancelar turno" })).toBeInTheDocument();
     } finally {
@@ -397,7 +404,9 @@ describe("V2Appointments — Reschedule modals & in-place flow", () => {
     mocks.readAvailabilityStartsForRange.mockResolvedValue(manySlots);
 
     render(<V2Appointments />);
-    fireEvent.change(screen.getByLabelText("Fecha"), { target: { value: futureDate } });
+    fireEvent.click(screen.getByRole("button", { name: "Elegir fecha o rango" }));
+    fireEvent.change(screen.getByLabelText("Día puntual"), { target: { value: futureDate } });
+    fireEvent.click(screen.getByRole("button", { name: "Ver este día" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancelar turno" }));
 
     const dialog = screen.getByRole("dialog");
@@ -494,7 +503,9 @@ describe("V2Appointments — Reschedule modals & in-place flow", () => {
     );
 
     render(<V2Appointments />);
-    fireEvent.change(screen.getByLabelText("Fecha"), { target: { value: futureDate } });
+    fireEvent.click(screen.getByRole("button", { name: "Elegir fecha o rango" }));
+    fireEvent.change(screen.getByLabelText("Día puntual"), { target: { value: futureDate } });
+    fireEvent.click(screen.getByRole("button", { name: "Ver este día" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancelar turno" }));
     const dialog = screen.getByRole("dialog");
 

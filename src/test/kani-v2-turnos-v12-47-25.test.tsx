@@ -185,10 +185,10 @@ describe('V12.47.25 — UI /admin/turnos (V2Appointments)', () => {
     expect(cancelIdx).toBe(1);
   });
 
-  it('inicia en Próximos 10 días y respeta preferencia guardada en localStorage', () => {
+  it('inicia en Hoy y respeta preferencia guardada en localStorage', () => {
     const { unmount } = render(<V2Appointments />);
     const select1 = screen.getByLabelText('Período') as HTMLSelectElement;
-    expect(select1.value).toBe('NEXT_10_DAYS');
+    expect(select1.value).toBe('TODAY');
 
     fireEvent.change(select1, { target: { value: 'THIS_MONTH' } });
     unmount();
@@ -223,7 +223,7 @@ describe('V12.47.25 — UI /admin/turnos (V2Appointments)', () => {
     expect((screen.getByLabelText('Fecha hasta') as HTMLInputElement).value).toBe(tomorrow);
   });
 
-  it('expone los 4 estados reales en el selector de Estado (Todos, Confirmado, Completado, Inasistencia, Cancelado)', () => {
+  it('expone los estados reales unificados en plural en el selector de Estado (Todos, Confirmados, Completados, Ausentes, Cancelados)', () => {
     const today = businessDateToday();
     testState.appointments = [
       {
@@ -242,9 +242,17 @@ describe('V12.47.25 — UI /admin/turnos (V2Appointments)', () => {
     render(<V2Appointments />);
     const statusSelect = screen.getByLabelText('Estado') as HTMLSelectElement;
     const optionTexts = Array.from(statusSelect.options).map((o) => o.text);
-    expect(optionTexts).toEqual(['Todos', 'Confirmado', 'Completado', 'Inasistencia', 'Cancelado']);
+    expect(optionTexts).toEqual([
+      'Todos',
+      'Confirmados',
+      'Completados',
+      'Ausentes',
+      'Cancelados',
+      'Incompletos',
+    ]);
 
     // Registro completado muestra su badge unificado en Todos
+    fireEvent.change(statusSelect, { target: { value: 'ALL' } });
     expect(document.querySelector('.v2-status-completed')).toHaveTextContent('Completado');
   });
 
@@ -438,6 +446,7 @@ describe('V12.47.25 — UI /admin/turnos (V2Appointments)', () => {
       });
 
       const { container } = render(<V2Appointments />);
+      fireEvent.change(screen.getByLabelText('Estado'), { target: { value: 'ALL' } });
 
       // Encabezados de día en vista multi-día (NEXT_10_DAYS) y horario 10:00 hs + duración
       const dayHeaders = container.querySelectorAll('.v2-mobile-day-header');

@@ -269,16 +269,20 @@ describe("Agenda Desktop V2 (agenda.tsx): Incompleto vs Cancelado, contacto ADMI
     expect(cancelledCard).not.toBeNull();
     expect(cancelledCard.querySelector(".v2-status-cancelled")).toHaveTextContent("Cancelado");
 
-    // Filtro Cancelado excluye Incompletos
-    const statusSelect = screen.getByLabelText("Estado") as HTMLSelectElement;
-    expect(within(statusSelect).getByRole("option", { name: "Incompletos" })).toBeInTheDocument();
-    fireEvent.change(statusSelect, { target: { value: "CANCELLED" } });
+    // Filtro Cancelados excluye Incompletos (ciclando vía conmutador Estado: Todos -> Confirmados -> Cancelados)
+    const statusToggle = screen.getByRole("button", { name: /Estado: Todos/i });
+    fireEvent.click(statusToggle); // Confirmados
+    fireEvent.click(statusToggle); // Cancelados
+    expect(statusToggle).toHaveTextContent("Cancelados");
     expect(document.querySelector('[data-appointment-id="apt-cancelled"]')).not.toBeNull();
     expect(document.querySelector('[data-appointment-id="apt-abandoned"]')).toBeNull();
     expect(document.querySelector('[data-appointment-id="apt-expired"]')).toBeNull();
 
-    // Filtro Incompletos muestra solo incompletos
-    fireEvent.change(statusSelect, { target: { value: "INCOMPLETE" } });
+    // Filtro Incompletos muestra solo incompletos (Cancelados -> Completados -> Ausentes -> Incompletos)
+    fireEvent.click(statusToggle); // Completados
+    fireEvent.click(statusToggle); // Ausentes
+    fireEvent.click(statusToggle); // Incompletos
+    expect(statusToggle).toHaveTextContent("Incompletos");
     expect(document.querySelector('[data-appointment-id="apt-abandoned"]')).not.toBeNull();
     expect(document.querySelector('[data-appointment-id="apt-expired"]')).not.toBeNull();
     expect(document.querySelector('[data-appointment-id="apt-cancelled"]')).toBeNull();
@@ -326,7 +330,7 @@ describe("Agenda Desktop V2 (agenda.tsx): Incompleto vs Cancelado, contacto ADMI
     expect(within(card).getByText("Sin notificaciones: no llegó a reservar")).toBeInTheDocument();
   });
 
-  it("BARBER y MANAGER no ven registros Incompleto ni la opción Incompletos en V2Appointments ni V2Home", () => {
+  it("BARBER no ve registros Incompleto ni el estado Incompletos en V2Appointments, mientras MANAGER y ADMIN sí", () => {
     const today = businessDateToday();
     const incompleteApt = makeAppointment({
       id: "apt-inc-hidden",
@@ -346,26 +350,37 @@ describe("Agenda Desktop V2 (agenda.tsx): Incompleto vs Cancelado, contacto ADMI
       depositPaid: true,
     });
 
-    for (const roleCase of [
-      { role: "BARBER" as const, barberId: "barber-1" },
-      { role: "MANAGER" as const, barberId: null },
-    ]) {
-      mocks.role = roleCase.role;
-      mocks.barberId = roleCase.barberId;
-      mocks.appointments = [incompleteApt, confirmedApt];
+    // BARBER: oculta Incompletos y el ciclo vuelve a Todos después de Ausentes
+    mocks.role = "BARBER";
+    mocks.barberId = "barber-1";
+    mocks.appointments = [incompleteApt, confirmedApt];
 
-      const { unmount } = render(<V2Appointments />);
-      expect(document.querySelector('[data-appointment-id="apt-conf-visible"]')).not.toBeNull();
-      expect(document.querySelector('[data-appointment-id="apt-inc-hidden"]')).toBeNull();
-      const statusSelect = screen.getByLabelText("Estado") as HTMLSelectElement;
-      expect(within(statusSelect).queryByRole("option", { name: "Incompletos" })).toBeNull();
-      unmount();
-
-      const homeRender = render(<V2Home />);
-      const turnosMetric = screen.getByText("Turnos").closest("article");
-      expect(turnosMetric).toHaveTextContent("1");
-      homeRender.unmount();
+    const barberRender = render(<V2Appointments />);
+    expect(document.querySelector('[data-appointment-id="apt-conf-visible"]')).not.toBeNull();
+    expect(document.querySelector('[data-appointment-id="apt-inc-hidden"]')).toBeNull();
+    const barberStatusBtn = screen.getByRole("button", { name: /Estado: Todos/i });
+    const seenBarberLabels: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      seenBarberLabels.push(barberStatusBtn.textContent?.trim() ?? "");
+      fireEvent.click(barberStatusBtn);
     }
+    expect(seenBarberLabels).not.toContain("Incompletos");
+    barberRender.unmount();
+
+    // MANAGER: ve Incompletos en V2Appointments
+    mocks.role = "MANAGER";
+    mocks.barberId = null;
+    mocks.appointments = [incompleteApt, confirmedApt];
+
+    const managerRender = render(<V2Appointments />);
+    expect(document.querySelector('[data-appointment-id="apt-conf-visible"]')).not.toBeNull();
+    expect(document.querySelector('[data-appointment-id="apt-inc-hidden"]')).not.toBeNull();
+    managerRender.unmount();
+
+    const homeRender = render(<V2Home />);
+    const turnosMetric = screen.getByText("Turnos").closest("article");
+    expect(turnosMetric).toHaveTextContent("1");
+    homeRender.unmount();
   });
 
   it("V2Home excluye intentos incompletos del contador Turnos del día para ADMIN", () => {
@@ -599,8 +614,7 @@ describe("notificaciones dentro de Turnos y detalle de intento en Incompletos", 
     render(<V2Appointments />);
 
     // Cambiar filtro de estado a CONFIRMED para simular que el turno destino estaría oculto
-    const statusSelect = screen.getByLabelText("Estado") as HTMLSelectElement;
-    fireEvent.change(statusSelect, { target: { value: "CONFIRMED" } });
+    fireEvent.click(screen.getByRole("button", { name: /Estado: Todos/i }));
     expect(screen.queryByText("Turno Notificado")).toBeNull();
 
     // Disparar click de notificación estando ya dentro de Turnos
