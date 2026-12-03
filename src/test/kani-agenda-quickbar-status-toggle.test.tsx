@@ -86,7 +86,7 @@ describe("Turnos Quickbar V2 — Hoy | Mañana | Semana | Estado | Filtros", () 
     expect(quickbarStatusLabel("CANCELLED")).toBe("Cancelados");
     expect(quickbarStatusLabel("ALL")).toBe("Todos");
     expect(quickbarStatusLabel("COMPLETED")).toBe("Completados");
-    expect(quickbarStatusLabel("NO_SHOW")).toBe("Inasistencias");
+    expect(quickbarStatusLabel("NO_SHOW")).toBe("Ausentes");
     expect(quickbarStatusLabel("INCOMPLETE")).toBe("Incompletos");
   });
 
@@ -190,6 +190,10 @@ describe("Turnos Quickbar V2 — Hoy | Mañana | Semana | Estado | Filtros", () 
     expect(statusToggle).toHaveClass("is-custom");
     expect(screen.getByText("Turno Cobrado")).toBeInTheDocument();
 
+    fireEvent.change(statusSelect, { target: { value: "NO_SHOW" } });
+    expect(statusToggle).toHaveTextContent("Ausentes");
+    expect(statusToggle).toHaveClass("is-custom");
+
     // Tapping quickbar toggle from custom state returns to Confirmados
     fireEvent.click(statusToggle);
     expect(statusSelect.value).toBe("CONFIRMED");
@@ -197,7 +201,7 @@ describe("Turnos Quickbar V2 — Hoy | Mañana | Semana | Estado | Filtros", () 
     expect(statusToggle).toHaveClass("is-confirmed");
   });
 
-  it("renders Hoy | Mañana | Semana chips and accessible icon-only Filtros button (aria-label + aria-expanded)", () => {
+  it("renders Hoy | Mañana | Semana chips, subtle divider, and accessible icon-only Filtros button (aria-label + aria-expanded)", () => {
     const today = businessDateToday();
     const tomorrow = addCalendarDays(today, 1);
     mocks.appointments = [
@@ -220,6 +224,8 @@ describe("Turnos Quickbar V2 — Hoy | Mañana | Semana | Estado | Filtros", () 
     const mananaChip = screen.getByRole("button", { name: "Mañana" });
     const semanaChip = screen.getByRole("button", { name: "Semana" });
     expect(screen.queryByRole("button", { name: "10 días" })).toBeNull();
+    expect(container.querySelector(".v2-quickbar-divider")).toBeInTheDocument();
+    expect(container.querySelector(".v2-quickbar-actions")).toBeInTheDocument();
 
     // Icon-only Filtros button has aria-label="Filtros", aria-expanded, and no visible text
     const filtrosBtn = screen.getByRole("button", { name: "Filtros" });
@@ -272,13 +278,16 @@ describe("Turnos Quickbar V2 — Hoy | Mañana | Semana | Estado | Filtros", () 
     expect(screen.getByText("Cliente Ya Cobrado")).toBeInTheDocument();
   });
 
-  it("enforces single-row mobile quickbar, semantic status toggle tones, and 1:1 icon-only Filtros button in v2.css", () => {
+  it("enforces single-row mobile quickbar, stable status toggle width, divider, and 1:1 icon-only Filtros button in v2.css", () => {
     const v2Css = fs.readFileSync(
       path.resolve(process.cwd(), "src/components/kani/v2/v2.css"),
       "utf8",
     );
     expect(v2Css).toContain(".v2-turnos-filter-panel .v2-admin-filter-quickbar");
     expect(v2Css).toContain("flex-wrap: nowrap !important;");
+    expect(v2Css).toContain(".v2-turnos-filter-panel .v2-quickbar-divider");
+    expect(v2Css).toContain("min-width: 116px !important;");
+    expect(v2Css).toContain("min-width: 106px !important;");
     expect(v2Css).toContain(".v2-quickbar-status-toggle.is-confirmed");
     expect(v2Css).toContain(".v2-quickbar-status-toggle.is-cancelled");
     expect(v2Css).toContain(".v2-quickbar-status-toggle.is-all");

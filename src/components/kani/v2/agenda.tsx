@@ -313,7 +313,7 @@ export function quickbarStatusLabel(current: string): string {
     case "COMPLETED":
       return "Completados";
     case "NO_SHOW":
-      return "Inasistencias";
+      return "Ausentes";
     case "INCOMPLETE":
       return "Incompletos";
     default:
@@ -978,32 +978,35 @@ export function V2Appointments({
                 Semana
               </button>
             </div>
-            <button
-              type="button"
-              className={`v2-quickbar-status-toggle ${quickbarStatusTone(status)}`}
-              data-status-value={status}
-              aria-label={`Estado: ${quickbarStatusLabel(status)}. Tocar para cambiar`}
-              title={`Estado: ${quickbarStatusLabel(status)} (tocar para cambiar)`}
-              onClick={() => setStatus((prev) => nextQuickbarStatus(prev))}
-            >
-              <ArrowUpDown size={12} className="v2-quickbar-status-icon" aria-hidden="true" />
-              <span className="v2-quickbar-status-label">{quickbarStatusLabel(status)}</span>
-            </button>
-            <button
-              type="button"
-              className={`v2-filter-toggle-btn v2-filter-toggle-icon-only${showFilters ? " is-open" : ""}`}
-              aria-label="Filtros"
-              aria-expanded={showFilters}
-              title="Filtros"
-              onClick={() => setShowFilters((prev) => !prev)}
-            >
-              <SlidersHorizontal size={15} aria-hidden="true" />
-              {((isStaffOperator(staff.profile.role) && data.barberId !== "ALL") ||
-                !["TODAY", "TOMORROW", "THIS_WEEK"].includes(period) ||
-                !["CONFIRMED", "CANCELLED", "ALL"].includes(status)) && (
-                <span className="v2-filter-toggle-dot" aria-hidden="true" />
-              )}
-            </button>
+            <span className="v2-quickbar-divider" aria-hidden="true" />
+            <div className="v2-quickbar-actions">
+              <button
+                type="button"
+                className={`v2-quickbar-status-toggle ${quickbarStatusTone(status)}`}
+                data-status-value={status}
+                aria-label={`Estado: ${quickbarStatusLabel(status)}. Tocar para cambiar`}
+                title={`Estado: ${quickbarStatusLabel(status)} (tocar para cambiar)`}
+                onClick={() => setStatus((prev) => nextQuickbarStatus(prev))}
+              >
+                <ArrowUpDown size={12} className="v2-quickbar-status-icon" aria-hidden="true" />
+                <span className="v2-quickbar-status-label">{quickbarStatusLabel(status)}</span>
+              </button>
+              <button
+                type="button"
+                className={`v2-filter-toggle-btn v2-filter-toggle-icon-only${showFilters ? " is-open" : ""}`}
+                aria-label="Filtros"
+                aria-expanded={showFilters}
+                title="Filtros"
+                onClick={() => setShowFilters((prev) => !prev)}
+              >
+                <SlidersHorizontal size={15} aria-hidden="true" />
+                {((isStaffOperator(staff.profile.role) && data.barberId !== "ALL") ||
+                  !["TODAY", "TOMORROW", "THIS_WEEK"].includes(period) ||
+                  !["CONFIRMED", "CANCELLED", "ALL"].includes(status)) && (
+                  <span className="v2-filter-toggle-dot" aria-hidden="true" />
+                )}
+              </button>
+            </div>
           </>
         }
         footer={
