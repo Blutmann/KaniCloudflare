@@ -447,7 +447,7 @@ describe("Online deposit payment-date ledger (Mercado Pago + Payway)", () => {
     fireEvent.click(within(filterGroup).getByRole("button", { name: "Mercado Pago" }));
 
     const historyPanel = screen.getByRole("region", { name: "Cobros registrados" });
-    expect(within(historyPanel).getByText("1 servicios")).toBeInTheDocument();
+    expect(within(historyPanel).getByText("1 cobro")).toBeInTheDocument();
     expect(within(historyPanel).getByText("Turno 03/12 15:00 hs")).toBeInTheDocument();
   });
 
