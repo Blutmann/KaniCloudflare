@@ -464,3 +464,91 @@ export function sortV2AgendaAppointments(
     return (a.time || '').localeCompare(b.time || '');
   });
 }
+
+const ADMIN_FILTER_MONTHS_SHORT_ES = [
+  'Ene',
+  'Feb',
+  'Mar',
+  'Abr',
+  'May',
+  'Jun',
+  'Jul',
+  'Ago',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dic',
+] as const;
+
+function parseIsoDateParts(iso: string): { year: number; month: number; day: number } | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec((iso ?? '').trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (!Number.isFinite(year) || month < 1 || month > 12 || day < 1 || day > 31) {
+    return null;
+  }
+  return { year, month, day };
+}
+
+export function isAdminFilterDateRange(
+  startIso?: string | null,
+  endIso?: string | null,
+): boolean {
+  const s = (startIso ?? '').trim();
+  const e = (endIso ?? '').trim();
+  return Boolean(s && e && s !== e);
+}
+
+/**
+ * Formatea una fecha puntual para los filtros de Turnos / Horarios:
+ * Ej. "2026-12-02" -> "02 Dic 2026"
+ */
+export function formatAdminFilterSingleDate(dateIso: string): string {
+  const parts = parseIsoDateParts(dateIso);
+  if (!parts) return (dateIso ?? '').trim();
+  const dd = String(parts.day).padStart(2, '0');
+  const mon = ADMIN_FILTER_MONTHS_SHORT_ES[parts.month - 1] ?? '';
+  return `${dd} ${mon} ${parts.year}`;
+}
+
+/**
+ * Formatea un día puntual o un rango compacto pensado para entrar en 1 línea:
+ * - Día único:               "02 Dic 2026"
+ * - Mismo mes y año:         "01 - 30 Nov 26" / "02 - 15 Dic 26"
+ * - Distinto mes, mismo año: "30 Nov - 06 Dic 26"
+ * - Distinto año:            "28 Dic 26 - 03 Ene 27"
+ */
+export function formatAdminFilterDateOrRange(
+  startIso: string,
+  endIso?: string | null,
+): string {
+  const cleanStart = (startIso ?? '').trim();
+  const cleanEnd = (endIso ?? '').trim();
+  if (!cleanStart) return '';
+  if (!cleanEnd || cleanStart === cleanEnd) {
+    return formatAdminFilterSingleDate(cleanStart);
+  }
+
+  const start = parseIsoDateParts(cleanStart);
+  const end = parseIsoDateParts(cleanEnd);
+  if (!start || !end) {
+    return formatAdminFilterSingleDate(cleanStart);
+  }
+
+  const startDay = String(start.day).padStart(2, '0');
+  const endDay = String(end.day).padStart(2, '0');
+  const startMon = ADMIN_FILTER_MONTHS_SHORT_ES[start.month - 1] ?? '';
+  const endMon = ADMIN_FILTER_MONTHS_SHORT_ES[end.month - 1] ?? '';
+  const startYearShort = String(start.year).slice(-2);
+  const endYearShort = String(end.year).slice(-2);
+
+  if (start.year === end.year && start.month === end.month) {
+    return `${startDay} - ${endDay} ${startMon} ${startYearShort}`;
+  }
+  if (start.year === end.year) {
+    return `${startDay} ${startMon} - ${endDay} ${endMon} ${endYearShort}`;
+  }
+  return `${startDay} ${startMon} ${startYearShort} - ${endDay} ${endMon} ${endYearShort}`;
+}

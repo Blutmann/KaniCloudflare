@@ -14,6 +14,9 @@ import {
   formatV2AgendaPeriodLabel,
   dateRangeForV2AgendaPeriod,
   sortV2AgendaAppointments,
+  formatAdminFilterDateOrRange,
+  formatAdminFilterSingleDate,
+  isAdminFilterDateRange,
 } from "@/lib/kani-mobile-appointments";
 import { businessTimeNow } from "@/lib/kani-payments";
 import { money, dateLabel, formatAdminV2Date, formatAdminV2Range, formatServiceName, parseDate } from "@/lib/kani-model";
@@ -48,7 +51,7 @@ import {
   statusLabels,
 } from "./shared";
 import { ManualAppointmentDialog } from "./manual-appointment-dialog";
-import { AdminFilterCell, AdminFilterPanel } from "./admin-filter-panel";
+import { AdminFilterCell, AdminFilterDateTrigger, AdminFilterPanel } from "./admin-filter-panel";
 
 function formatAppointmentDurationLabel(
   startTime?: string | null,
@@ -1375,26 +1378,37 @@ export function V2Appointments({
           </select>
         </AdminFilterCell>
         <AdminFilterCell
-          label={period === "CUSTOM" ? "Fecha desde" : "Fecha"}
+          label={
+            period === "CUSTOM"
+              ? "Fecha desde"
+              : isAdminFilterDateRange(startDate, endDate)
+                ? "Rango"
+                : "Fecha"
+          }
           htmlFor="v2-appointments-date"
         >
-          <input
+          <AdminFilterDateTrigger
             id="v2-appointments-date"
-            type="date"
             value={date}
-            onChange={(e) => handleDateChange(e.target.value)}
+            isRange={period !== "CUSTOM" && isAdminFilterDateRange(startDate, endDate)}
+            displayText={
+              period === "CUSTOM"
+                ? formatAdminFilterSingleDate(date)
+                : formatAdminFilterDateOrRange(startDate, endDate)
+            }
+            onChange={handleDateChange}
           />
         </AdminFilterCell>
         {period === "CUSTOM" && (
           <AdminFilterCell label="Fecha hasta" htmlFor="v2-appointments-custom-end">
-            <input
+            <AdminFilterDateTrigger
               id="v2-appointments-custom-end"
-              type="date"
               value={customEndDate}
-              onChange={(e) => {
+              displayText={formatAdminFilterSingleDate(customEndDate)}
+              onChange={(next) => {
                 clearHighlight();
                 setCustomPeriodLabel(null);
-                setCustomEndDate(e.target.value);
+                setCustomEndDate(next);
               }}
             />
           </AdminFilterCell>

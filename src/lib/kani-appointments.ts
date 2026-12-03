@@ -877,7 +877,11 @@ export async function rescheduleRealAppointment(input: {
   });
 
   if (!result.ok) {
-    const err = new Error(result.code || result.error || 'RESCHEDULE_FAILED') as Error & {
+    const detailedMessage =
+      result.code === 'RESCHEDULE_FAILED' && result.error && result.error !== 'RESCHEDULE_FAILED'
+        ? result.error
+        : result.code || result.error || 'RESCHEDULE_FAILED';
+    const err = new Error(detailedMessage) as Error & {
       code?: string;
       status?: number;
     };

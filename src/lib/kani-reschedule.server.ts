@@ -106,7 +106,15 @@ function classifyRpcError(error: unknown): { status: number; code: string; messa
   if (msg.includes("SLOT_UNAVAILABLE")) {
     return { status: 409, code: "SLOT_UNAVAILABLE", message: msg || "SLOT_UNAVAILABLE" };
   }
-  return { status: 400, code: "RESCHEDULE_FAILED", message: msg || "RESCHEDULE_FAILED" };
+  const pgCode = errObj && typeof errObj["code"] === "string" ? errObj["code"].trim() : "";
+  const pgDetails =
+    errObj && typeof errObj["details"] === "string" && errObj["details"].trim() !== msg.trim()
+      ? errObj["details"].trim()
+      : "";
+  const detailedMessage = [pgCode ? `[${pgCode}]` : "", msg.trim(), pgDetails]
+    .filter(Boolean)
+    .join(" ");
+  return { status: 400, code: "RESCHEDULE_FAILED", message: detailedMessage || "RESCHEDULE_FAILED" };
 }
 
 /**
@@ -222,6 +230,12 @@ export async function executeStaffReschedule(
   });
 
   if (rpcError) {
+    console.error("[KANI reschedule] RPC reschedule_appointment_by_staff error:", {
+      appointmentId,
+      newBookingDate,
+      newStartTime: normalizedTime,
+      rpcError,
+    });
     const classified = classifyRpcError(rpcError);
     return {
       ok: false,
