@@ -309,6 +309,7 @@ describe("Turnos Quickbar Unificada — [📅] [Período] [↑↓ Estado] [Barbe
     mocks.staffBarberId = "b-lau";
     const { container } = render(<V2Appointments />);
     const barberQuickbar = container.querySelector(".v2-admin-filter-quickbar");
+    expect(barberQuickbar).toHaveClass("is-barber-only");
     const barberButtons = Array.from(barberQuickbar?.querySelectorAll("button") ?? []);
     expect(barberButtons).toHaveLength(3);
     expect(barberButtons[0]).toHaveClass("v2-quickbar-date-btn");
@@ -438,7 +439,7 @@ describe("Turnos Quickbar Unificada — [📅] [Período] [↑↓ Estado] [Barbe
     }
   });
 
-  it("enforces Barberos width, 3-tab grid, focus-visible-only ring, and invisible native date overlay in v2.css", () => {
+  it("enforces Barberos width, 50/50 BARBER proportion, 3-tab grid, focus-visible-only ring, and invisible native date overlay in v2.css", () => {
     const v2Css = fs.readFileSync(
       path.resolve(process.cwd(), "src/components/kani/v2/v2.css"),
       "utf8",
@@ -449,6 +450,10 @@ describe("Turnos Quickbar Unificada — [📅] [Período] [↑↓ Estado] [Barbe
     expect(v2Css).toContain(".v2-turnos-date-tabs");
     expect(v2Css).toContain("grid-template-columns: repeat(3, minmax(0, 1fr));");
     expect(v2Css).toContain(".v2-turnos-date-dialog *:focus:not(:focus-visible)");
+    expect(v2Css).toContain(
+      ".v2-turnos-filter-panel .v2-admin-filter-quickbar.is-barber-only .v2-quickbar-period-toggle",
+    );
+    expect(v2Css).toContain("max-width: none !important;");
     expect(v2Css).toContain("min-width: 72px !important;");
     expect(v2Css).toContain("min-width: 68px !important;");
     expect(v2Css).toContain("min-width: 76px !important;");

@@ -7811,6 +7811,13 @@ html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar
   padding: 0 8px !important;
 }
 
+.v2-turnos-filter-panel .v2-admin-filter-quickbar.is-barber-only .v2-quickbar-period-toggle,
+html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-admin-filter-quickbar.is-barber-only .v2-quickbar-period-toggle {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  max-width: none !important;
+}
+
 .v2-turnos-filter-panel .v2-quickbar-status-toggle,
 html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle {
   flex: 1 1 0 !important;

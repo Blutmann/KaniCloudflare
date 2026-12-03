@@ -1267,7 +1267,9 @@ export function V2Appointments({
         className="v2-admin-filter-panel v2-admin-filter-card v2-turnos-filter-panel"
         aria-label="Filtros de turnos"
       >
-        <div className="v2-admin-filter-quickbar">
+        <div
+          className={`v2-admin-filter-quickbar${showBarberToggle ? "" : " is-barber-only"}`}
+        >
           <button
             type="button"
             className={`v2-quickbar-date-btn${isCustomDateActive ? " is-active" : ""}`}
