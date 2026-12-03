@@ -748,4 +748,139 @@ describe('V2Insights — Datos', () => {
     expect(servicesPanel).toHaveTextContent('$274.000');
     expect(servicesPanel).toHaveTextContent('Señas de turnos sin cerrar (Confirmados): $5.000 (1 turno)');
   });
+
+  it('Servicios KPI, Ritmo de servicios y Promedio por servicio cuentan 8 servicios reales (y no 12 ni 18) con 8 COMPLETED (4 con seña+saldo) + 6 señas CONFIRMED', () => {
+    const appts: Partial<RealAppointment>[] = [];
+    const pays: Partial<ServicePayment>[] = [];
+
+    // 4 COMPLETED with deposit ($5.000) + balance ($23.000) = 8 movements
+    for (let i = 1; i <= 4; i++) {
+      const id = `svc-dep-${i}`;
+      appts.push({
+        id,
+        barberId: 'b-lautaro',
+        barber: 'Lautaro',
+        date: '2026-11-29',
+        time: `10:0${i}`,
+        statusCode: 'COMPLETED',
+        servicePrice: 28000,
+      });
+      pays.push(
+        {
+          id: `p-svc-dep-${i}`,
+          barberId: 'b-lautaro',
+          barberName: 'Lautaro',
+          serviceName: 'Seña — Corte de cabello' as ServicePayment['serviceName'],
+          paymentMethod: 'Tarjeta — Payway',
+          collectedAmountArs: 5000,
+          servicePriceArs: 28000,
+          finalAmountArs: 28000,
+          onlineDepositAmountArs: 5000,
+          paymentDate: '2026-11-29',
+          appointmentId: id,
+          isDepositMovement: true,
+          serviceOrigin: 'online_deposit',
+        },
+        {
+          id: `p-svc-bal-${i}`,
+          barberId: 'b-lautaro',
+          barberName: 'Lautaro',
+          serviceName: 'Corte',
+          paymentMethod: 'Efectivo',
+          collectedAmountArs: 23000,
+          servicePriceArs: 28000,
+          finalAmountArs: 28000,
+          onlineDepositAmountArs: 5000,
+          paymentDate: '2026-11-29',
+          appointmentId: id,
+          isDepositMovement: false,
+        },
+      );
+    }
+
+    // 4 COMPLETED paid in full ($28.000) = 4 movements (12 movements for 8 COMPLETED)
+    for (let i = 1; i <= 4; i++) {
+      const id = `svc-full-${i}`;
+      appts.push({
+        id,
+        barberId: 'b-lautaro',
+        barber: 'Lautaro',
+        date: '2026-11-29',
+        time: `11:0${i}`,
+        statusCode: 'COMPLETED',
+        servicePrice: 28000,
+      });
+      pays.push({
+        id: `p-svc-full-${i}`,
+        barberId: 'b-lautaro',
+        barberName: 'Lautaro',
+        serviceName: 'Corte',
+        paymentMethod: 'Efectivo',
+        collectedAmountArs: 28000,
+        servicePriceArs: 28000,
+        finalAmountArs: 28000,
+        onlineDepositAmountArs: 0,
+        paymentDate: '2026-11-29',
+        appointmentId: id,
+        isDepositMovement: false,
+      });
+    }
+
+    // 6 CONFIRMED deposits ($5.000 each, finalAmountArs $5.000) = 6 movements (18 total movements)
+    for (let i = 1; i <= 6; i++) {
+      const id = `svc-conf-${i}`;
+      appts.push({
+        id,
+        barberId: 'b-lautaro',
+        barber: 'Lautaro',
+        date: '2026-11-29',
+        time: `12:0${i}`,
+        statusCode: 'CONFIRMED',
+        servicePrice: 28000,
+      });
+      pays.push({
+        id: `p-svc-conf-${i}`,
+        barberId: 'b-lautaro',
+        barberName: 'Lautaro',
+        serviceName: 'Seña — Corte de cabello' as ServicePayment['serviceName'],
+        paymentMethod: 'Tarjeta — Payway',
+        collectedAmountArs: 5000,
+        servicePriceArs: 28000,
+        finalAmountArs: 5000,
+        onlineDepositAmountArs: 5000,
+        paymentDate: '2026-11-29',
+        appointmentId: id,
+        isDepositMovement: true,
+        serviceOrigin: 'online_deposit',
+      });
+    }
+
+    mockState.appointments = appts;
+    mockState.payments = pays;
+
+    render(<V2Insights />);
+
+    // Select HOY (2026-11-29)
+    fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'HOY' } });
+
+    // KPI Servicios = 8 real services + "18 cobros en caja" under Por fecha de cobro
+    const serviciosCard = screen.getByText('Servicios').closest('article');
+    expect(serviciosCard?.querySelector('strong')).toHaveTextContent('8');
+    expect(serviciosCard).toHaveTextContent('18 cobros en caja');
+
+    // Valor total = 8 * $28.000 + 6 * $5.000 = $254.000 -> Promedio = round(254000 / 8) = $31.750 por servicio
+    const valorTotalCard = screen.getByText('Valor total').closest('article');
+    expect(valorTotalCard).toHaveTextContent('$254.000');
+    expect(valorTotalCard).toHaveTextContent('Promedio $31.750 por servicio');
+
+    // Ritmo de servicios bar chart shows 8 services for 2026-11-29 (NOT 12 or 18)
+    const chart = screen.getByRole('img', { name: /Servicios por día:/ });
+    expect(chart).toHaveAttribute('aria-label', 'Servicios por día: 2026-11-29: 8');
+
+    // Switch to Por fecha de turno: KPI Servicios remains 8 and hides "18 cobros en caja"
+    fireEvent.change(screen.getByLabelText('Criterio'), { target: { value: 'appointment_date' } });
+    expect(serviciosCard?.querySelector('strong')).toHaveTextContent('8');
+    expect(serviciosCard).not.toHaveTextContent('cobros en caja');
+    expect(chart).toHaveAttribute('aria-label', 'Servicios por día: 2026-11-29: 8');
+  });
 });
