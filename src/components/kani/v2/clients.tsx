@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAdminStaff } from "@/lib/kani-admin-context";
 import { sortClients, type ClientOrder } from "./client-order";
 import { clientHistory } from "@/lib/kani-v2";
+import { isIncompleteCheckoutAppointment } from "@/lib/kani-appointments";
 import { ClientCardMobile } from "./client-card-mobile";
 import { money, formatServiceName } from "@/lib/kani-model";
 import { businessDateToday } from "@/lib/kani-mobile-appointments";
@@ -474,49 +475,58 @@ export function V2Clients() {
                 )}
 
                 <h3 className="v2-client-history-heading">Historial</h3>
-                {!summary.history.length ? (
-                  <p className="v2-client-history-empty">Sin atenciones registradas.</p>
-                ) : (
-                  <div className="v2-client-list-card">
-                    {summary.history
-                      .slice()
-                      .reverse()
-                      .map((a) => (
-                        <div className="v2-history-row" key={a.id}>
-                          <div>
-                            <h4>
-                              {formatServiceName(a.serviceName)} · {a.barber}
-                            </h4>
-                            <p>
-                              {clientDate(a.date)} · {a.time} hs
-                            </p>
-                            {a.benefitCode && (
-                              <div className="v2-client-benefit-meta">
-                                <span className="v2-client-benefit-code">
-                                  Código: {a.benefitCode} ·{" "}
-                                  {a.benefitType === "NO_DEPOSIT"
-                                    ? "Reserva sin seña (Seña online dispensada)"
-                                    : a.benefitType === "FREE_SERVICE"
-                                      ? "Servicio 100% bonificado ($0)"
-                                      : a.benefitType === "PERCENT_10"
-                                        ? `Descuento 10% (-$${(a.benefitDiscountAmountArs ?? 0).toLocaleString("es-AR")})`
-                                        : a.benefitType === "PERCENT_50"
-                                          ? `Descuento 50% (-$${(a.benefitDiscountAmountArs ?? 0).toLocaleString("es-AR")})`
-                                          : "Beneficio aplicado"}
-                                </span>
-                                {a.statusCode === "CANCELLED" && (
-                                  <span className="v2-client-benefit-cancelled">
-                                    Reserva cancelada · código consumido, no reutilizable
-                                  </span>
+                {(() => {
+                  const visibleHistory = isAdmin
+                    ? summary.history
+                    : summary.history.filter((a) => !isIncompleteCheckoutAppointment(a));
+                  if (!visibleHistory.length) {
+                    return <p className="v2-client-history-empty">Sin atenciones registradas.</p>;
+                  }
+                  return (
+                    <div className="v2-client-list-card">
+                      {visibleHistory
+                        .slice()
+                        .reverse()
+                        .map((a) => {
+                          const isIncomplete = isIncompleteCheckoutAppointment(a);
+                          return (
+                            <div className="v2-history-row" key={a.id}>
+                              <div>
+                                <h4>
+                                  {formatServiceName(a.serviceName)} · {a.barber}
+                                </h4>
+                                <p>
+                                  {clientDate(a.date)} · {a.time} hs
+                                </p>
+                                {a.benefitCode && (
+                                  <div className="v2-client-benefit-meta">
+                                    <span className="v2-client-benefit-code">
+                                      Código: {a.benefitCode} ·{" "}
+                                      {a.benefitType === "NO_DEPOSIT"
+                                        ? "Reserva sin seña (Seña online dispensada)"
+                                        : a.benefitType === "FREE_SERVICE"
+                                          ? "Servicio 100% bonificado ($0)"
+                                          : a.benefitType === "PERCENT_10"
+                                            ? `Descuento 10% (-$${(a.benefitDiscountAmountArs ?? 0).toLocaleString("es-AR")})`
+                                            : a.benefitType === "PERCENT_50"
+                                              ? `Descuento 50% (-$${(a.benefitDiscountAmountArs ?? 0).toLocaleString("es-AR")})`
+                                              : "Beneficio aplicado"}
+                                    </span>
+                                    {a.statusCode === "CANCELLED" && !isIncomplete && (
+                                      <span className="v2-client-benefit-cancelled">
+                                        Reserva cancelada · código consumido, no reutilizable
+                                      </span>
+                                    )}
+                                  </div>
                                 )}
                               </div>
-                            )}
-                          </div>
-                          <Status code={a.statusCode} />
-                        </div>
-                      ))}
-                  </div>
-                )}
+                              <Status code={isIncomplete ? "INCOMPLETE" : a.statusCode} />
+                            </div>
+                          );
+                        })}
+                    </div>
+                  );
+                })()}
               </div>
               <footer className="v2-client-modal-footer kani-modal-footer">
                 {canEditClient(selected) && (

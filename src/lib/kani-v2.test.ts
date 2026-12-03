@@ -176,6 +176,53 @@ describe("V2 verified financial and client history", () => {
     expect(result.cancellations).toBe(1);
     expect(result.frequency).toBe(30);
   });
+  it("excludes incomplete checkout attempts from cancellations and real appointment metrics while counting real cancellations", () => {
+    const incompleteAbandoned = {
+      ...appointment,
+      id: "a-inc-abandoned",
+      date: "2026-10-25",
+      statusCode: "CANCELLED",
+      depositPaid: false,
+      isManual: false,
+      origin: "ONLINE",
+      cancellationReason: "HOLD_ABANDONED",
+    } as RealAppointment;
+    const incompleteExpired = {
+      ...appointment,
+      id: "a-inc-expired",
+      date: "2026-10-26",
+      statusCode: "CANCELLED",
+      depositPaid: false,
+      isManual: false,
+      origin: "ONLINE",
+      cancellationReason: "PAYMENT_EXPIRED",
+    } as RealAppointment;
+    const incompleteFlagged = {
+      ...appointment,
+      id: "a-inc-flag",
+      date: "2026-10-27",
+      statusCode: "CANCELLED",
+      isIncompleteCheckout: true,
+    } as RealAppointment;
+    const realCancelled = {
+      ...appointment,
+      id: "a-real-cancel",
+      date: "2026-10-28",
+      statusCode: "CANCELLED",
+      depositPaid: true,
+      cancellationReason: "CLIENT_CANCELLED",
+    } as RealAppointment;
+
+    const result = clientHistory(
+      "c1",
+      [appointment, incompleteAbandoned, incompleteExpired, incompleteFlagged, realCancelled],
+      [],
+    );
+    expect(result.visits).toBe(1);
+    expect(result.cancellations).toBe(1);
+    expect(result.lastVisit).toBe("2026-10-22");
+    expect(result.frequency).toBeNull();
+  });
   it("does not fabricate a comparison from a zero baseline", () => {
     expect(changePercent(5, 0)).toBeNull();
     expect(changePercent(12, 10)).toBe(20);
