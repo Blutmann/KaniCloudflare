@@ -1,41 +1,46 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import type { RealAppointment } from '@/lib/kani-appointments';
+import type { ServicePayment } from '@/lib/kani-payments';
+
+const defaultPayments: Partial<ServicePayment>[] = [
+  {
+    id: 'p-1',
+    barberId: 'b-lautaro',
+    barberName: 'Lautaro',
+    serviceName: 'Corte',
+    paymentMethod: 'Tarjeta — Payway',
+    collectedAmountArs: 5000,
+    finalAmountArs: 28000,
+    onlineDepositAmountArs: 5000,
+    paymentDate: '2026-11-29',
+    appointmentId: 'a-1',
+    isDepositMovement: true,
+    serviceOrigin: 'online_deposit',
+  },
+  {
+    id: 'p-2',
+    barberId: 'b-gonzalo',
+    barberName: 'Gonzalo',
+    serviceName: 'Corte',
+    paymentMethod: 'Mercado Pago',
+    collectedAmountArs: 5000,
+    finalAmountArs: 28000,
+    onlineDepositAmountArs: 5000,
+    paymentDate: '2026-11-29',
+    appointmentId: 'a-2',
+    isDepositMovement: true,
+    serviceOrigin: 'online_deposit',
+  },
+];
 
 const mockState = {
   role: 'ADMIN' as 'ADMIN' | 'MANAGER' | 'BARBER',
   barber_id: null as string | null,
   selectedBarberId: 'ALL',
   setBarberId: vi.fn(),
-  payments: [
-    {
-      id: 'p-1',
-      barberId: 'b-lautaro',
-      barberName: 'Lautaro',
-      serviceName: 'Corte',
-      paymentMethod: 'Tarjeta — Payway',
-      collectedAmountArs: 5000,
-      servicePriceArs: 28000,
-      paymentDate: '2026-11-29',
-      paymentTime: '11:00',
-      appointmentId: 'a-1',
-      origin: 'ONLINE_DEPOSIT',
-    },
-    {
-      id: 'p-2',
-      barberId: 'b-gonzalo',
-      barberName: 'Gonzalo',
-      serviceName: 'Corte',
-      paymentMethod: 'Mercado Pago',
-      collectedAmountArs: 5000,
-      servicePriceArs: 28000,
-      paymentDate: '2026-11-29',
-      paymentTime: '12:00',
-      appointmentId: 'a-2',
-      origin: 'ONLINE_DEPOSIT',
-    },
-  ],
+  payments: [...defaultPayments] as Partial<ServicePayment>[],
   appointments: [
     {
       id: 'a-1',
@@ -127,6 +132,7 @@ describe('V2Insights — Datos', () => {
     mockState.role = 'ADMIN';
     mockState.barber_id = null;
     mockState.selectedBarberId = 'ALL';
+    mockState.payments = [...defaultPayments];
     mockState.appointments = [...defaultAppointments];
   });
 
@@ -224,5 +230,127 @@ describe('V2Insights — Datos', () => {
     expect(cancellationsCard).not.toBeNull();
     expect(cancellationsCard?.querySelector('strong')).toHaveTextContent('1');
     expect(cancellationsCard).toHaveTextContent('33% de la agenda');
+  });
+
+  it('switches between Por fecha de cobro (default) and Por fecha de turno for deposit + balance and shows explanatory note', () => {
+    mockState.appointments = [
+      {
+        id: 'apt-21',
+        barberId: 'b-lautaro',
+        barber: 'Lautaro',
+        date: '2026-12-21',
+        time: '15:00',
+        statusCode: 'COMPLETED',
+      },
+    ];
+    mockState.payments = [
+      {
+        id: 'pay-dep-04',
+        barberId: 'b-lautaro',
+        barberName: 'Lautaro',
+        serviceName: 'Corte',
+        paymentMethod: 'Tarjeta — Payway',
+        collectedAmountArs: 5000,
+        finalAmountArs: 28000,
+        onlineDepositAmountArs: 5000,
+        paymentDate: '2026-12-04',
+        appointmentId: 'apt-21',
+        isDepositMovement: true,
+        serviceOrigin: 'online_deposit',
+      },
+      {
+        id: 'pay-bal-21',
+        barberId: 'b-lautaro',
+        barberName: 'Lautaro',
+        serviceName: 'Corte',
+        paymentMethod: 'Efectivo',
+        collectedAmountArs: 23000,
+        finalAmountArs: 28000,
+        onlineDepositAmountArs: 5000,
+        paymentDate: '2026-12-21',
+        appointmentId: 'apt-21',
+        isDepositMovement: false,
+      },
+    ];
+
+    render(<V2Insights />);
+
+    // Default criterion is Por fecha de cobro and micro-banner is hidden
+    const basisSelect = screen.getByLabelText('Criterio') as HTMLSelectElement;
+    expect(basisSelect.value).toBe('payment_date');
+    expect(
+      screen.queryByText(/Vista por fecha de turno: las señas se imputan al día del turno/),
+    ).toBeNull();
+
+    // Select custom range 2026-12-04..2026-12-04
+    fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'CUSTOM' } });
+    fireEvent.change(screen.getByLabelText('Fecha desde'), { target: { value: '2026-12-04' } });
+    fireEvent.change(screen.getByLabelText('Fecha hasta'), { target: { value: '2026-12-04' } });
+
+    const cobradoCard = () => screen.getByText('Cobrado').closest('article');
+    expect(cobradoCard()?.querySelector('strong')).toHaveTextContent('$5.000');
+
+    // Switch to Por fecha de turno: 04/12 becomes $0 and micro-banner appears
+    fireEvent.change(basisSelect, { target: { value: 'appointment_date' } });
+    expect(cobradoCard()?.querySelector('strong')).toHaveTextContent('$0');
+    expect(
+      screen.getByText(
+        'Vista por fecha de turno: las señas se imputan al día del turno. Los registros de Pagos no se modifican.',
+      ),
+    ).toBeInTheDocument();
+
+    // Change range to 2026-12-21..2026-12-21: Por fecha de turno shows $28.000
+    fireEvent.change(screen.getByLabelText('Fecha desde'), { target: { value: '2026-12-21' } });
+    fireEvent.change(screen.getByLabelText('Fecha hasta'), { target: { value: '2026-12-21' } });
+    expect(cobradoCard()?.querySelector('strong')).toHaveTextContent('$28.000');
+
+    // Switch back to Por fecha de cobro on 21/12: shows $23.000 and hides micro-banner
+    fireEvent.change(basisSelect, { target: { value: 'payment_date' } });
+    expect(cobradoCard()?.querySelector('strong')).toHaveTextContent('$23.000');
+    expect(
+      screen.queryByText(/Vista por fecha de turno: las señas se imputan al día del turno/),
+    ).toBeNull();
+  });
+
+  it('keeps paymentDate for payments without appointmentId or with missing appointment under Por fecha de turno', () => {
+    mockState.appointments = [];
+    mockState.payments = [
+      {
+        id: 'pay-walkin',
+        barberId: 'b-lautaro',
+        barberName: 'Lautaro',
+        serviceName: 'Corte',
+        paymentMethod: 'Efectivo',
+        collectedAmountArs: 12000,
+        finalAmountArs: 12000,
+        onlineDepositAmountArs: 0,
+        paymentDate: '2026-12-04',
+        appointmentId: null,
+        isDepositMovement: false,
+      },
+      {
+        id: 'pay-orphan',
+        barberId: 'b-lautaro',
+        barberName: 'Lautaro',
+        serviceName: 'Barba',
+        paymentMethod: 'Transferencia',
+        collectedAmountArs: 7000,
+        finalAmountArs: 7000,
+        onlineDepositAmountArs: 0,
+        paymentDate: '2026-12-04',
+        appointmentId: 'apt-missing',
+        isDepositMovement: false,
+      },
+    ];
+
+    render(<V2Insights />);
+
+    fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'CUSTOM' } });
+    fireEvent.change(screen.getByLabelText('Fecha desde'), { target: { value: '2026-12-04' } });
+    fireEvent.change(screen.getByLabelText('Fecha hasta'), { target: { value: '2026-12-04' } });
+    fireEvent.change(screen.getByLabelText('Criterio'), { target: { value: 'appointment_date' } });
+
+    const cobradoCard = screen.getByText('Cobrado').closest('article');
+    expect(cobradoCard?.querySelector('strong')).toHaveTextContent('$19.000');
   });
 });

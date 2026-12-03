@@ -2,7 +2,14 @@ import { isStaffOperator } from "@/lib/kani-permissions";
 import { useState, useMemo } from "react";
 import { Lightbulb, TrendingUp } from "lucide-react";
 import { useAdminStaff } from "@/lib/kani-admin-context";
-import { scopeV2, paymentSummary, changePercent, deduplicatePaymentMovements } from "@/lib/kani-v2";
+import {
+  scopeV2,
+  paymentSummary,
+  changePercent,
+  deduplicatePaymentMovements,
+  applyPaymentsDateBasis,
+  type InsightsDateBasis,
+} from "@/lib/kani-v2";
 import { isIncompleteCheckoutAppointment } from "@/lib/kani-appointments";
 import { businessDateToday, addCalendarDays } from "@/lib/kani-mobile-appointments";
 import { money, formatServiceName } from "@/lib/kani-model";
@@ -66,6 +73,7 @@ export function V2Insights() {
   const staff = useAdminStaff();
   const today = businessDateToday(); // "YYYY-MM-DD" in America/Argentina/Buenos_Aires
   const [period, setPeriod] = useState<InsightsPeriodKey>("ULTIMOS_7");
+  const [dateBasis, setDateBasis] = useState<InsightsDateBasis>("payment_date");
   const [customStartDate, setCustomStartDate] = useState(today);
   const [customEndDate, setCustomEndDate] = useState(today);
 
@@ -278,8 +286,12 @@ export function V2Insights() {
   const previousEnd = activeRange.prevEnd;
 
   // Filter payments and appointments consistently across all metrics (deduplicating online deposits by appointmentId)
-  const scopedMovements = deduplicatePaymentMovements(
-    scopeV2(data.payments, staff.profile.role, staff.profile.barber_id, data.barberId),
+  const scopedMovements = applyPaymentsDateBasis(
+    deduplicatePaymentMovements(
+      scopeV2(data.payments, staff.profile.role, staff.profile.barber_id, data.barberId),
+    ),
+    data.appointments,
+    dateBasis,
   );
   const voidedCount = isInvalidRange ? 0 : scopedMovements.filter(p => p.serviceName === 'Anulado' && p.paymentDate >= start && p.paymentDate <= end).length;
   const allPayments = scopedMovements.filter(p => p.serviceName !== 'Anulado');
@@ -457,6 +469,18 @@ export function V2Insights() {
           </select>
         </AdminFilterCell>
 
+        {/* Fila 1 Col 3: Criterio */}
+        <AdminFilterCell label="Criterio" htmlFor="v2-insights-basis">
+          <select
+            id="v2-insights-basis"
+            value={dateBasis}
+            onChange={(e) => setDateBasis(e.target.value as InsightsDateBasis)}
+          >
+            <option value="payment_date">Por fecha de cobro</option>
+            <option value="appointment_date">Por fecha de turno</option>
+          </select>
+        </AdminFilterCell>
+
         {/* Fila 2 (solo en CUSTOM): Fecha desde y Fecha hasta */}
         {period === "CUSTOM" && (
           <>
@@ -527,6 +551,11 @@ export function V2Insights() {
         />
       </div>
 
+      {dateBasis === "appointment_date" && (
+        <p className="v2-footnote" role="note">
+          Vista por fecha de turno: las señas se imputan al día del turno. Los registros de Pagos no se modifican.
+        </p>
+      )}
       <p className="v2-footnote">
         Cobros anulados: {voidedCount} · No se incluyen en la facturación.
       </p>
