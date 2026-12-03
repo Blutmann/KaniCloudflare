@@ -2,7 +2,7 @@ import { isStaffOperator } from './kani-permissions';
 import { isIncompleteCheckoutAppointment, type RealAppointment } from "./kani-appointments";
 import type { ServicePayment } from "./kani-payments";
 import type { AvailabilitySlot } from "./kani-availability";
-import { minutes } from "./kani-model";
+import { minutes, formatServiceName } from "./kani-model";
 
 export const PREVIEW_PROJECT = "iockpxtkflyjfagkvgnr";
 
@@ -108,6 +108,314 @@ export function applyPaymentsDateBasis(
       ? payment
       : { ...payment, paymentDate: effectiveDate };
   });
+}
+
+export function normalizeInsightsServiceName(rawName?: string | null): string {
+  const cleaned = String(rawName ?? "")
+    .trim()
+    .replace(/^se[ñn]a\s*[—–\-:]\s*/i, "")
+    .trim();
+  const formatted = formatServiceName(cleaned);
+  return formatted || "Otros";
+}
+
+export type InsightsServiceBreakdownItem = {
+  name: string;
+  count: number;
+  share: number;
+  collectedAmountArs: number;
+};
+
+export function summarizeInsightsServices(
+  payments: ServicePayment[],
+  basis: InsightsDateBasis,
+): { items: InsightsServiceBreakdownItem[]; totalCount: number } {
+  const buckets = new Map<string, { count: number; collectedAmountArs: number }>();
+
+  if (basis === "appointment_date") {
+    const units = new Map<
+      string,
+      { name: string; hasExecutionName: boolean; collectedAmountArs: number }
+    >();
+    for (const p of payments) {
+      const key = p.appointmentId ? `apt:${p.appointmentId}` : `pay:${p.id}`;
+      const normalized = normalizeInsightsServiceName(p.serviceName);
+      const isDeposit = Boolean(p.isDepositMovement || p.serviceOrigin === "online_deposit");
+      const existing = units.get(key);
+      if (!existing) {
+        units.set(key, {
+          name: normalized,
+          hasExecutionName: !isDeposit,
+          collectedAmountArs: p.collectedAmountArs || 0,
+        });
+      } else {
+        existing.collectedAmountArs += p.collectedAmountArs || 0;
+        if (!isDeposit && !existing.hasExecutionName) {
+          existing.name = normalized;
+          existing.hasExecutionName = true;
+        }
+      }
+    }
+    for (const unit of units.values()) {
+      const prev = buckets.get(unit.name) ?? { count: 0, collectedAmountArs: 0 };
+      prev.count += 1;
+      prev.collectedAmountArs += unit.collectedAmountArs;
+      buckets.set(unit.name, prev);
+    }
+  } else {
+    for (const p of payments) {
+      const name = normalizeInsightsServiceName(p.serviceName);
+      const prev = buckets.get(name) ?? { count: 0, collectedAmountArs: 0 };
+      prev.count += 1;
+      prev.collectedAmountArs += p.collectedAmountArs || 0;
+      buckets.set(name, prev);
+    }
+  }
+
+  const totalCount = [...buckets.values()].reduce((sum, b) => sum + b.count, 0);
+  const items: InsightsServiceBreakdownItem[] = [...buckets.entries()]
+    .map(([name, b]) => ({
+      name,
+      count: b.count,
+      share: totalCount > 0 ? Math.round((b.count / totalCount) * 100) : 0,
+      collectedAmountArs: b.collectedAmountArs,
+    }))
+    .sort((a, b) => b.count - a.count || b.collectedAmountArs - a.collectedAmountArs);
+
+  return { items, totalCount };
+}
+
+export function summarizePendingConfirmedDeposits(
+  payments: ServicePayment[],
+  appointments: Pick<RealAppointment, "id" | "statusCode">[],
+): { amountArs: number; count: number } {
+  const appointmentById = new Map<string, Pick<RealAppointment, "id" | "statusCode">>();
+  for (const a of appointments) {
+    if (a.id) appointmentById.set(a.id, a);
+  }
+  const confirmedAppointmentIds = new Set<string>();
+  let amountArs = 0;
+
+  for (const p of payments) {
+    const isDeposit = Boolean(p.isDepositMovement || p.serviceOrigin === "online_deposit");
+    if (!isDeposit || !p.appointmentId) continue;
+    const appt = appointmentById.get(p.appointmentId);
+    if (appt?.statusCode !== "CONFIRMED") continue;
+    amountArs += p.collectedAmountArs || 0;
+    confirmedAppointmentIds.add(p.appointmentId);
+  }
+
+  return { amountArs, count: confirmedAppointmentIds.size };
+}
+
+export function summarizeCompletedAdjustments(
+  payments: ServicePayment[],
+  appointments: Pick<RealAppointment, "id" | "statusCode" | "servicePrice">[],
+): { discountsArs: number; extrasArs: number; netDiffArs: number } {
+  const appointmentById = new Map<
+    string,
+    Pick<RealAppointment, "id" | "statusCode" | "servicePrice">
+  >();
+  for (const a of appointments) {
+    if (a.id) appointmentById.set(a.id, a);
+  }
+
+  const grouped = new Map<
+    string,
+    {
+      hasExecution: boolean;
+      hasDepositMovement: boolean;
+      collectedSum: number;
+      executionOnlineDepositArs: number;
+      listPriceArs: number;
+    }
+  >();
+
+  for (const p of payments) {
+    if (!p.appointmentId) continue;
+    const appt = appointmentById.get(p.appointmentId);
+    if (appt?.statusCode !== "COMPLETED") continue;
+
+    const isDeposit = Boolean(p.isDepositMovement || p.serviceOrigin === "online_deposit");
+    const entry = grouped.get(p.appointmentId) ?? {
+      hasExecution: false,
+      hasDepositMovement: false,
+      collectedSum: 0,
+      executionOnlineDepositArs: 0,
+      listPriceArs: appt.servicePrice ?? 0,
+    };
+
+    entry.collectedSum += p.collectedAmountArs || 0;
+    if (isDeposit) {
+      entry.hasDepositMovement = true;
+    } else {
+      entry.hasExecution = true;
+      entry.executionOnlineDepositArs = Math.max(
+        entry.executionOnlineDepositArs,
+        p.onlineDepositAmountArs || 0,
+      );
+      if ((p.servicePriceArs || 0) > 0) {
+        entry.listPriceArs = p.servicePriceArs;
+      }
+    }
+    grouped.set(p.appointmentId, entry);
+  }
+
+  let discountsArs = 0;
+  let extrasArs = 0;
+
+  for (const entry of grouped.values()) {
+    if (!entry.hasExecution || entry.listPriceArs <= 0) continue;
+    const realPaidArs = entry.hasDepositMovement
+      ? entry.collectedSum
+      : entry.collectedSum + entry.executionOnlineDepositArs;
+    const diff = realPaidArs - entry.listPriceArs;
+    if (diff < 0) {
+      discountsArs += Math.abs(diff);
+    } else if (diff > 0) {
+      extrasArs += diff;
+    }
+  }
+
+  return {
+    discountsArs,
+    extrasArs,
+    netDiffArs: extrasArs - discountsArs,
+  };
+}
+
+export type InsightsProductionBreakdownItem = {
+  name: string;
+  count: number;
+  share: number;
+  listValueArs: number;
+  collectedAmountArs: number;
+};
+
+export function summarizeCompletedServicesProduction(
+  payments: ServicePayment[],
+  appointments: Pick<RealAppointment, "id" | "statusCode" | "servicePrice" | "serviceName">[],
+): {
+  items: InsightsProductionBreakdownItem[];
+  totalCount: number;
+  listTotalArs: number;
+  discountsArs: number;
+  extrasArs: number;
+  producedTotalArs: number;
+} {
+  const appointmentById = new Map<
+    string,
+    Pick<RealAppointment, "id" | "statusCode" | "servicePrice" | "serviceName">
+  >();
+  for (const a of appointments) {
+    if (a.id) appointmentById.set(a.id, a);
+  }
+
+  type Unit = {
+    name: string;
+    hasExecution: boolean;
+    hasDepositMovement: boolean;
+    collectedSum: number;
+    executionOnlineDepositArs: number;
+    listPriceArs: number;
+  };
+
+  const units = new Map<string, Unit>();
+
+  for (const p of payments) {
+    const isDeposit = Boolean(p.isDepositMovement || p.serviceOrigin === "online_deposit");
+    if (p.appointmentId) {
+      const appt = appointmentById.get(p.appointmentId);
+      if (appt?.statusCode !== "COMPLETED") continue;
+
+      const key = `apt:${p.appointmentId}`;
+      const normalized = normalizeInsightsServiceName(p.serviceName || appt.serviceName);
+      const existing = units.get(key) ?? {
+        name: normalized,
+        hasExecution: false,
+        hasDepositMovement: false,
+        collectedSum: 0,
+        executionOnlineDepositArs: 0,
+        listPriceArs: appt.servicePrice ?? 0,
+      };
+
+      existing.collectedSum += p.collectedAmountArs || 0;
+      if (isDeposit) {
+        existing.hasDepositMovement = true;
+      } else {
+        existing.name = normalized;
+        existing.hasExecution = true;
+        existing.executionOnlineDepositArs = Math.max(
+          existing.executionOnlineDepositArs,
+          p.onlineDepositAmountArs || 0,
+        );
+        if ((p.servicePriceArs || 0) > 0) {
+          existing.listPriceArs = p.servicePriceArs;
+        }
+      }
+      units.set(key, existing);
+    } else if (!isDeposit) {
+      const key = `pay:${p.id}`;
+      const normalized = normalizeInsightsServiceName(p.serviceName);
+      const collected = p.collectedAmountArs || 0;
+      const listPrice = (p.servicePriceArs || 0) > 0 ? p.servicePriceArs : collected;
+      units.set(key, {
+        name: normalized,
+        hasExecution: true,
+        hasDepositMovement: false,
+        collectedSum: collected,
+        executionOnlineDepositArs: 0,
+        listPriceArs: listPrice,
+      });
+    }
+  }
+
+  const buckets = new Map<
+    string,
+    { count: number; listValueArs: number; collectedAmountArs: number }
+  >();
+  let discountsArs = 0;
+  let extrasArs = 0;
+
+  for (const unit of units.values()) {
+    const realPaidArs = unit.hasDepositMovement
+      ? unit.collectedSum
+      : unit.collectedSum + unit.executionOnlineDepositArs;
+    const listPriceArs = unit.listPriceArs > 0 ? unit.listPriceArs : realPaidArs;
+    const diff = realPaidArs - listPriceArs;
+    if (diff < 0) {
+      discountsArs += Math.abs(diff);
+    } else if (diff > 0) {
+      extrasArs += diff;
+    }
+
+    const prev = buckets.get(unit.name) ?? { count: 0, listValueArs: 0, collectedAmountArs: 0 };
+    prev.count += 1;
+    prev.listValueArs += listPriceArs;
+    prev.collectedAmountArs += realPaidArs;
+    buckets.set(unit.name, prev);
+  }
+
+  const totalCount = [...buckets.values()].reduce((sum, b) => sum + b.count, 0);
+  const listTotalArs = [...buckets.values()].reduce((sum, b) => sum + b.listValueArs, 0);
+  const items: InsightsProductionBreakdownItem[] = [...buckets.entries()]
+    .map(([name, b]) => ({
+      name,
+      count: b.count,
+      share: totalCount > 0 ? Math.round((b.count / totalCount) * 100) : 0,
+      listValueArs: b.listValueArs,
+      collectedAmountArs: b.collectedAmountArs,
+    }))
+    .sort((a, b) => b.count - a.count || b.listValueArs - a.listValueArs);
+
+  return {
+    items,
+    totalCount,
+    listTotalArs,
+    discountsArs,
+    extrasArs,
+    producedTotalArs: listTotalArs - discountsArs + extrasArs,
+  };
 }
 
 export function deduplicatePaymentMovements(payments: ServicePayment[]): ServicePayment[] {
