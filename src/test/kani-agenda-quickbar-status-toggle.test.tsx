@@ -340,7 +340,7 @@ describe("Turnos Quickbar Unificada — [📅] [Período] [↑↓ Estado] [Barbe
     const barberDesktopLabels = Array.from(
       container.querySelectorAll(".v2-admin-filter-collapsible .v2-admin-filter-label"),
     ).map((el) => el.textContent?.trim());
-    expect(barberDesktopLabels).toEqual(["Período", "Fecha", "Estado"]);
+    expect(barberDesktopLabels).toEqual(["Período", "Rango", "Estado"]);
     expect(screen.queryByLabelText("Barbero")).toBeNull();
 
     const barberQuickbar = container.querySelector(".v2-admin-filter-quickbar");

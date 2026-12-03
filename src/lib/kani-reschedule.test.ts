@@ -410,6 +410,71 @@ describe("Staff appointment reschedule — permissions & business rules", () => 
       expect(result.code).toBe("RESCHEDULE_PAST_SLOT_NOT_ALLOWED");
     }
   });
+
+  it("logs and propagates real PostgreSQL error details when RPC fails with RESCHEDULE_FAILED (e.g. 23505)", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const req = new Request("https://www.kanibarber.com/api/staff/reschedule", {
+      method: "POST",
+      headers: { authorization: "Bearer admin-jwt" },
+    });
+    const authClient = makeAuthMock({
+      user_id: "u-admin",
+      role: "ADMIN",
+      barber_id: null,
+      active: true,
+      display_name: "Admin",
+    });
+    const staffDb = makeStaffDbMock({
+      preAppt: {
+        id: "apt-1",
+        barber_id: "barber-1",
+        status: "CONFIRMED",
+        recurring_rule_id: null,
+        booking_date: "2026-12-05",
+        start_time: "11:00:00",
+      },
+      rpcError: {
+        code: "23505",
+        message:
+          'duplicate key value violates unique constraint "appointment_notification_even_appointment_id_notification_t_key"',
+        details: "Key (appointment_id, notification_type)=(apt-1, RESCHEDULED) already exists.",
+      },
+    });
+
+    const result = await executeStaffReschedule(
+      req,
+      {
+        appointmentId: "apt-1",
+        newBookingDate: "2026-12-10",
+        newStartTime: "16:00",
+      },
+      {
+        authClient,
+        staffDbClient: staffDb,
+        now: new Date("2026-12-02T14:00:00Z"),
+      },
+    );
+
+    expect(errorSpy).toHaveBeenCalledWith(
+      "[KANI reschedule] RPC reschedule_appointment_by_staff error:",
+      expect.objectContaining({
+        appointmentId: "apt-1",
+        rpcError: expect.objectContaining({ code: "23505" }),
+      }),
+    );
+    errorSpy.mockRestore();
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.status).toBe(400);
+      expect(result.code).toBe("RESCHEDULE_FAILED");
+      expect(result.error).toContain("[23505]");
+      expect(result.error).toContain(
+        "appointment_notification_even_appointment_id_notification_t_key",
+      );
+      expect(result.error).toContain("already exists");
+    }
+  });
 });
 
 interface PontiunTemplateBody {
