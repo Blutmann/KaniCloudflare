@@ -127,164 +127,127 @@ describe('formatRangeLabel helper', () => {
 import { formatV2AgendaPeriodLabel } from '@/lib/kani-mobile-appointments';
 
 describe('V2Appointments periods and historical queries', () => {
-  it('renders default Hoy view with title group and exact 10 period options', () => {
+  it('renders default Hoy view with title group and unified single-row quickbar (no collapsible Filtros drawer)', () => {
     window.localStorage?.clear();
     const { container } = render(<V2Appointments />);
 
     const toolbar = container.querySelector('.v2-section-toolbar');
     expect(toolbar).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(formatAdminV2Date(today));
+    expect(container.querySelector('.v2-admin-filter-collapsible')).toBeNull();
 
-    // Selector Período has exact 10 options in exact order
-    const periodSelect = screen.getByLabelText('Período') as HTMLSelectElement;
-    expect(periodSelect.value).toBe('TODAY');
-    const optionTexts = Array.from(periodSelect.options).map((opt) => opt.text);
-
-    expect(optionTexts).toEqual([
-      formatV2AgendaPeriodLabel('TODAY', today),
-      formatV2AgendaPeriodLabel('TOMORROW', today),
-      formatV2AgendaPeriodLabel('NEXT_5_DAYS', today),
-      formatV2AgendaPeriodLabel('THIS_WEEK', today),
-      formatV2AgendaPeriodLabel('NEXT_10_DAYS', today),
-      formatV2AgendaPeriodLabel('THIS_MONTH', today),
-      formatV2AgendaPeriodLabel('PREVIOUS_MONTH', today),
-      formatV2AgendaPeriodLabel('THIS_YEAR', today),
-      formatV2AgendaPeriodLabel('CUSTOM', today),
-      formatV2AgendaPeriodLabel('DATE', today),
-    ]);
-
-    // Shows appointments for today
+    const periodToggle = screen.getByRole('button', { name: /Período: Hoy/i });
+    expect(periodToggle).toHaveTextContent('Hoy');
+    expect(periodToggle.querySelector('.lucide-calendar-days')).toBeNull();
     expect(screen.getByText('Cliente Hoy')).toBeInTheDocument();
   });
 
-  it('filters Esta semana (Monday to Sunday) when selecting Esta semana', () => {
+  it('cycles Hoy -> Mañana -> Semana -> 10 días -> Hoy via Period toggle and filters appointments accordingly', () => {
+    window.localStorage?.clear();
     render(<V2Appointments />);
-    const periodSelect = screen.getByLabelText('Período');
-    fireEvent.change(periodSelect, { target: { value: 'THIS_WEEK' } });
 
-    // Expect week header
-    const expectedHeader = formatAdminV2Range(mondayOfWeek, sundayOfWeek);
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(expectedHeader);
+    const periodToggle = screen.getByRole('button', { name: /Período: Hoy/i });
 
-    // Cliente Esta Semana should be present
+    // Hoy -> Mañana
+    fireEvent.click(periodToggle);
+    expect(periodToggle).toHaveTextContent('Mañana');
+
+    // Mañana -> Semana
+    fireEvent.click(periodToggle);
+    expect(periodToggle).toHaveTextContent('Semana');
+    const expectedWeekHeader = formatAdminV2Range(mondayOfWeek, sundayOfWeek);
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(expectedWeekHeader);
     expect(screen.getByText('Cliente Esta Semana')).toBeInTheDocument();
-  });
 
-  it('filters Próximos 10 días when selecting Próximos 10 días', () => {
-    render(<V2Appointments />);
-    const periodSelect = screen.getByLabelText('Período');
-    fireEvent.change(periodSelect, { target: { value: 'NEXT_10_DAYS' } });
-
-    // Expect 10-day header
-    const expectedHeader = formatAdminV2Range(today, tenDaysEnd);
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(expectedHeader);
-
-    // Should include appointment on the 10th day
+    // Semana -> 10 días
+    fireEvent.click(periodToggle);
+    expect(periodToggle).toHaveTextContent('10 días');
+    const expected10DaysHeader = formatAdminV2Range(today, tenDaysEnd);
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(expected10DaysHeader);
     expect(screen.getByText('Cliente Próximos 10 Días')).toBeInTheDocument();
+
+    // 10 días -> Hoy
+    fireEvent.click(periodToggle);
+    expect(periodToggle).toHaveTextContent('Hoy');
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(formatAdminV2Date(today));
   });
 
-  it('allows querying custom range in the past (historical queries) via Rango personalizado (Fecha desde + Fecha hasta)', () => {
+  it('allows querying custom range in the past (historical queries) via 📅 modal Rango personalizado (Fecha desde + Fecha hasta)', () => {
+    window.localStorage?.clear();
     render(<V2Appointments />);
-    const periodSelect = screen.getByLabelText('Período');
-    fireEvent.change(periodSelect, { target: { value: 'CUSTOM' } });
 
-    // Existing Fecha acts as Fecha desde and Fecha hasta appears
+    fireEvent.click(screen.getByRole('button', { name: 'Elegir fecha o rango' }));
+
     const fechaInput = screen.getByLabelText('Fecha desde');
     const hastaInput = screen.getByLabelText('Fecha hasta');
     expect(fechaInput).toBeInTheDocument();
     expect(hastaInput).toBeInTheDocument();
-    expect(screen.queryByLabelText('Desde')).toBeNull();
 
     // Query August 2026
     fireEvent.change(fechaInput, { target: { value: pastDateAugustStart } });
     fireEvent.change(hastaInput, { target: { value: pastDateAugustEnd } });
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar rango' }));
 
-    // Header updates to historical range with year
+    // Modal closes and header updates to historical range with year
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
       formatAdminV2Range(pastDateAugustStart, pastDateAugustEnd),
     );
-
-    // Historical appointment in August is shown
+    expect(screen.getByRole('button', { name: /Período: 01-31 Ago/i })).toHaveTextContent('01-31 Ago');
     expect(screen.getByText('Cliente Pasado Histórico')).toBeInTheDocument();
   });
 
-  it('validates Fecha <= Fecha hasta and provides feedback without breaking', () => {
+  it('validates Fecha desde <= Fecha hasta inside 📅 modal and disables Aplicar rango when invalid', () => {
+    window.localStorage?.clear();
     render(<V2Appointments />);
-    const periodSelect = screen.getByLabelText('Período');
-    fireEvent.change(periodSelect, { target: { value: 'CUSTOM' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Elegir fecha o rango' }));
 
     const fechaInput = screen.getByLabelText('Fecha desde');
     const hastaInput = screen.getByLabelText('Fecha hasta');
 
-    // Invalid range: Fecha after Fecha hasta
     fireEvent.change(fechaInput, { target: { value: '2026-09-01' } });
     fireEvent.change(hastaInput, { target: { value: '2026-08-01' } });
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      "La fecha 'Fecha hasta' debe ser igual o posterior a 'Fecha'.",
+      "La fecha 'Fecha hasta' debe ser igual o posterior a 'Fecha desde'.",
     );
-    expect(
-      screen.getByText("Revisá el rango seleccionado: la fecha 'Fecha hasta' debe ser igual o posterior a 'Fecha'."),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Rango no válido');
+    expect(screen.getByRole('button', { name: 'Aplicar rango' })).toBeDisabled();
   });
 
-  it('switches to Fecha exacta when picking a date in Fecha and allows resetting to Hoy', () => {
+  it('switches to specific date via 📅 modal Día puntual and returns to Hoy when tapping Period toggle', () => {
+    window.localStorage?.clear();
     render(<V2Appointments />);
-    const fechaInput = screen.getByLabelText('Fecha');
-    const periodSelect = screen.getByLabelText('Período') as HTMLSelectElement;
 
-    // User chooses past date in Fecha
-    fireEvent.change(fechaInput, { target: { value: pastDate } });
-    expect(periodSelect.value).toBe('DATE');
+    fireEvent.click(screen.getByRole('button', { name: 'Elegir fecha o rango' }));
+    fireEvent.change(screen.getByLabelText('Día puntual'), { target: { value: pastDate } });
 
-    // Header reflects concrete date
+    // Modal closes, header reflects concrete date, and period toggle shows compact date
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(formatAdminV2Date(pastDate));
-
-    // Shows appointment for that date
     expect(screen.getByText('Cliente Pasado Histórico')).toBeInTheDocument();
 
-    // Resetting via Período 'Hoy' returns to today cleanly
-    fireEvent.change(periodSelect, { target: { value: 'TODAY' } });
+    const periodToggle = screen.getByRole('button', { name: /Período: 15 Ago/i });
+    expect(periodToggle).toHaveTextContent('15 Ago');
 
+    // Tapping Period toggle returns to Hoy cleanly
+    fireEvent.click(periodToggle);
+    expect(periodToggle).toHaveTextContent('Hoy');
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(formatAdminV2Date(today));
-    expect((screen.getByLabelText('Fecha') as HTMLInputElement).value).toBe(today);
   });
 
-  it('renders 3-control mobile quickbar: Period toggle, Status toggle, and icon-only Filtros button', () => {
+  it('selects Mes actual and Mes anterior via 📅 modal and shows compact month label', () => {
     window.localStorage?.clear();
-    const { container } = render(<V2Appointments />);
+    render(<V2Appointments />);
 
-    const periodToggle = screen.getByRole('button', { name: /Período: Hoy/i });
-    const statusToggle = screen.getByRole('button', { name: /Estado: Todos/i });
-    const filtrosBtn = screen.getByRole('button', { name: 'Filtros' });
+    const dateBtn = screen.getByRole('button', { name: 'Elegir fecha o rango' });
+    fireEvent.click(dateBtn);
 
-    // Defaults: Hoy & Todos; Period button has CalendarDays only (no ArrowUpDown)
-    expect(periodToggle).toHaveTextContent('Hoy');
-    expect(periodToggle.querySelector('.lucide-calendar-days')).toBeInTheDocument();
-    expect(periodToggle.querySelector('.lucide-arrow-up-down')).toBeNull();
-    expect(statusToggle).toHaveTextContent('Todos');
-    expect(filtrosBtn).toHaveAttribute('aria-expanded', 'false');
-    expect(container.querySelector('.v2-admin-filter-collapsible')).toHaveClass('is-collapsed');
+    const prevMonthLabel = formatV2AgendaPeriodLabel('PREVIOUS_MONTH', today);
+    fireEvent.click(screen.getByRole('button', { name: prevMonthLabel }));
 
-    fireEvent.click(periodToggle);
-    expect(periodToggle).toHaveTextContent('Mañana');
-    expect((screen.getByLabelText('Período') as HTMLSelectElement).value).toBe('TOMORROW');
-
-    fireEvent.click(periodToggle);
-    expect(periodToggle).toHaveTextContent('Semana');
-    expect((screen.getByLabelText('Período') as HTMLSelectElement).value).toBe('THIS_WEEK');
-
-    fireEvent.click(periodToggle);
-    expect(periodToggle).toHaveTextContent('Próx 10 días');
-    expect((screen.getByLabelText('Período') as HTMLSelectElement).value).toBe('NEXT_10_DAYS');
-
-    fireEvent.click(periodToggle);
-    expect(periodToggle).toHaveTextContent('Hoy');
-    expect((screen.getByLabelText('Período') as HTMLSelectElement).value).toBe('TODAY');
-
-    fireEvent.click(filtrosBtn);
-    expect(filtrosBtn).toHaveAttribute('aria-expanded', 'true');
-    expect(container.querySelector('.v2-admin-filter-collapsible')).not.toHaveClass('is-collapsed');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(dateBtn).toHaveClass('is-active');
+    expect(dateBtn.querySelector('.v2-quickbar-date-dot')).toBeInTheDocument();
   });
 });

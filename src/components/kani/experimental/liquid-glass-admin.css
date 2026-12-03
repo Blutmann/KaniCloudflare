@@ -2097,11 +2097,20 @@ body[data-lg-admin="true"] .v2-status-completed {
 }
 body[data-lg-admin="true"] .v2-status-completed::before { content: "★"; }
 
-body[data-lg-admin="true"] .v2-status-no_show {
-  border: 1px dotted var(--lga-border-strong) !important;
-  background: rgba(128, 124, 118, 0.14) !important;
+body[data-lg-admin="true"] .v2-status-no_show,
+body[data-lg-admin="true"] .v2-status-no-show {
+  border: 1px solid rgba(217, 119, 6, 0.48) !important;
+  background: rgba(217, 119, 6, 0.13) !important;
+  color: #9a3412 !important;
 }
-body[data-lg-admin="true"] .v2-status-no_show::before { content: "—"; }
+html[data-theme="dark"] body[data-lg-admin="true"] .v2-status-no_show,
+html[data-theme="dark"] body[data-lg-admin="true"] .v2-status-no-show {
+  border-color: rgba(251, 146, 60, 0.46) !important;
+  background: rgba(217, 119, 6, 0.18) !important;
+  color: #fdba74 !important;
+}
+body[data-lg-admin="true"] .v2-status-no_show::before,
+body[data-lg-admin="true"] .v2-status-no-show::before { content: "—"; }
 
 body[data-lg-admin="true"] .v2-status-incomplete {
   border: 1px solid rgba(148, 163, 184, 0.30) !important;

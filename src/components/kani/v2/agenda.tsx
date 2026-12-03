@@ -3,7 +3,7 @@ import { formatPhoneDisplay, formatPhoneWithCountryAndWhatsApp, getWhatsAppDirec
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
-import { AlertCircle, ArrowLeft, ArrowRight, ArrowUpDown, CalendarDays, Check, ChevronDown, Clock3, Copy, Info, Loader2, Mail, Pencil, Plus, SlidersHorizontal, X } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, ArrowUpDown, CalendarDays, Check, ChevronDown, Clock3, Copy, Info, Loader2, Mail, Pencil, Plus, X } from "lucide-react";
 import { useAdminStaff } from "@/lib/kani-admin-context";
 import {
   businessDateToday,
@@ -38,8 +38,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useV2 } from "./data";
 import {
-  AdminFilterPanel,
-  AdminFilterCell,
   AdminV2FiltersPanel,
   AdminV2FilterField,
   AdminV2SectionToolbar,
@@ -292,6 +290,55 @@ function readInitialV2Period(): V2AgendaPeriodPreset {
   return "TODAY";
 }
 
+const QUICKBAR_MONTHS_ES = [
+  "Ene",
+  "Feb",
+  "Mar",
+  "Abr",
+  "May",
+  "Jun",
+  "Jul",
+  "Ago",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dic",
+] as const;
+
+function parseIsoParts(iso: string): { year: number; monthIdx: number; day: number } | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  const [y, m, d] = iso.split("-").map((n) => parseInt(n, 10));
+  if (Number.isNaN(y) || Number.isNaN(m) || Number.isNaN(d) || m < 1 || m > 12) return null;
+  return { year: y, monthIdx: m - 1, day: d };
+}
+
+function formatCompactQuickbarDate(iso: string, today: string): string {
+  const parts = parseIsoParts(iso);
+  const todayParts = parseIsoParts(today);
+  if (!parts) return "Fecha";
+  const dd = String(parts.day).padStart(2, "0");
+  const mon = QUICKBAR_MONTHS_ES[parts.monthIdx] ?? "";
+  if (todayParts && parts.year !== todayParts.year) {
+    return `${dd} ${mon} ${String(parts.year).slice(-2)}`;
+  }
+  return `${dd} ${mon}`;
+}
+
+function formatCompactQuickbarRange(start: string, end: string, today: string): string {
+  const s = parseIsoParts(start);
+  const e = parseIsoParts(end);
+  if (!s || !e) return "Rango";
+  if (start === end) return formatCompactQuickbarDate(start, today);
+  const sd = String(s.day).padStart(2, "0");
+  const ed = String(e.day).padStart(2, "0");
+  const sm = QUICKBAR_MONTHS_ES[s.monthIdx] ?? "";
+  const em = QUICKBAR_MONTHS_ES[e.monthIdx] ?? "";
+  if (s.year === e.year && s.monthIdx === e.monthIdx) {
+    return `${sd}-${ed} ${sm}`;
+  }
+  return `${sd} ${sm}-${ed} ${em}`;
+}
+
 const QUICKBAR_PERIOD_CYCLE: readonly V2AgendaPeriodPreset[] = [
   "TODAY",
   "TOMORROW",
@@ -305,7 +352,14 @@ export function nextQuickbarPeriod(current: V2AgendaPeriodPreset): V2AgendaPerio
   return QUICKBAR_PERIOD_CYCLE[(idx + 1) % QUICKBAR_PERIOD_CYCLE.length] ?? "TODAY";
 }
 
-export function quickbarPeriodLabel(current: V2AgendaPeriodPreset, today: string): string {
+export function quickbarPeriodLabel(
+  current: V2AgendaPeriodPreset,
+  today: string,
+  specificDate?: string,
+  customStart?: string,
+  customEnd?: string,
+): string {
+  const todayParts = parseIsoParts(today);
   switch (current) {
     case "TODAY":
       return "Hoy";
@@ -314,9 +368,25 @@ export function quickbarPeriodLabel(current: V2AgendaPeriodPreset, today: string
     case "THIS_WEEK":
       return "Semana";
     case "NEXT_10_DAYS":
-      return "Próx 10 días";
+      return "10 días";
     case "NEXT_5_DAYS":
-      return "Próx 5 días";
+      return "5 días";
+    case "THIS_MONTH": {
+      if (!todayParts) return formatV2AgendaPeriodLabel(current, today);
+      return `${QUICKBAR_MONTHS_ES[todayParts.monthIdx]} ${String(todayParts.year).slice(-2)}`;
+    }
+    case "PREVIOUS_MONTH": {
+      if (!todayParts) return formatV2AgendaPeriodLabel(current, today);
+      const prev = new Date(Date.UTC(todayParts.year, todayParts.monthIdx - 1, 1));
+      const mon = QUICKBAR_MONTHS_ES[prev.getUTCMonth()] ?? "";
+      return `${mon} ${String(prev.getUTCFullYear()).slice(-2)}`;
+    }
+    case "DATE":
+      return specificDate ? formatCompactQuickbarDate(specificDate, today) : "Fecha";
+    case "CUSTOM":
+      return customStart && customEnd
+        ? formatCompactQuickbarRange(customStart, customEnd, today)
+        : "Rango";
     default:
       return formatV2AgendaPeriodLabel(current, today);
   }
@@ -326,7 +396,16 @@ function quickbarPeriodTone(current: V2AgendaPeriodPreset): string {
   return QUICKBAR_PERIOD_CYCLE.includes(current) ? "is-cycle" : "is-custom";
 }
 
-const QUICKBAR_STATUS_CYCLE = [
+const QUICKBAR_STATUS_CYCLE_OPERATOR = [
+  "ALL",
+  "CONFIRMED",
+  "CANCELLED",
+  "COMPLETED",
+  "NO_SHOW",
+  "INCOMPLETE",
+] as const;
+
+const QUICKBAR_STATUS_CYCLE_BARBER = [
   "ALL",
   "CONFIRMED",
   "CANCELLED",
@@ -334,12 +413,13 @@ const QUICKBAR_STATUS_CYCLE = [
   "NO_SHOW",
 ] as const;
 
-export function nextQuickbarStatus(current: string): string {
-  const idx = QUICKBAR_STATUS_CYCLE.indexOf(
-    current as (typeof QUICKBAR_STATUS_CYCLE)[number],
-  );
+export function nextQuickbarStatus(current: string, includeIncomplete = false): string {
+  const cycle: readonly string[] = includeIncomplete
+    ? QUICKBAR_STATUS_CYCLE_OPERATOR
+    : QUICKBAR_STATUS_CYCLE_BARBER;
+  const idx = cycle.indexOf(current);
   if (idx === -1) return "ALL";
-  return QUICKBAR_STATUS_CYCLE[(idx + 1) % QUICKBAR_STATUS_CYCLE.length] ?? "ALL";
+  return cycle[(idx + 1) % cycle.length] ?? "ALL";
 }
 
 export function quickbarStatusLabel(current: string): string {
@@ -373,9 +453,40 @@ function quickbarStatusTone(current: string): string {
       return "is-completed";
     case "NO_SHOW":
       return "is-no-show";
+    case "INCOMPLETE":
+      return "is-incomplete";
     default:
-      return "is-custom";
+      return "is-all";
   }
+}
+
+export function nextQuickbarBarberId(
+  currentBarberId: string,
+  barbers: Array<{ id: string; name: string }>,
+): string {
+  const cycle = ["ALL", ...barbers.map((b) => b.id)];
+  const idx = cycle.indexOf(currentBarberId);
+  if (idx === -1) return "ALL";
+  return cycle[(idx + 1) % cycle.length] ?? "ALL";
+}
+
+export function formatQuickbarBarberCode(
+  currentBarberId: string,
+  barbers: Array<{ id: string; name: string }>,
+): { shortLabel: string; fullName: string } {
+  if (!currentBarberId || currentBarberId === "ALL") {
+    return { shortLabel: "All", fullName: "Todos los barberos" };
+  }
+  const match = barbers.find((b) => b.id === currentBarberId);
+  if (!match) {
+    return { shortLabel: "All", fullName: "Todos los barberos" };
+  }
+  const cleanName = match.name.trim();
+  const letters = Array.from(cleanName).slice(0, 3).join("");
+  const shortLabel = letters
+    ? letters.charAt(0).toUpperCase() + letters.slice(1).toLowerCase()
+    : "All";
+  return { shortLabel, fullName: cleanName };
 }
 
 export function V2Appointments({
@@ -411,7 +522,9 @@ export function V2Appointments({
     initialQuery.date ? "DATE" : readInitialV2Period(),
   );
   const [customEndDate, setCustomEndDate] = useState(() => addCalendarDays(today, 9));
-  const [showFilters, setShowFilters] = useState(false);
+  const [dateModalOpen, setDateModalOpen] = useState(false);
+  const [draftRangeStart, setDraftRangeStart] = useState(() => initialQuery.date || today);
+  const [draftRangeEnd, setDraftRangeEnd] = useState(() => addCalendarDays(today, 9));
   const [highlightedAppointmentId, setHighlightedAppointmentId] = useState<string | null>(
     () => initialQuery.appointmentId,
   );
@@ -591,7 +704,7 @@ export function V2Appointments({
 
   const isMultiDay = !isInvalidRange && startDate !== endDate;
 
-  const canViewIncomplete = staff.profile.role === "ADMIN";
+  const canViewIncomplete = isStaffOperator(staff.profile.role);
   const filteredRows = isInvalidRange
     ? []
     : scopeV2(
@@ -629,12 +742,34 @@ export function V2Appointments({
     }
   }
 
-  function handleDateChange(nextDate: string) {
-    const chosen = nextDate || today;
-    setDate(chosen);
-    if (period !== "CUSTOM") {
-      setPeriod("DATE");
-    }
+  function openDateModal() {
+    setDraftRangeStart(period === "CUSTOM" ? date : startDate);
+    setDraftRangeEnd(period === "CUSTOM" ? customEndDate : endDate);
+    setDateModalOpen(true);
+  }
+
+  function handleSelectSingleDate(nextDate: string) {
+    if (!nextDate) return;
+    setDate(nextDate);
+    setPeriod("DATE");
+    setDateModalOpen(false);
+  }
+
+  function handleSelectMonth(monthPreset: "THIS_MONTH" | "PREVIOUS_MONTH") {
+    handlePeriodChange(monthPreset);
+    setDateModalOpen(false);
+  }
+
+  const isDraftRangeInvalid = Boolean(
+    draftRangeStart && draftRangeEnd && draftRangeEnd < draftRangeStart,
+  );
+
+  function handleApplyCustomRange() {
+    if (!draftRangeStart || !draftRangeEnd || draftRangeEnd < draftRangeStart) return;
+    setDate(draftRangeStart);
+    setCustomEndDate(draftRangeEnd);
+    setPeriod("CUSTOM");
+    setDateModalOpen(false);
   }
 
   function handleWhatsAppInvalid(a: RealAppointment) {
@@ -655,7 +790,7 @@ export function V2Appointments({
       await data.refresh({ silent: true });
       const msg =
         targetStatus === "NO_SHOW"
-          ? "Turno marcado como inasistencia."
+          ? "Turno marcado como ausente."
           : "Turno actualizado.";
       setMessageTone("success");
       setMessage(msg);
@@ -984,137 +1119,192 @@ export function V2Appointments({
       setRetryingNotif(false);
     }
   }
+  const periodQuickLabel = quickbarPeriodLabel(period, today, date, date, customEndDate);
+  const isCustomDateActive = !QUICKBAR_PERIOD_CYCLE.includes(period);
+  const showBarberToggle = isStaffOperator(staff.profile.role);
+  const barberQuickInfo = formatQuickbarBarberCode(data.barberId, staff.barbers);
+
   return (
     <main className="v2-page v2-appointments-page">
-      <AdminFilterPanel
-        ariaLabel="Filtros de turnos"
-        className={
-          period === "CUSTOM"
-            ? "v2-turnos-filter-panel is-custom-range"
-            : "v2-turnos-filter-panel"
-        }
-        mobileExpanded={showFilters}
-        mobileQuickBar={
-          <>
-            <button
-              type="button"
-              className={`v2-quickbar-toggle v2-quickbar-period-toggle ${quickbarPeriodTone(period)}`}
-              data-period-value={period}
-              aria-label={`Período: ${quickbarPeriodLabel(period, today)}. Tocar para cambiar`}
-              title={`Período: ${quickbarPeriodLabel(period, today)} (tocar para cambiar)`}
-              onClick={() => handlePeriodChange(nextQuickbarPeriod(period))}
-            >
-              <CalendarDays size={14} className="v2-quickbar-toggle-icon" aria-hidden="true" />
-              <span className="v2-quickbar-toggle-label">
-                {quickbarPeriodLabel(period, today)}
-              </span>
-            </button>
-            <button
-              type="button"
-              className={`v2-quickbar-toggle v2-quickbar-status-toggle ${quickbarStatusTone(status)}`}
-              data-status-value={status}
-              aria-label={`Estado: ${quickbarStatusLabel(status)}. Tocar para cambiar`}
-              title={`Estado: ${quickbarStatusLabel(status)} (tocar para cambiar)`}
-              onClick={() => setStatus((prev) => nextQuickbarStatus(prev))}
-            >
-              <ArrowUpDown size={12} className="v2-quickbar-status-icon" aria-hidden="true" />
-              <span className="v2-quickbar-status-label">{quickbarStatusLabel(status)}</span>
-            </button>
-            <button
-              type="button"
-              className={`v2-filter-toggle-btn v2-filter-toggle-icon-only${showFilters ? " is-open" : ""}`}
-              aria-label="Filtros"
-              aria-expanded={showFilters}
-              title="Filtros"
-              onClick={() => setShowFilters((prev) => !prev)}
-            >
-              <SlidersHorizontal size={15} aria-hidden="true" />
-              {((isStaffOperator(staff.profile.role) && data.barberId !== "ALL") ||
-                !["TODAY", "TOMORROW", "THIS_WEEK", "NEXT_10_DAYS"].includes(period) ||
-                !["ALL", "CONFIRMED", "CANCELLED", "COMPLETED", "NO_SHOW"].includes(status)) && (
-                <span className="v2-filter-toggle-dot" aria-hidden="true" />
-              )}
-            </button>
-          </>
-        }
-        footer={
-          period === "CUSTOM" && isInvalidRange ? (
-            <div className="v2-custom-range-row">
-              <p className="v2-range-warning" role="alert">
-                La fecha &apos;Fecha hasta&apos; debe ser igual o posterior a &apos;Fecha&apos;.
-              </p>
-            </div>
-          ) : null
-        }
+      <section
+        className="v2-admin-filter-panel v2-admin-filter-card v2-turnos-filter-panel"
+        aria-label="Filtros de turnos"
       >
-        <AdminFilterCell label="Período" htmlFor="v2-appointments-period">
-          <select
-            id="v2-appointments-period"
-            value={period}
-            onChange={(e) => handlePeriodChange(e.target.value as V2AgendaPeriodPreset)}
+        <div className="v2-admin-filter-quickbar">
+          <button
+            type="button"
+            className={`v2-quickbar-toggle v2-quickbar-period-toggle ${quickbarPeriodTone(period)}`}
+            data-period-value={period}
+            aria-label={`Período: ${periodQuickLabel}. Tocar para cambiar`}
+            title={`Período: ${periodQuickLabel} (tocar para cambiar)`}
+            onClick={() => handlePeriodChange(nextQuickbarPeriod(period))}
           >
-            {v2AgendaPeriodOrder.map((preset) => (
-              <option key={preset} value={preset}>
-                {formatV2AgendaPeriodLabel(preset, today)}
-              </option>
-            ))}
-          </select>
-        </AdminFilterCell>
-        <AdminFilterCell
-          label={period === "CUSTOM" ? "Fecha desde" : "Fecha"}
-          htmlFor="v2-appointments-date"
+            <span className="v2-quickbar-toggle-label">{periodQuickLabel}</span>
+          </button>
+          <button
+            type="button"
+            className={`v2-quickbar-date-btn${isCustomDateActive ? " is-active" : ""}`}
+            aria-label="Elegir fecha o rango"
+            aria-expanded={dateModalOpen}
+            aria-haspopup="dialog"
+            title="Elegir fecha, mes o rango"
+            onClick={openDateModal}
+          >
+            <CalendarDays size={16} aria-hidden="true" />
+            {isCustomDateActive && <span className="v2-quickbar-date-dot" aria-hidden="true" />}
+          </button>
+          <button
+            type="button"
+            className={`v2-quickbar-toggle v2-quickbar-status-toggle ${quickbarStatusTone(status)}`}
+            data-status-value={status}
+            aria-label={`Estado: ${quickbarStatusLabel(status)}. Tocar para cambiar`}
+            title={`Estado: ${quickbarStatusLabel(status)} (tocar para cambiar)`}
+            onClick={() => setStatus((prev) => nextQuickbarStatus(prev, canViewIncomplete))}
+          >
+            <ArrowUpDown size={12} className="v2-quickbar-status-icon" aria-hidden="true" />
+            <span className="v2-quickbar-status-label">{quickbarStatusLabel(status)}</span>
+          </button>
+          {showBarberToggle && (
+            <button
+              type="button"
+              className={`v2-quickbar-barber-toggle${data.barberId !== "ALL" ? " is-filtered" : ""}`}
+              data-barber-id={data.barberId}
+              aria-label={`Filtrar por barbero: ${barberQuickInfo.fullName}`}
+              title={barberQuickInfo.fullName}
+              onClick={() => data.setBarberId(nextQuickbarBarberId(data.barberId, staff.barbers))}
+            >
+              {barberQuickInfo.shortLabel}
+            </button>
+          )}
+        </div>
+      </section>
+      <Dialog open={dateModalOpen} onOpenChange={setDateModalOpen}>
+        <DialogContent
+          className="v2-dialog v2-turnos-date-dialog"
+          transitionMode="container-transform"
         >
-          <input
-            id="v2-appointments-date"
-            type="date"
-            value={date}
-            onChange={(e) => handleDateChange(e.target.value)}
-          />
-        </AdminFilterCell>
-        {period === "CUSTOM" && (
-          <AdminFilterCell label="Fecha hasta" htmlFor="v2-appointments-custom-end">
-            <input
-              id="v2-appointments-custom-end"
-              type="date"
-              value={customEndDate}
-              onChange={(e) => setCustomEndDate(e.target.value)}
-            />
-          </AdminFilterCell>
-        )}
-        <AdminFilterCell label="Barbero" htmlFor="v2-appointments-barber">
-          <select
-            id="v2-appointments-barber"
-            value={isStaffOperator(staff.profile.role) ? data.barberId : (staff.profile.barber_id ?? "")}
-            onChange={(e) => data.setBarberId(e.target.value)}
-            disabled={!isStaffOperator(staff.profile.role)}
-          >
-            {isStaffOperator(staff.profile.role) && <option value="ALL">Todo Kani</option>}
-            {staff.barbers.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        </AdminFilterCell>
-        <AdminFilterCell
-          label="Estado"
-          htmlFor="v2-appointments-status"
-          className={period === "CUSTOM" ? "v2-turnos-status-full" : undefined}
-        >
-          <select
-            id="v2-appointments-status"
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-          >
-            <option value="ALL">Todos</option>
-            <option value="CONFIRMED">Confirmados</option>
-            <option value="COMPLETED">Completados</option>
-            <option value="NO_SHOW">Ausentes</option>
-            <option value="CANCELLED">Cancelados</option>
-            {canViewIncomplete && <option value="INCOMPLETE">Incompletos</option>}
-          </select>
-        </AdminFilterCell>
-      </AdminFilterPanel>
+          <DialogTitle>Elegir fecha o rango</DialogTitle>
+          <DialogDescription className="sr-only">
+            Seleccioná un día puntual, un mes o un rango de fechas para filtrar los turnos.
+          </DialogDescription>
+
+          <div className="v2-turnos-date-section">
+            <label htmlFor="v2-appointments-date" className="v2-turnos-date-section-label">
+              Día puntual
+            </label>
+            <div className="v2-reschedule-date-trigger">
+              <span className="v2-reschedule-date-display">
+                {date ? formatRescheduleLongDate(date) : "Seleccionar día"}
+              </span>
+              <CalendarDays size={16} className="v2-reschedule-date-icon" aria-hidden="true" />
+              <input
+                id="v2-appointments-date"
+                type="date"
+                aria-label="Día puntual"
+                className="v2-reschedule-date-native"
+                value={date}
+                onClick={(e) => {
+                  try {
+                    (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
+                  } catch {
+                    // Fallback al comportamiento nativo
+                  }
+                }}
+                onChange={(e) => handleSelectSingleDate(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="v2-turnos-date-section">
+            <span className="v2-turnos-date-section-label">Mes</span>
+            <div className="v2-turnos-date-months-grid">
+              <button
+                type="button"
+                className={`v2-turnos-date-month-btn${period === "THIS_MONTH" ? " is-active" : ""}`}
+                aria-pressed={period === "THIS_MONTH"}
+                onClick={() => handleSelectMonth("THIS_MONTH")}
+              >
+                {formatV2AgendaPeriodLabel("THIS_MONTH", today)}
+              </button>
+              <button
+                type="button"
+                className={`v2-turnos-date-month-btn${period === "PREVIOUS_MONTH" ? " is-active" : ""}`}
+                aria-pressed={period === "PREVIOUS_MONTH"}
+                onClick={() => handleSelectMonth("PREVIOUS_MONTH")}
+              >
+                {formatV2AgendaPeriodLabel("PREVIOUS_MONTH", today)}
+              </button>
+            </div>
+          </div>
+
+          <div className="v2-turnos-date-section">
+            <span className="v2-turnos-date-section-label">Rango personalizado</span>
+            <div className="v2-turnos-date-range-grid">
+              <div className="v2-turnos-date-range-field">
+                <label htmlFor="v2-appointments-range-start">Fecha desde</label>
+                <div className="v2-reschedule-date-trigger v2-turnos-date-range-trigger">
+                  <span className="v2-reschedule-date-display">
+                    {draftRangeStart ? formatAdminV2Date(draftRangeStart) : "Desde"}
+                  </span>
+                  <CalendarDays size={14} className="v2-reschedule-date-icon" aria-hidden="true" />
+                  <input
+                    id="v2-appointments-range-start"
+                    type="date"
+                    aria-label="Fecha desde"
+                    className="v2-reschedule-date-native"
+                    value={draftRangeStart}
+                    onClick={(e) => {
+                      try {
+                        (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
+                      } catch {
+                        // Fallback al comportamiento nativo
+                      }
+                    }}
+                    onChange={(e) => setDraftRangeStart(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="v2-turnos-date-range-field">
+                <label htmlFor="v2-appointments-range-end">Fecha hasta</label>
+                <div className="v2-reschedule-date-trigger v2-turnos-date-range-trigger">
+                  <span className="v2-reschedule-date-display">
+                    {draftRangeEnd ? formatAdminV2Date(draftRangeEnd) : "Hasta"}
+                  </span>
+                  <CalendarDays size={14} className="v2-reschedule-date-icon" aria-hidden="true" />
+                  <input
+                    id="v2-appointments-range-end"
+                    type="date"
+                    aria-label="Fecha hasta"
+                    className="v2-reschedule-date-native"
+                    value={draftRangeEnd}
+                    onClick={(e) => {
+                      try {
+                        (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
+                      } catch {
+                        // Fallback al comportamiento nativo
+                      }
+                    }}
+                    onChange={(e) => setDraftRangeEnd(e.target.value)}
+                  />
+                </div>
+              </div>
+            </div>
+            {isDraftRangeInvalid && (
+              <p className="v2-range-warning" role="alert">
+                La fecha &apos;Fecha hasta&apos; debe ser igual o posterior a &apos;Fecha desde&apos;.
+              </p>
+            )}
+            <button
+              type="button"
+              className="v2-primary v2-turnos-date-apply-btn"
+              disabled={isDraftRangeInvalid || !draftRangeStart || !draftRangeEnd}
+              onClick={handleApplyCustomRange}
+            >
+              Aplicar rango
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <AdminV2SectionToolbar
         dateLabel={headerLabel}
         actionLabel="+ Agregar turno"
@@ -1925,11 +2115,7 @@ export function V2Appointments({
                         disabled={busy}
                         onClick={() => void updateAppointmentActionStatus("NO_SHOW")}
                       >
-                        {busy
-                          ? "Guardando…"
-                          : isMobileCard
-                            ? "No asistió"
-                            : "Marcar inasistencia"}
+                        {busy ? "Guardando…" : "Marcar ausente"}
                       </button>
                       <button
                         type="button"
