@@ -972,17 +972,17 @@ html[data-theme="dark"] .v2-incomplete-payway,
 }
 .v2-cash-summary-card {
   margin: 0;
-  padding: 8px 12px;
+  padding: 4px 12px;
 }
 .v2-cash-summary-main {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 6px;
+  gap: 0;
 }
 .v2-cash-summary-toggle {
   width: 100%;
-  min-height: 44px;
+  min-height: 36px;
   padding: 0;
   border: none;
   background: transparent;
@@ -1035,6 +1035,7 @@ html[data-theme="dark"] .v2-incomplete-payway,
 }
 .v2-cash-summary-breakdown.is-open {
   display: grid;
+  margin-top: 6px;
 }
 .v2-cash-metric {
   display: flex;
@@ -1099,6 +1100,7 @@ html[data-theme="dark"] .v2-incomplete-payway,
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
+    margin-top: 0;
   }
   .v2-cash-metric {
     min-width: 128px;
@@ -8558,4 +8560,260 @@ html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active)
   padding: 0 !important;
   opacity: 0 !important;
   cursor: pointer !important;
+}
+
+/* ==========================================================================
+   Pagos (Cobros registrados) Mobile Quickbar (< 768px) + Desktop Select Bar (>= 768px)
+   Mobile (< 768px): Quickbar compacta de 1 línea [ 📅 ] [ Período ] [ Barberos (solo isAdmin) ]
+                     Oculta .v2-filters (selects) sin ocultar pills de método ni total.
+   Desktop (>= 768px): Oculta la quickbar y mantiene intactos los <select> clásicos de .v2-filters.
+   ========================================================================== */
+.v2-payments-history-panel .v2-admin-filter-quickbar,
+html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-admin-filter-quickbar {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 6px !important;
+  padding: 0 !important;
+  margin: 0 0 8px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  border-radius: 14px !important;
+}
+
+.v2-payments-history-panel .v2-quickbar-toggle,
+.v2-payments-history-panel .v2-quickbar-date-btn,
+.v2-payments-history-panel .v2-quickbar-barber-toggle,
+html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-toggle,
+html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-date-btn,
+html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-barber-toggle {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  min-height: 40px !important;
+  height: 40px !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--lga-border, rgba(28, 25, 23, 0.18)) !important;
+  background: var(--lga-btn-secondary-bg, rgba(255, 255, 255, 0.24)) !important;
+  color: var(--foreground) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease !important;
+}
+
+.v2-payments-history-panel .v2-quickbar-period-toggle,
+html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-period-toggle {
+  flex: 1 1 0 !important;
+  min-width: 76px !important;
+  max-width: none !important;
+  padding: 0 8px !important;
+}
+
+.v2-payments-history-panel.is-barber-only .v2-quickbar-period-toggle,
+.v2-payments-history-panel .v2-admin-filter-quickbar.is-barber-only .v2-quickbar-period-toggle,
+html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel.is-barber-only .v2-quickbar-period-toggle,
+html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-admin-filter-quickbar.is-barber-only .v2-quickbar-period-toggle {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  max-width: none !important;
+}
+
+.v2-payments-history-panel .v2-quickbar-date-btn,
+html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-date-btn {
+  position: relative !important;
+  flex: 0 0 40px !important;
+  width: 40px !important;
+  min-width: 40px !important;
+  max-width: 40px !important;
+  max-height: 40px !important;
+  aspect-ratio: 1 / 1 !important;
+  padding: 0 !important;
+}
+
+.v2-payments-history-panel .v2-quickbar-date-dot {
+  position: absolute !important;
+  top: 5px !important;
+  right: 5px !important;
+  width: 6px !important;
+  height: 6px !important;
+  border-radius: 999px !important;
+  background: var(--gold, #c8a96b) !important;
+}
+
+.v2-payments-history-panel .v2-quickbar-barber-toggle,
+html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-barber-toggle {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 72px !important;
+  max-width: 96px !important;
+  padding: 0 10px !important;
+}
+
+.v2-payments-history-panel .v2-quickbar-date-btn,
+.v2-payments-history-panel .v2-quickbar-period-toggle.is-cycle,
+.v2-payments-history-panel .v2-quickbar-barber-toggle,
+html[data-theme="light"] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-date-btn,
+html[data-theme="light"] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-period-toggle.is-cycle,
+html[data-theme="light"] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-barber-toggle {
+  background: var(--lga-btn-secondary-bg, rgba(255, 255, 255, 0.24)) !important;
+  border-color: var(--lga-border, rgba(28, 25, 23, 0.18)) !important;
+  color: #252323 !important;
+}
+
+html[data-theme="dark"] .v2-payments-history-panel .v2-quickbar-date-btn,
+html[data-theme="dark"] .v2-payments-history-panel .v2-quickbar-period-toggle.is-cycle,
+html[data-theme="dark"] .v2-payments-history-panel .v2-quickbar-barber-toggle,
+html[data-theme="dark"] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-date-btn,
+html[data-theme="dark"] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-period-toggle.is-cycle,
+html[data-theme="dark"] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-barber-toggle {
+  background: var(--lga-btn-secondary-bg, rgba(255, 255, 255, 0.06)) !important;
+  border-color: var(--lga-border, rgba(255, 255, 255, 0.18)) !important;
+  color: #f3f1ed !important;
+}
+
+.v2-payments-history-panel .v2-quickbar-date-btn.is-active,
+.v2-payments-history-panel .v2-quickbar-period-toggle.is-custom,
+.v2-payments-history-panel .v2-quickbar-barber-toggle.is-filtered,
+html[data-theme="light"] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-date-btn.is-active,
+html[data-theme="light"] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-period-toggle.is-custom,
+html[data-theme="light"] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-barber-toggle.is-filtered {
+  background: rgba(200, 169, 107, 0.16) !important;
+  border-color: rgba(180, 146, 82, 0.52) !important;
+  color: #6e521b !important;
+}
+
+html[data-theme="dark"] .v2-payments-history-panel .v2-quickbar-date-btn.is-active,
+html[data-theme="dark"] .v2-payments-history-panel .v2-quickbar-period-toggle.is-custom,
+html[data-theme="dark"] .v2-payments-history-panel .v2-quickbar-barber-toggle.is-filtered,
+html[data-theme="dark"] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-date-btn.is-active,
+html[data-theme="dark"] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-period-toggle.is-custom,
+html[data-theme="dark"] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-barber-toggle.is-filtered {
+  background: rgba(200, 169, 107, 0.18) !important;
+  border-color: rgba(212, 175, 55, 0.5) !important;
+  color: #ebd094 !important;
+}
+
+.v2-payments-history-panel .v2-quickbar-toggle:active,
+.v2-payments-history-panel .v2-quickbar-date-btn:active,
+.v2-payments-history-panel .v2-quickbar-barber-toggle:active,
+html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-toggle:active,
+html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-date-btn:active,
+html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-barber-toggle:active {
+  transform: scale(0.97);
+}
+
+.v2-payments-history-panel .v2-quickbar-toggle:focus-visible,
+.v2-payments-history-panel .v2-quickbar-date-btn:focus-visible,
+.v2-payments-history-panel .v2-quickbar-barber-toggle:focus-visible,
+html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-toggle:focus-visible,
+html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-date-btn:focus-visible,
+html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-barber-toggle:focus-visible {
+  outline: 2px solid var(--gold) !important;
+  outline-offset: 2px !important;
+}
+
+.v2-payments-history-panel .v2-quickbar-toggle-label {
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+.v2-payments-history-panel .v2-quickbar-range-long,
+html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-range-long {
+  display: inline !important;
+}
+
+.v2-payments-history-panel .v2-quickbar-range-short,
+html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-range-short {
+  display: none !important;
+}
+
+@media (max-width: 439px) {
+  .v2-payments-history-panel:not(.is-barber-only) .v2-quickbar-range-long,
+  html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel:not(.is-barber-only) .v2-quickbar-range-long {
+    display: none !important;
+  }
+
+  .v2-payments-history-panel:not(.is-barber-only) .v2-quickbar-range-short,
+  html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel:not(.is-barber-only) .v2-quickbar-range-short {
+    display: inline !important;
+  }
+}
+
+@media (min-width: 768px) {
+  .v2-payments-history-panel .v2-admin-filter-quickbar,
+  html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-admin-filter-quickbar {
+    display: none !important;
+  }
+}
+
+@media (max-width: 767px) {
+  .v2-payments-history-panel .v2-admin-filter-quickbar,
+  html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-admin-filter-quickbar {
+    display: flex !important;
+    gap: 4px !important;
+  }
+
+  .v2-payments-history-panel > .v2-filters,
+  html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel > .v2-filters {
+    display: none !important;
+  }
+
+  .v2-payments-history-panel .v2-quickbar-toggle,
+  .v2-payments-history-panel .v2-quickbar-date-btn,
+  .v2-payments-history-panel .v2-quickbar-barber-toggle,
+  html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-toggle,
+  html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-date-btn,
+  html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-barber-toggle {
+    min-height: 38px !important;
+    height: 38px !important;
+    font-size: 12.5px !important;
+  }
+
+  .v2-payments-history-panel .v2-quickbar-date-btn,
+  html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-date-btn {
+    flex: 0 0 38px !important;
+    width: 38px !important;
+    min-width: 38px !important;
+    max-width: 38px !important;
+    max-height: 38px !important;
+  }
+}
+
+@media (max-width: 390px) {
+  .v2-payments-history-panel .v2-quickbar-toggle,
+  .v2-payments-history-panel .v2-quickbar-date-btn,
+  .v2-payments-history-panel .v2-quickbar-barber-toggle,
+  html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-toggle,
+  html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-date-btn,
+  html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-barber-toggle {
+    min-height: 36px !important;
+    height: 36px !important;
+    font-size: 12px !important;
+  }
+
+  .v2-payments-history-panel .v2-quickbar-date-btn,
+  html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-date-btn {
+    flex: 0 0 36px !important;
+    width: 36px !important;
+    min-width: 36px !important;
+    max-width: 36px !important;
+    max-height: 36px !important;
+  }
+
+  .v2-payments-history-panel .v2-quickbar-barber-toggle,
+  html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-barber-toggle {
+    min-width: 68px !important;
+    padding: 0 7px !important;
+  }
+}
+
+.v2-payments-date-dialog .v2-turnos-date-tabs {
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.45fr) minmax(0, 0.9fr);
 }

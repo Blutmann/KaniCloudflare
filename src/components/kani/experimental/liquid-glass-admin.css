@@ -363,14 +363,25 @@ html[data-theme] body[data-lg-admin="true"] .v2-payments-page {
 
 html[data-theme] body[data-lg-admin="true"] .v2-cash-summary-card {
   margin: 0 !important;
-  padding: 8px 12px !important;
+  padding: 4px 12px !important;
 }
 
 html[data-theme] body[data-lg-admin="true"] .v2-cash-summary-toggle {
+  min-height: 36px !important;
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
   color: var(--lga-text) !important;
+}
+
+@media (min-width: 1024px) {
+  html[data-theme] body[data-lg-admin="true"] .v2-cash-summary-card {
+    padding: 10px 16px !important;
+  }
+
+  html[data-theme] body[data-lg-admin="true"] .v2-cash-summary-toggle {
+    min-height: 0 !important;
+  }
 }
 
 html[data-theme] body[data-lg-admin="true"] .v2-cobro-panel {
