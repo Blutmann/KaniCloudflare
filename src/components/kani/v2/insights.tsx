@@ -532,9 +532,9 @@ export function V2Insights() {
       let contextHint = "";
       if (name === "Payway") {
         if (selectedBarberName === "ALL") {
-          contextHint = "Señas de Lautaro y Valentín · cuenta Lauti";
+          contextHint = "Valen/Lauti (Bco. Prov. Lauti)";
         } else if (normalizedBarber === "lautaro" || normalizedBarber === "valentin") {
-          contextHint = "Señas online · cuenta Payway de Lauti";
+          contextHint = "Señas online (Bco. Prov. Lauti)";
         } else {
           contextHint = "Señas online con tarjeta";
         }
@@ -548,8 +548,13 @@ export function V2Insights() {
         }
       }
 
+      const useShortActivity = name === "Payway" && selectedBarberName === "ALL";
       const activityHint =
-        count > 0 ? `${formatCountEs(count, "cobro", "cobros")} · ${share}%` : "";
+        count > 0
+          ? useShortActivity
+            ? `${count} · ${share}%`
+            : `${formatCountEs(count, "cobro", "cobros")} · ${share}%`
+          : "";
       const subtitle = [contextHint, activityHint].filter(Boolean).join(" · ");
 
       return { name, amount, count, share, subtitle };
@@ -899,10 +904,7 @@ export function V2Insights() {
                   </span>
                 )}
                 {dateBasis === "payment_date" && summary.count !== realServicesCount && (
-                  <span
-                    className="v2-muted"
-                    style={{ display: "block", marginTop: comparison !== null ? "4px" : undefined }}
-                  >
+                  <span className="v2-muted" style={{ display: "block" }}>
                     {formatCountEs(summary.count, "cobro", "cobros")} en caja
                   </span>
                 )}
@@ -922,7 +924,7 @@ export function V2Insights() {
               )}
               <span
                 className={finishedPendingCount > 0 ? "v2-insights-pending-charges" : "v2-muted"}
-                style={{ display: "block", marginTop: revenueComparison !== null ? "4px" : undefined }}
+                style={{ display: "block" }}
               >
                 {finishedPendingCount} sin cobrar
               </span>

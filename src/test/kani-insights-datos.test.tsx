@@ -146,7 +146,7 @@ describe('V2Insights — Datos', () => {
     expect(screen.getByText('Payway')).toBeInTheDocument();
     expect(screen.getByText('Mercado Pago')).toBeInTheDocument();
     expect(screen.queryByText('Tarjeta — Payway')).toBeNull();
-    expect(screen.getByText(/Señas de Lautaro y Valentín/)).toBeInTheDocument();
+    expect(screen.getByText('Valen/Lauti (Bco. Prov. Lauti) · 1 · 50%')).toBeInTheDocument();
     expect(screen.getByText(/Señas de Gonzalo/)).toBeInTheDocument();
 
     const select = screen.getByLabelText('Barbero') as HTMLSelectElement;
@@ -155,10 +155,12 @@ describe('V2Insights — Datos', () => {
     unmount();
 
     mockState.role = 'MANAGER';
+    mockState.selectedBarberId = 'b-lautaro';
     render(<V2Insights />);
     const managerSelect = screen.getByLabelText('Barbero') as HTMLSelectElement;
     expect(managerSelect.disabled).toBe(false);
     expect(Array.from(managerSelect.options).map((o) => o.text)).toEqual(['Todo Kani', 'Lautaro', 'Gonzalo']);
+    expect(screen.getByText(/Señas online \(Bco\. Prov\. Lauti\)/)).toBeInTheDocument();
   });
 
   it('scopes BARBER strictly to their own data and disables switching to other barbers', () => {
