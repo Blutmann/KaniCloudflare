@@ -914,7 +914,7 @@ export function V2Insights() {
           note={
             realServicesCount > 0 ? (
               <span className="v2-muted">
-                Promedio {money(Math.round(summary.value / realServicesCount))} por servicio
+                Prom. {money(Math.round(summary.value / realServicesCount))} / servicio
               </span>
             ) : null
           }
@@ -934,12 +934,14 @@ export function V2Insights() {
 
       {dateBasis === "appointment_date" && (
         <p className="v2-footnote" role="note">
-          Vista por fecha de turno: las señas se imputan al día del turno. Los registros de Pagos no se modifican.
+          Señas imputadas al día del turno · No altera Pagos.
         </p>
       )}
-      <p className="v2-footnote">
-        Cobros anulados: {voidedCount} · No se incluyen en la facturación.
-      </p>
+      {voidedCount > 0 && (
+        <p className="v2-footnote">
+          Cobros anulados: {voidedCount} · Excluidos de la facturación.
+        </p>
+      )}
       <div className="v2-chart-grid">
         <section className="v2-panel">
           <div className="v2-section-title">
@@ -1001,6 +1003,10 @@ export function V2Insights() {
                     </div>
                   ))}
                   <div style={{ marginTop: "12px", borderTop: "1px solid var(--v2-line, var(--border))", paddingTop: "8px" }}>
+                    <div className="v2-history-row">
+                      <span>Subtotal</span>
+                      <strong>{money(productionByService.listTotalArs)}</strong>
+                    </div>
                     {productionByService.discountsArs > 0 && (
                       <div className="v2-history-row">
                         <span>Descuentos</span>

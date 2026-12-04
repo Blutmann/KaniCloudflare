@@ -294,9 +294,7 @@ describe('V2Insights — Datos', () => {
     fireEvent.change(basisSelect, { target: { value: 'appointment_date' } });
     expect(cobradoCard()?.querySelector('strong')).toHaveTextContent('$0');
     expect(
-      screen.getByText(
-        'Vista por fecha de turno: las señas se imputan al día del turno. Los registros de Pagos no se modifican.',
-      ),
+      screen.getByText('Señas imputadas al día del turno · No altera Pagos.'),
     ).toBeInTheDocument();
 
     // Change range to 2026-12-21..2026-12-21: Por fecha de turno shows $28.000
@@ -308,7 +306,7 @@ describe('V2Insights — Datos', () => {
     fireEvent.change(basisSelect, { target: { value: 'payment_date' } });
     expect(cobradoCard()?.querySelector('strong')).toHaveTextContent('$23.000');
     expect(
-      screen.queryByText(/Vista por fecha de turno: las señas se imputan al día del turno/),
+      screen.queryByText(/Señas imputadas al día del turno/),
     ).toBeNull();
   });
 
@@ -405,9 +403,7 @@ describe('V2Insights — Datos', () => {
     expect(basisBtn).toHaveAttribute('data-basis-value', 'appointment_date');
     expect((screen.getByLabelText('Criterio') as HTMLSelectElement).value).toBe('appointment_date');
     expect(
-      screen.getByText(
-        'Vista por fecha de turno: las señas se imputan al día del turno. Los registros de Pagos no se modifican.',
-      ),
+      screen.getByText('Señas imputadas al día del turno · No altera Pagos.'),
     ).toBeInTheDocument();
 
     fireEvent.click(basisBtn);
@@ -588,6 +584,9 @@ describe('V2Insights — Datos', () => {
     fireEvent.change(screen.getByLabelText('Criterio'), { target: { value: 'appointment_date' } });
     expect(servicesPanel).toHaveTextContent('1 · $28.000');
     expect(servicesPanel).toHaveTextContent('1 · $20.000');
+    const panelText = servicesPanel?.textContent ?? '';
+    expect(panelText).toContain('Subtotal$48.000');
+    expect(panelText.indexOf('Subtotal')).toBeLessThan(panelText.indexOf('Descuentos'));
     expect(servicesPanel).toHaveTextContent('Descuentos');
     expect(servicesPanel).toHaveTextContent('-$5.000');
     expect(servicesPanel).toHaveTextContent('Extras / propinas');
@@ -868,10 +867,10 @@ describe('V2Insights — Datos', () => {
     expect(serviciosCard?.querySelector('strong')).toHaveTextContent('8');
     expect(serviciosCard).toHaveTextContent('18 cobros en caja');
 
-    // Valor total = 8 * $28.000 + 6 * $5.000 = $254.000 -> Promedio = round(254000 / 8) = $31.750 por servicio
+    // Valor total = 8 * $28.000 + 6 * $5.000 = $254.000 -> Prom. $31.750 / servicio
     const valorTotalCard = screen.getByText('Valor total').closest('article');
     expect(valorTotalCard).toHaveTextContent('$254.000');
-    expect(valorTotalCard).toHaveTextContent('Promedio $31.750 por servicio');
+    expect(valorTotalCard).toHaveTextContent('Prom. $31.750 / servicio');
 
     // Ritmo de servicios bar chart shows 8 services for 2026-11-29 (NOT 12 or 18)
     const chart = screen.getByRole('img', { name: /Servicios por día:/ });
@@ -882,5 +881,60 @@ describe('V2Insights — Datos', () => {
     expect(serviciosCard?.querySelector('strong')).toHaveTextContent('8');
     expect(serviciosCard).not.toHaveTextContent('cobros en caja');
     expect(chart).toHaveAttribute('aria-label', 'Servicios por día: 2026-11-29: 8');
+  });
+
+  it('oculta el aviso de Cobros anulados cuando voidedCount es 0 y lo muestra cuando es mayor a 0', () => {
+    mockState.appointments = [];
+    mockState.payments = [
+      {
+        id: 'p-valid',
+        barberId: 'b-lautaro',
+        barberName: 'Lautaro',
+        serviceName: 'Corte',
+        servicePriceArs: 28000,
+        discountArs: 0,
+        finalAmountArs: 28000,
+        collectedAmountArs: 28000,
+        paymentDate: '2026-11-29',
+        paymentTime: '11:00',
+        paymentMethod: 'Efectivo',
+        onlineDepositPaid: false,
+        onlineDepositAmountArs: 0,
+        appointmentId: null,
+        serviceOrigin: 'walk_in',
+      },
+    ];
+
+    const { unmount } = render(<V2Insights />);
+    fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'HOY' } });
+    expect(screen.queryByText(/Cobros anulados:/i)).toBeNull();
+    unmount();
+
+    mockState.payments = [
+      ...mockState.payments,
+      {
+        id: 'p-voided',
+        barberId: 'b-lautaro',
+        barberName: 'Lautaro',
+        serviceName: 'Anulado',
+        servicePriceArs: 0,
+        discountArs: 0,
+        finalAmountArs: 0,
+        collectedAmountArs: 0,
+        paymentDate: '2026-11-29',
+        paymentTime: '11:30',
+        paymentMethod: 'Efectivo',
+        onlineDepositPaid: false,
+        onlineDepositAmountArs: 0,
+        appointmentId: null,
+        serviceOrigin: 'walk_in',
+      },
+    ];
+
+    render(<V2Insights />);
+    fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'HOY' } });
+    expect(
+      screen.getByText('Cobros anulados: 1 · Excluidos de la facturación.'),
+    ).toBeInTheDocument();
   });
 });
