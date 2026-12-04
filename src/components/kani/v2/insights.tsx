@@ -529,33 +529,31 @@ export function V2Insights() {
       const count = matching.length;
       const share = totalCollected > 0 ? Math.round((amount / totalCollected) * 100) : 0;
 
-      let contextHint = "";
-      if (name === "Payway") {
-        if (selectedBarberName === "ALL") {
-          contextHint = "Valen/Lauti (Bco. Prov. Lauti)";
-        } else if (normalizedBarber === "lautaro" || normalizedBarber === "valentin") {
-          contextHint = "Señas online (Bco. Prov. Lauti)";
-        } else {
-          contextHint = "Señas online con tarjeta";
+      let subtitle = "";
+      if (selectedBarberName === "ALL" && name === "Payway") {
+        subtitle = count > 0 ? `${count} Señas de Valen y Lauti · ${share}%` : "Señas de Valen y Lauti";
+      } else if (selectedBarberName === "ALL" && name === "Mercado Pago") {
+        subtitle = count > 0 ? `${count} Señas de Gonza · ${share}%` : "Señas de Gonza";
+      } else {
+        let contextHint = "";
+        if (name === "Payway") {
+          if (normalizedBarber === "lautaro" || normalizedBarber === "valentin") {
+            contextHint = "Señas online (Bco. Prov. Lauti)";
+          } else {
+            contextHint = "Señas online con tarjeta";
+          }
+        } else if (name === "Mercado Pago") {
+          if (normalizedBarber === "gonzalo") {
+            contextHint = "Señas online · cuenta Mercado Pago";
+          } else {
+            contextHint = "Señas online";
+          }
         }
-      } else if (name === "Mercado Pago") {
-        if (selectedBarberName === "ALL") {
-          contextHint = "Señas de Gonzalo";
-        } else if (normalizedBarber === "gonzalo") {
-          contextHint = "Señas online · cuenta Mercado Pago";
-        } else {
-          contextHint = "Señas online";
-        }
-      }
 
-      const useShortActivity = name === "Payway" && selectedBarberName === "ALL";
-      const activityHint =
-        count > 0
-          ? useShortActivity
-            ? `${count} · ${share}%`
-            : `${formatCountEs(count, "cobro", "cobros")} · ${share}%`
-          : "";
-      const subtitle = [contextHint, activityHint].filter(Boolean).join(" · ");
+        const activityHint =
+          count > 0 ? `${formatCountEs(count, "cobro", "cobros")} · ${share}%` : "";
+        subtitle = [contextHint, activityHint].filter(Boolean).join(" · ");
+      }
 
       return { name, amount, count, share, subtitle };
     });

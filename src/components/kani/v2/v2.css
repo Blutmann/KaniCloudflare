@@ -8988,10 +8988,10 @@ html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quick
 @media (max-width: 767px) {
   .v2-insights-page .v2-metrics-four .v2-metric,
   html[data-theme] body[data-lg-admin="true"] .v2-insights-page .v2-metrics-four .v2-metric {
-    justify-content: flex-start !important;
+    justify-content: center !important;
     align-items: flex-start !important;
     padding: 10px 11px !important;
-    gap: 3px !important;
+    gap: 4px !important;
   }
 
   .v2-insights-page .v2-metrics-four .v2-metric > span,
@@ -9029,13 +9029,25 @@ html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quick
   }
 }
 
+.v2-insights-page .v2-metrics-four .v2-metric,
+html[data-theme] body[data-lg-admin="true"] .v2-insights-page .v2-metrics-four .v2-metric {
+  gap: 4px !important;
+}
+
 .v2-insights-page .v2-metrics-four .v2-metric .v2-muted,
 .v2-insights-page .v2-metrics-four .v2-metric .v2-insights-pending-charges,
 html[data-theme] body[data-lg-admin="true"] .v2-insights-page .v2-metrics-four .v2-metric .v2-muted,
 html[data-theme] body[data-lg-admin="true"] .v2-insights-page .v2-metrics-four .v2-metric .v2-insights-pending-charges {
-  margin-top: 4px !important;
+  margin-top: 0 !important;
   font-size: 11px !important;
   line-height: 1.35 !important;
+}
+
+.v2-insights-page .v2-metrics-four .v2-metric .v2-trend-badge + .v2-muted,
+.v2-insights-page .v2-metrics-four .v2-metric .v2-trend-badge + .v2-insights-pending-charges,
+html[data-theme] body[data-lg-admin="true"] .v2-insights-page .v2-metrics-four .v2-metric .v2-trend-badge + .v2-muted,
+html[data-theme] body[data-lg-admin="true"] .v2-insights-page .v2-metrics-four .v2-metric .v2-trend-badge + .v2-insights-pending-charges {
+  margin-top: 4px !important;
 }
 
 .v2-insights-page .v2-insights-pending-charges {

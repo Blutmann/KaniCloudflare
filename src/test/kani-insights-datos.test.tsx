@@ -146,8 +146,8 @@ describe('V2Insights — Datos', () => {
     expect(screen.getByText('Payway')).toBeInTheDocument();
     expect(screen.getByText('Mercado Pago')).toBeInTheDocument();
     expect(screen.queryByText('Tarjeta — Payway')).toBeNull();
-    expect(screen.getByText('Valen/Lauti (Bco. Prov. Lauti) · 1 · 50%')).toBeInTheDocument();
-    expect(screen.getByText(/Señas de Gonzalo/)).toBeInTheDocument();
+    expect(screen.getByText('1 Señas de Valen y Lauti · 50%')).toBeInTheDocument();
+    expect(screen.getByText('1 Señas de Gonza · 50%')).toBeInTheDocument();
 
     const select = screen.getByLabelText('Barbero') as HTMLSelectElement;
     expect(select.disabled).toBe(false);
