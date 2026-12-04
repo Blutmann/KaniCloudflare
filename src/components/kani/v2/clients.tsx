@@ -26,8 +26,8 @@ const CLIENT_ORDER_LABELS: Record<ClientOrder, string> = {
   "name-desc": "Nombre Z–A",
 };
 const CLIENT_ORDER_SHORT_LABELS: Record<ClientOrder, string> = {
-  newest: "Recientes",
-  oldest: "Antiguos",
+  newest: "Nuevos",
+  oldest: "Viejos",
   "name-asc": "A–Z",
   "name-desc": "Z–A",
 };

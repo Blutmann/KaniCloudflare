@@ -132,11 +132,11 @@ describe('KANI — Optimización de Clientes y Exportación Excel', () => {
     expect(controlsRow.contains(exportBtn)).toBe(true);
     expect(exportBtn.getAttribute('title')).toBe('Exportar clientes a Excel');
 
-    // Mobile quickbar: single-row order toggle cycles Recientes -> Antiguos -> A–Z -> Z–A with full aria-label
+    // Mobile quickbar: single-row order toggle cycles Nuevos -> Viejos -> A–Z -> Z–A with full aria-label
     const orderToggle = screen.getByRole('button', { name: 'Ordenar por: Más recientes' });
-    expect(orderToggle).toHaveTextContent('Recientes');
+    expect(orderToggle).toHaveTextContent('Nuevos');
     fireEvent.click(orderToggle);
-    expect(orderToggle).toHaveTextContent('Antiguos');
+    expect(orderToggle).toHaveTextContent('Viejos');
     expect(orderToggle).toHaveAttribute('aria-label', 'Ordenar por: Más antiguos');
     fireEvent.click(orderToggle);
     expect(orderToggle).toHaveTextContent('A–Z');
@@ -145,7 +145,7 @@ describe('KANI — Optimización de Clientes y Exportación Excel', () => {
     expect(orderToggle).toHaveTextContent('Z–A');
     expect(orderToggle).toHaveAttribute('aria-label', 'Ordenar por: Nombre Z–A');
     fireEvent.click(orderToggle);
-    expect(orderToggle).toHaveTextContent('Recientes');
+    expect(orderToggle).toHaveTextContent('Nuevos');
 
     const stickyBar = container.querySelector('.v2-client-sticky-bar');
     expect(stickyBar).toBeTruthy();

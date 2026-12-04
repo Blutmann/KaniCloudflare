@@ -9222,13 +9222,33 @@ html[data-theme="dark"] .v2-insights-page .v2-insights-pending-charges {
 
   .v2-clients-page .v2-client-toolbar-container .v2-search,
   html[data-theme] body[data-lg-admin="true"] .v2-clients-page .v2-client-toolbar-container .v2-search {
+    display: flex !important;
+    align-items: center !important;
+    min-width: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
     min-height: 38px !important;
     height: 38px !important;
     margin: 0 !important;
+    padding: 0 9px !important;
+    gap: 6px !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+    border-radius: 10px !important;
+  }
+
+  html[data-theme] body[data-lg-admin="true"] .v2-clients-page .v2-client-toolbar-container .v2-search {
+    background: var(--lga-input-bg) !important;
+    background-color: var(--lga-input-bg) !important;
+    border: 1px solid var(--lga-border) !important;
   }
 
   .v2-clients-page .v2-client-toolbar-container .v2-search svg,
   html[data-theme] body[data-lg-admin="true"] .v2-clients-page .v2-client-toolbar-container .v2-search svg {
+    position: static !important;
+    left: auto !important;
+    top: auto !important;
+    transform: none !important;
     width: 14px !important;
     height: 14px !important;
     flex-shrink: 0 !important;
@@ -9236,8 +9256,16 @@ html[data-theme="dark"] .v2-insights-page .v2-insights-pending-charges {
 
   .v2-clients-page .v2-client-toolbar-container .v2-search input,
   html[data-theme] body[data-lg-admin="true"] .v2-clients-page .v2-client-toolbar-container .v2-search input {
-    min-height: 38px !important;
-    height: 38px !important;
+    min-width: 0 !important;
+    width: 100% !important;
+    flex: 1 1 0 !important;
+    min-height: 36px !important;
+    height: 36px !important;
+    padding: 0 !important;
+    border: none !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
     font-size: 12px !important;
   }
 
@@ -9252,6 +9280,8 @@ html[data-theme="dark"] .v2-insights-page .v2-insights-pending-charges {
   html[data-theme] body[data-lg-admin="true"] .v2-clients-page .v2-client-toolbar-container .v2-client-export-btn {
     grid-column: 3 !important;
     grid-row: 1 !important;
+    position: relative !important;
+    z-index: 1 !important;
     width: 38px !important;
     min-width: 38px !important;
     max-width: 38px !important;
@@ -9283,6 +9313,8 @@ html[data-theme="dark"] .v2-insights-page .v2-insights-pending-charges {
   html[data-theme] body[data-lg-admin="true"] .v2-clients-page .v2-client-mobile-quickbar {
     grid-column: 2 !important;
     grid-row: 1 !important;
+    position: relative !important;
+    z-index: 1 !important;
     display: flex !important;
     align-items: center !important;
     min-width: 0 !important;
