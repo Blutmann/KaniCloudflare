@@ -7951,6 +7951,28 @@ html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar
   white-space: nowrap !important;
 }
 
+.v2-turnos-filter-panel .v2-quickbar-range-long,
+html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-range-long {
+  display: inline !important;
+}
+
+.v2-turnos-filter-panel .v2-quickbar-range-short,
+html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-range-short {
+  display: none !important;
+}
+
+@media (max-width: 439px) {
+  .v2-turnos-filter-panel:not(.is-barber-only) .v2-quickbar-range-long,
+  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel:not(.is-barber-only) .v2-quickbar-range-long {
+    display: none !important;
+  }
+
+  .v2-turnos-filter-panel:not(.is-barber-only) .v2-quickbar-range-short,
+  html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel:not(.is-barber-only) .v2-quickbar-range-short {
+    display: inline !important;
+  }
+}
+
 .v2-turnos-filter-panel .v2-quickbar-period-toggle.is-custom,
 html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-period-toggle.is-custom {
   background: rgba(200, 169, 107, 0.16) !important;
