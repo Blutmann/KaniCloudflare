@@ -9020,4 +9020,21 @@ html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quick
     font-size: 12px !important;
     line-height: 1.35 !important;
   }
+
+  .v2-insights-page .v2-trend-badge,
+  html[data-theme] body[data-lg-admin="true"] .v2-insights-page .v2-trend-badge {
+    font-size: 10px !important;
+    white-space: nowrap !important;
+    padding: 2px 6px !important;
+  }
+}
+
+.v2-insights-page .v2-insights-pending-charges {
+  color: #a16207;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+html[data-theme="dark"] .v2-insights-page .v2-insights-pending-charges {
+  color: #f3c46b;
 }

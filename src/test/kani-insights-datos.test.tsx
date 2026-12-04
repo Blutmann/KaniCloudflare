@@ -572,7 +572,7 @@ describe('V2Insights — Datos', () => {
     expect(servicesPanel).toHaveTextContent('1 · 25% · $22.000');
 
     // Pending CONFIRMED deposit note
-    expect(servicesPanel).toHaveTextContent('Señas de turnos sin cerrar (Confirmados): $5.000 (1 turno)');
+    expect(servicesPanel).toHaveTextContent('Señas sin cerrar (1): $5.000');
 
     // Discounts and extras ONLY on COMPLETED (CONFIRMED deposit does NOT count as -$23.000 discount)
     expect(servicesPanel).toHaveTextContent(
@@ -593,7 +593,7 @@ describe('V2Insights — Datos', () => {
     expect(servicesPanel).toHaveTextContent('+$2.000');
     expect(servicesPanel).toHaveTextContent('Total producido');
     expect(servicesPanel).toHaveTextContent('$45.000');
-    expect(servicesPanel).toHaveTextContent('Señas de turnos sin cerrar (Confirmados): $5.000 (1 turno)');
+    expect(servicesPanel).toHaveTextContent('Señas sin cerrar (1): $5.000');
   });
 
   it('Por fecha de turno — caso Gonza: 10 cortes de $28.000 (2 a $25.000, 3 con seña previa de $5.000) -> $280.000 / -$6.000 / $274.000 y seña confirmada aparte', () => {
@@ -745,7 +745,7 @@ describe('V2Insights — Datos', () => {
     expect(servicesPanel).not.toHaveTextContent('Extras / propinas');
     expect(servicesPanel).toHaveTextContent('Total producido');
     expect(servicesPanel).toHaveTextContent('$274.000');
-    expect(servicesPanel).toHaveTextContent('Señas de turnos sin cerrar (Confirmados): $5.000 (1 turno)');
+    expect(servicesPanel).toHaveTextContent('Señas sin cerrar (1): $5.000');
   });
 
   it('Servicios KPI, Ritmo de servicios y Promedio por servicio cuentan 8 servicios reales (y no 12 ni 18) con 8 COMPLETED (4 con seña+saldo) + 6 señas CONFIRMED', () => {
@@ -937,4 +937,163 @@ describe('V2Insights — Datos', () => {
       screen.getByText('Cobros anulados: 1 · Excluidos de la facturación.'),
     ).toBeInTheDocument();
   });
+
+  it('muestra "N sin cobrar" en la card Cobrado solo para turnos CONFIRMED finalizados y "0 sin cobrar" cuando no hay pendientes', () => {
+    vi.useFakeTimers();
+    try {
+      // 2026-11-29 14:00 Argentina (UTC-3 = 17:00Z)
+      vi.setSystemTime(new Date('2026-11-29T17:00:00Z'));
+
+      mockState.payments = [];
+      mockState.appointments = [
+        // 1) Finished CONFIRMED (11:00 -> ended at 11:45 < 14:00) => counts
+        {
+          id: 'apt-fin-1',
+          barberId: 'b-lautaro',
+          barber: 'Lautaro',
+          date: '2026-11-29',
+          time: '11:00',
+          duration: 45,
+          statusCode: 'CONFIRMED',
+        },
+        // 2) Finished CONFIRMED (12:00 -> ended at 12:45 < 14:00) => counts
+        {
+          id: 'apt-fin-2',
+          barberId: 'b-gonzalo',
+          barber: 'Gonzalo',
+          date: '2026-11-29',
+          time: '12:00',
+          duration: 45,
+          statusCode: 'CONFIRMED',
+        },
+        // 3) Future CONFIRMED (16:00 > 14:00) => does NOT count
+        {
+          id: 'apt-future',
+          barberId: 'b-lautaro',
+          barber: 'Lautaro',
+          date: '2026-11-29',
+          time: '16:00',
+          duration: 45,
+          statusCode: 'CONFIRMED',
+        },
+        // 4) Already COMPLETED => does NOT count
+        {
+          id: 'apt-completed',
+          barberId: 'b-lautaro',
+          barber: 'Lautaro',
+          date: '2026-11-29',
+          time: '10:00',
+          duration: 45,
+          statusCode: 'COMPLETED',
+        },
+        // 5) CANCELLED => does NOT count
+        {
+          id: 'apt-cancelled',
+          barberId: 'b-lautaro',
+          barber: 'Lautaro',
+          date: '2026-11-29',
+          time: '09:00',
+          duration: 45,
+          statusCode: 'CANCELLED',
+        },
+        // 6) Incomplete checkout (PENDING_PAYMENT) => does NOT count
+        {
+          id: 'apt-incomplete',
+          barberId: 'b-lautaro',
+          barber: 'Lautaro',
+          date: '2026-11-29',
+          time: '09:30',
+          duration: 45,
+          statusCode: 'PENDING',
+          paymentStatus: 'PENDING_PAYMENT',
+        },
+      ];
+
+      const { unmount } = render(<V2Insights />);
+      fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'HOY' } });
+
+      const cobradoCard = screen.getByText('Cobrado').closest('.v2-metric') as HTMLElement;
+      const pendingNode = cobradoCard.querySelector('.v2-insights-pending-charges');
+      expect(pendingNode).not.toBeNull();
+      expect(pendingNode).toHaveTextContent('2 sin cobrar');
+      unmount();
+
+      // Now with 0 finished CONFIRMED appointments
+      mockState.appointments = [
+        {
+          id: 'apt-completed-only',
+          barberId: 'b-lautaro',
+          barber: 'Lautaro',
+          date: '2026-11-29',
+          time: '10:00',
+          duration: 45,
+          statusCode: 'COMPLETED',
+        },
+      ];
+
+      render(<V2Insights />);
+      fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'HOY' } });
+
+      const cobradoCardZero = screen.getByText('Cobrado').closest('.v2-metric') as HTMLElement;
+      expect(cobradoCardZero.querySelector('.v2-insights-pending-charges')).toBeNull();
+      expect(cobradoCardZero).toHaveTextContent('0 sin cobrar');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('usa el mes concreto y año corto ("Octubre 26" / "Septiembre 26") en la comparación mensual', () => {
+    // businessDateToday() is mocked to '2026-11-29'
+    // ESTE_MES = Nov 2026 -> compares vs Octubre 26
+    // MES_ANTERIOR = Oct 2026 -> compares vs Septiembre 26
+    mockState.appointments = [];
+    mockState.payments = [
+      {
+        id: 'p-nov',
+        barberId: 'b-lautaro',
+        barberName: 'Lautaro',
+        serviceName: 'Corte',
+        servicePriceArs: 28000,
+        finalAmountArs: 28000,
+        collectedAmountArs: 28000,
+        paymentDate: '2026-11-15',
+        paymentMethod: 'Efectivo',
+        serviceOrigin: 'walk_in',
+      },
+      {
+        id: 'p-oct',
+        barberId: 'b-lautaro',
+        barberName: 'Lautaro',
+        serviceName: 'Corte',
+        servicePriceArs: 28000,
+        finalAmountArs: 28000,
+        collectedAmountArs: 14000,
+        paymentDate: '2026-10-15',
+        paymentMethod: 'Efectivo',
+        serviceOrigin: 'walk_in',
+      },
+      {
+        id: 'p-sep',
+        barberId: 'b-lautaro',
+        barberName: 'Lautaro',
+        serviceName: 'Corte',
+        servicePriceArs: 28000,
+        finalAmountArs: 28000,
+        collectedAmountArs: 7000,
+        paymentDate: '2026-09-15',
+        paymentMethod: 'Efectivo',
+        serviceOrigin: 'walk_in',
+      },
+    ];
+
+    render(<V2Insights />);
+
+    fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'ESTE_MES' } });
+    const cobradoCard = screen.getByText('Cobrado').closest('.v2-metric') as HTMLElement;
+    expect(cobradoCard).toHaveTextContent('+100% vs Octubre 26');
+
+    fireEvent.change(screen.getByLabelText('Período'), { target: { value: 'MES_ANTERIOR' } });
+    expect(cobradoCard).toHaveTextContent('+100% vs Septiembre 26');
+  });
 });
+

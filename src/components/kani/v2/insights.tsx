@@ -16,7 +16,11 @@ import {
   type InsightsDateBasis,
 } from "@/lib/kani-v2";
 import { isIncompleteCheckoutAppointment } from "@/lib/kani-appointments";
-import { businessDateToday, addCalendarDays } from "@/lib/kani-mobile-appointments";
+import {
+  businessDateToday,
+  addCalendarDays,
+  isAppointmentTemporallyFinished,
+} from "@/lib/kani-mobile-appointments";
 import {
   formatCompactQuickbarDate,
   formatLongSpanishDate,
@@ -241,11 +245,14 @@ export function V2Insights() {
 
     // 9. Mes anterior (dinámico)
     const prevMonthName = MONTH_NAMES[prevMonthNum - 1];
+    const prevMonthShortLabel = `${prevMonthName} ${String(prevMonthYear).slice(-2)}`;
     const mesAnteriorStart = esteMesPrevStart;
     const mesAnteriorEnd = esteMesPrevEnd;
 
     const prev2MonthNum = prevMonthNum === 1 ? 12 : prevMonthNum - 1;
     const prev2MonthYear = prevMonthNum === 1 ? prevMonthYear - 1 : prevMonthYear;
+    const prev2MonthName = MONTH_NAMES[prev2MonthNum - 1];
+    const prev2MonthShortLabel = `${prev2MonthName} ${String(prev2MonthYear).slice(-2)}`;
     const lastDayPrev2Month = new Date(prev2MonthYear, prev2MonthNum, 0).getDate();
     const mesAnteriorPrevStart = `${prev2MonthYear}-${String(prev2MonthNum).padStart(2, "0")}-01`;
     const mesAnteriorPrevEnd = `${prev2MonthYear}-${String(prev2MonthNum).padStart(2, "0")}-${String(lastDayPrev2Month).padStart(2, "0")}`;
@@ -303,7 +310,7 @@ export function V2Insights() {
         end: esteMesEnd,
         prevStart: esteMesPrevStart,
         prevEnd: esteMesPrevEnd,
-        prevLabel: "el mes anterior",
+        prevLabel: prevMonthShortLabel,
         isYearly: false,
       },
       ESTE_ANIO: {
@@ -349,7 +356,7 @@ export function V2Insights() {
         end: mesAnteriorEnd,
         prevStart: mesAnteriorPrevStart,
         prevEnd: mesAnteriorPrevEnd,
-        prevLabel: "el mes previo",
+        prevLabel: prev2MonthShortLabel,
         isYearly: false,
       },
       ANIO_ANTERIOR: {
@@ -419,6 +426,12 @@ export function V2Insights() {
   const revenueComparison = changePercent(summary.collected, previousSummary.collected);
   const cancelledCount = appointments.filter((a) => a.statusCode === "CANCELLED").length;
   const pendingCount = appointments.filter((a) => a.statusCode === "PENDING").length;
+  const finishedPendingCount = appointments.filter(
+    (a) =>
+      !isIncompleteCheckoutAppointment(a) &&
+      a.statusCode === "CONFIRMED" &&
+      isAppointmentTemporallyFinished(a),
+  ).length;
   const suggestions = buildInsightSuggestions({
     currentServicesCount: realServicesCount,
     previousServicesCount: previousRealServicesCount,
@@ -901,11 +914,19 @@ export function V2Insights() {
           label="Cobrado"
           value={money(summary.collected)}
           note={
-            revenueComparison !== null ? (
-              <span className={`v2-trend-badge ${revenueComparison >= 0 ? "positive" : "negative"}`}>
-                {revenueComparison > 0 ? "+" : ""}{revenueComparison}% vs {activeRange.prevLabel}
+            <>
+              {revenueComparison !== null && (
+                <span className={`v2-trend-badge ${revenueComparison >= 0 ? "positive" : "negative"}`}>
+                  {revenueComparison > 0 ? "+" : ""}{revenueComparison}% vs {activeRange.prevLabel}
+                </span>
+              )}
+              <span
+                className={finishedPendingCount > 0 ? "v2-insights-pending-charges" : "v2-muted"}
+                style={{ display: "block", marginTop: revenueComparison !== null ? "4px" : undefined }}
+              >
+                {finishedPendingCount} sin cobrar
               </span>
-            ) : null
+            </>
           }
         />
         <Metric
@@ -1028,8 +1049,7 @@ export function V2Insights() {
               )}
               {pendingConfirmedDeposits.count > 0 && (
                 <p className="v2-footnote" style={{ marginTop: "12px" }}>
-                  Señas de turnos sin cerrar (Confirmados): {money(pendingConfirmedDeposits.amountArs)} (
-                  {formatCountEs(pendingConfirmedDeposits.count, "turno", "turnos")})
+                  Señas sin cerrar ({pendingConfirmedDeposits.count}): {money(pendingConfirmedDeposits.amountArs)}
                 </p>
               )}
             </>
@@ -1057,8 +1077,7 @@ export function V2Insights() {
               ))}
               {pendingConfirmedDeposits.count > 0 && (
                 <p className="v2-footnote" style={{ marginTop: "12px" }}>
-                  Señas de turnos sin cerrar (Confirmados): {money(pendingConfirmedDeposits.amountArs)} (
-                  {formatCountEs(pendingConfirmedDeposits.count, "turno", "turnos")})
+                  Señas sin cerrar ({pendingConfirmedDeposits.count}): {money(pendingConfirmedDeposits.amountArs)}
                 </p>
               )}
               {(completedAdjustments.discountsArs > 0 || completedAdjustments.extrasArs > 0) && (
