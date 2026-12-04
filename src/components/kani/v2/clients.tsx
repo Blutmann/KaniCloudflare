@@ -25,6 +25,12 @@ const CLIENT_ORDER_LABELS: Record<ClientOrder, string> = {
   "name-asc": "Nombre A–Z",
   "name-desc": "Nombre Z–A",
 };
+const CLIENT_ORDER_SHORT_LABELS: Record<ClientOrder, string> = {
+  newest: "Recientes",
+  oldest: "Antiguos",
+  "name-asc": "A–Z",
+  "name-desc": "Z–A",
+};
 
 function clientDate(value: string) {
   const [year, month, day] = value.slice(0, 10).split("-");
@@ -208,7 +214,7 @@ export function V2Clients() {
                 aria-label="Buscar cliente"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar nombre, celular o email"
+                placeholder={`Buscar (${rows.length} ${rows.length === 1 ? "cliente" : "clientes"})`}
               />
             </span>
           </label>
@@ -258,14 +264,11 @@ export function V2Clients() {
                 return CLIENT_ORDER_CYCLE[(idx + 1) % CLIENT_ORDER_CYCLE.length];
               })
             }
-            aria-label={`Ordenar clientes (actual: ${CLIENT_ORDER_LABELS[order]})`}
+            aria-label={`Ordenar por: ${CLIENT_ORDER_LABELS[order]}`}
           >
             <ArrowUpDown size={14} aria-hidden="true" />
-            <span>{CLIENT_ORDER_LABELS[order]}</span>
+            <span>{CLIENT_ORDER_SHORT_LABELS[order]}</span>
           </button>
-          <span className="v2-client-mobile-count">
-            {rows.length} {rows.length === 1 ? "cliente" : "clientes"}
-          </span>
         </div>
       </div>
 

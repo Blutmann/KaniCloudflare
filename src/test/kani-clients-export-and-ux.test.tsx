@@ -122,7 +122,7 @@ describe('KANI — Optimización de Clientes y Exportación Excel', () => {
     expect(controlsRow).toBeTruthy();
 
     expect(screen.getByLabelText('Buscar cliente')).toBeTruthy();
-    expect(screen.getByPlaceholderText('Buscar nombre, celular o email')).toBeTruthy();
+    expect(screen.getByPlaceholderText('Buscar (2 clientes)')).toBeTruthy();
     const desktopAddBtn = searchRow.querySelector('.v2-client-add-btn--desktop');
     expect(desktopAddBtn).toBeTruthy();
     expect(desktopAddBtn?.textContent).toContain('Nuevo cliente');
@@ -132,18 +132,20 @@ describe('KANI — Optimización de Clientes y Exportación Excel', () => {
     expect(controlsRow.contains(exportBtn)).toBe(true);
     expect(exportBtn.getAttribute('title')).toBe('Exportar clientes a Excel');
 
-    // Mobile quickbar: order toggle cycles newest -> oldest -> name-asc -> name-desc + client counter
-    const orderToggle = screen.getByRole('button', { name: /Ordenar clientes \(actual: Más recientes\)/i });
-    expect(orderToggle).toHaveTextContent('Más recientes');
-    expect(toolbar.querySelector('.v2-client-mobile-count')).toHaveTextContent('2 clientes');
+    // Mobile quickbar: single-row order toggle cycles Recientes -> Antiguos -> A–Z -> Z–A with full aria-label
+    const orderToggle = screen.getByRole('button', { name: 'Ordenar por: Más recientes' });
+    expect(orderToggle).toHaveTextContent('Recientes');
     fireEvent.click(orderToggle);
-    expect(orderToggle).toHaveTextContent('Más antiguos');
+    expect(orderToggle).toHaveTextContent('Antiguos');
+    expect(orderToggle).toHaveAttribute('aria-label', 'Ordenar por: Más antiguos');
     fireEvent.click(orderToggle);
-    expect(orderToggle).toHaveTextContent('Nombre A–Z');
+    expect(orderToggle).toHaveTextContent('A–Z');
+    expect(orderToggle).toHaveAttribute('aria-label', 'Ordenar por: Nombre A–Z');
     fireEvent.click(orderToggle);
-    expect(orderToggle).toHaveTextContent('Nombre Z–A');
+    expect(orderToggle).toHaveTextContent('Z–A');
+    expect(orderToggle).toHaveAttribute('aria-label', 'Ordenar por: Nombre Z–A');
     fireEvent.click(orderToggle);
-    expect(orderToggle).toHaveTextContent('Más recientes');
+    expect(orderToggle).toHaveTextContent('Recientes');
 
     const stickyBar = container.querySelector('.v2-client-sticky-bar');
     expect(stickyBar).toBeTruthy();
@@ -154,13 +156,13 @@ describe('KANI — Optimización de Clientes y Exportación Excel', () => {
     const addButtons = screen.getAllByRole('button', { name: /Nuevo cliente/i });
     expect(addButtons).toHaveLength(2);
 
-    // Search filters list without affecting toolbar/sticky bar
-    fireEvent.change(screen.getByPlaceholderText('Buscar nombre, celular o email'), {
+    // Search filters list and updates compact count placeholder
+    fireEvent.change(screen.getByPlaceholderText('Buscar (2 clientes)'), {
       target: { value: 'Carlos' },
     });
     expect(screen.getAllByText('Carlos Gardel').length).toBeGreaterThan(0);
     expect(screen.queryByText('Ana Pérez')).toBeNull();
-    expect(toolbar.querySelector('.v2-client-mobile-count')).toHaveTextContent('1 cliente');
+    expect(screen.getByPlaceholderText('Buscar (1 cliente)')).toBeTruthy();
 
     // Clicking Nuevo cliente opens creation dialog
     fireEvent.click(desktopAddBtn!);
