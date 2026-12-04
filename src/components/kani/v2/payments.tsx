@@ -9,6 +9,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLocation, useSearch } from "@tanstack/react-router";
 import { MotionConfig, motion, useReducedMotion } from "motion/react";
 import {
+  ArrowUpDown,
   CalendarDays,
   CheckCircle2,
   ChevronDown,
@@ -222,6 +223,63 @@ export function paymentsQuickbarPeriodLabel(
   }
 }
 
+export type PaymentMethodFilter =
+  | "ALL"
+  | "Efectivo"
+  | "Transferencia"
+  | "Payway"
+  | "Mercado Pago";
+
+const PAYMENTS_QUICKBAR_METHOD_CYCLE: readonly PaymentMethodFilter[] = [
+  "ALL",
+  "Efectivo",
+  "Transferencia",
+  "Payway",
+  "Mercado Pago",
+] as const;
+
+export function nextPaymentsQuickbarMethod(current: PaymentMethodFilter): PaymentMethodFilter {
+  const idx = PAYMENTS_QUICKBAR_METHOD_CYCLE.indexOf(current);
+  if (idx === -1) return "ALL";
+  return (
+    PAYMENTS_QUICKBAR_METHOD_CYCLE[(idx + 1) % PAYMENTS_QUICKBAR_METHOD_CYCLE.length] ?? "ALL"
+  );
+}
+
+export function paymentsQuickbarMethodLabel(current: PaymentMethodFilter): string {
+  switch (current) {
+    case "ALL":
+      return "Todos";
+    case "Efectivo":
+      return "Efectivo";
+    case "Transferencia":
+      return "Transf.";
+    case "Payway":
+      return "Payway";
+    case "Mercado Pago":
+      return "M. Pago";
+  }
+}
+
+export function paymentsQuickbarMethodFullLabel(current: PaymentMethodFilter): string {
+  switch (current) {
+    case "ALL":
+      return "Todos los métodos";
+    case "Efectivo":
+      return "Efectivo";
+    case "Transferencia":
+      return "Transferencia";
+    case "Payway":
+      return "Payway";
+    case "Mercado Pago":
+      return "Mercado Pago";
+  }
+}
+
+export function paymentsQuickbarMethodTone(current: PaymentMethodFilter): "is-all" | "is-filtered" {
+  return current === "ALL" ? "is-all" : "is-filtered";
+}
+
 export function V2Payments() {
   const data = useV2();
   const staff = useAdminStaff();
@@ -248,9 +306,7 @@ export function V2Payments() {
   const [clientPhone, setClientPhone] = useState("");
   const [period, setPeriod] = useState<PaymentPeriodFilter>("TODAY");
   const [showCashBreakdown, setShowCashBreakdown] = useState(false);
-  const [methodFilter, setMethodFilter] = useState<
-    "ALL" | "Efectivo" | "Transferencia" | "Payway" | "Mercado Pago"
-  >("ALL");
+  const [methodFilter, setMethodFilter] = useState<PaymentMethodFilter>("ALL");
   const [customStartDate, setCustomStartDate] = useState(today);
   const [customEndDate, setCustomEndDate] = useState(today);
   const [dateModalOpen, setDateModalOpen] = useState(false);
@@ -1169,6 +1225,19 @@ export function V2Payments() {
                 <span className="v2-quickbar-toggle-label">{periodQuickLabel}</span>
               )}
             </button>
+            <button
+              type="button"
+              className={`v2-quickbar-toggle v2-quickbar-status-toggle ${paymentsQuickbarMethodTone(methodFilter)}`}
+              data-method-value={methodFilter}
+              aria-label={`Método: ${paymentsQuickbarMethodFullLabel(methodFilter)}. Tocar para cambiar`}
+              title={`Método: ${paymentsQuickbarMethodFullLabel(methodFilter)} (tocar para cambiar)`}
+              onClick={() => setMethodFilter((prev) => nextPaymentsQuickbarMethod(prev))}
+            >
+              <ArrowUpDown size={12} className="v2-quickbar-status-icon" aria-hidden="true" />
+              <span className="v2-quickbar-status-label">
+                {paymentsQuickbarMethodLabel(methodFilter)}
+              </span>
+            </button>
             {isAdmin && (
               <button
                 type="button"
@@ -1260,8 +1329,7 @@ export function V2Payments() {
           <div className="v2-history-total">
             <strong>{money(summary.collected)}</strong>
             <span>
-              Total recaudado · valor de servicios {money(summary.value)} · señas online{" "}
-              {money(summary.deposits)}
+              Servicios {money(summary.value)} · Señas {money(summary.deposits)}
             </span>
           </div>
           {!filteredHistory.length && (

@@ -990,35 +990,41 @@ html[data-theme="dark"] .v2-incomplete-payway,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 6px 10px;
+  flex-wrap: nowrap;
+  gap: 6px;
   cursor: pointer;
   text-align: left;
   min-width: 0;
 }
 .v2-cash-summary-eyebrow {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   letter-spacing: normal;
   color: var(--muted-foreground);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .v2-cash-summary-amount-row {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  gap: 5px;
+  min-width: 0;
 }
 .v2-cash-summary-amount {
-  font-size: clamp(19px, 2.6vw, 24px);
+  font-size: clamp(15.5px, 4.3vw, 18px);
   font-weight: 700;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
   color: var(--foreground);
+  white-space: nowrap;
 }
 .v2-cash-summary-count {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
   color: var(--muted-foreground);
+  white-space: nowrap;
 }
 .v2-cash-summary-chevron {
   display: inline-flex;
@@ -1086,10 +1092,18 @@ html[data-theme="dark"] .v2-incomplete-payway,
     pointer-events: none;
   }
   .v2-cash-summary-eyebrow {
+    font-size: 13px;
     white-space: nowrap;
   }
   .v2-cash-summary-amount-row {
     flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .v2-cash-summary-amount {
+    font-size: clamp(19px, 2.6vw, 24px);
+  }
+  .v2-cash-summary-count {
+    font-size: 12px;
   }
   .v2-cash-summary-chevron {
     display: none;
@@ -8623,6 +8637,23 @@ html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-admin
   max-width: none !important;
 }
 
+.v2-payments-history-panel .v2-quickbar-status-toggle,
+html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-status-toggle {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  gap: 5px !important;
+  padding: 0 9px !important;
+}
+
+.v2-payments-history-panel.is-barber-only .v2-quickbar-status-toggle,
+.v2-payments-history-panel .v2-admin-filter-quickbar.is-barber-only .v2-quickbar-status-toggle,
+html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel.is-barber-only .v2-quickbar-status-toggle,
+html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-admin-filter-quickbar.is-barber-only .v2-quickbar-status-toggle {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+}
+
 .v2-payments-history-panel .v2-quickbar-date-btn,
 html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-date-btn {
   position: relative !important;
@@ -8656,9 +8687,11 @@ html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quick
 
 .v2-payments-history-panel .v2-quickbar-date-btn,
 .v2-payments-history-panel .v2-quickbar-period-toggle.is-cycle,
+.v2-payments-history-panel .v2-quickbar-status-toggle.is-all,
 .v2-payments-history-panel .v2-quickbar-barber-toggle,
 html[data-theme="light"] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-date-btn,
 html[data-theme="light"] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-period-toggle.is-cycle,
+html[data-theme="light"] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-status-toggle.is-all,
 html[data-theme="light"] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-barber-toggle {
   background: var(--lga-btn-secondary-bg, rgba(255, 255, 255, 0.24)) !important;
   border-color: var(--lga-border, rgba(28, 25, 23, 0.18)) !important;
@@ -8667,9 +8700,11 @@ html[data-theme="light"] body[data-lg-admin="true"] .v2-payments-history-panel .
 
 html[data-theme="dark"] .v2-payments-history-panel .v2-quickbar-date-btn,
 html[data-theme="dark"] .v2-payments-history-panel .v2-quickbar-period-toggle.is-cycle,
+html[data-theme="dark"] .v2-payments-history-panel .v2-quickbar-status-toggle.is-all,
 html[data-theme="dark"] .v2-payments-history-panel .v2-quickbar-barber-toggle,
 html[data-theme="dark"] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-date-btn,
 html[data-theme="dark"] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-period-toggle.is-cycle,
+html[data-theme="dark"] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-status-toggle.is-all,
 html[data-theme="dark"] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-barber-toggle {
   background: var(--lga-btn-secondary-bg, rgba(255, 255, 255, 0.06)) !important;
   border-color: var(--lga-border, rgba(255, 255, 255, 0.18)) !important;
@@ -8678,9 +8713,11 @@ html[data-theme="dark"] body[data-lg-admin="true"] .v2-payments-history-panel .v
 
 .v2-payments-history-panel .v2-quickbar-date-btn.is-active,
 .v2-payments-history-panel .v2-quickbar-period-toggle.is-custom,
+.v2-payments-history-panel .v2-quickbar-status-toggle.is-filtered,
 .v2-payments-history-panel .v2-quickbar-barber-toggle.is-filtered,
 html[data-theme="light"] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-date-btn.is-active,
 html[data-theme="light"] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-period-toggle.is-custom,
+html[data-theme="light"] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-status-toggle.is-filtered,
 html[data-theme="light"] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-barber-toggle.is-filtered {
   background: rgba(200, 169, 107, 0.16) !important;
   border-color: rgba(180, 146, 82, 0.52) !important;
@@ -8689,9 +8726,11 @@ html[data-theme="light"] body[data-lg-admin="true"] .v2-payments-history-panel .
 
 html[data-theme="dark"] .v2-payments-history-panel .v2-quickbar-date-btn.is-active,
 html[data-theme="dark"] .v2-payments-history-panel .v2-quickbar-period-toggle.is-custom,
+html[data-theme="dark"] .v2-payments-history-panel .v2-quickbar-status-toggle.is-filtered,
 html[data-theme="dark"] .v2-payments-history-panel .v2-quickbar-barber-toggle.is-filtered,
 html[data-theme="dark"] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-date-btn.is-active,
 html[data-theme="dark"] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-period-toggle.is-custom,
+html[data-theme="dark"] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-status-toggle.is-filtered,
 html[data-theme="dark"] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-barber-toggle.is-filtered {
   background: rgba(200, 169, 107, 0.18) !important;
   border-color: rgba(212, 175, 55, 0.5) !important;
@@ -8717,7 +8756,13 @@ html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quick
   outline-offset: 2px !important;
 }
 
-.v2-payments-history-panel .v2-quickbar-toggle-label {
+.v2-payments-history-panel .v2-quickbar-status-icon {
+  flex: 0 0 auto !important;
+  opacity: 0.82;
+}
+
+.v2-payments-history-panel .v2-quickbar-toggle-label,
+.v2-payments-history-panel .v2-quickbar-status-label {
   min-width: 0 !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
@@ -8761,7 +8806,9 @@ html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quick
   }
 
   .v2-payments-history-panel > .v2-filters,
-  html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel > .v2-filters {
+  .v2-payments-history-panel .v2-method-filter-pills,
+  html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel > .v2-filters,
+  html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-method-filter-pills {
     display: none !important;
   }
 
@@ -8796,6 +8843,12 @@ html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quick
     min-height: 36px !important;
     height: 36px !important;
     font-size: 12px !important;
+  }
+
+  .v2-payments-history-panel .v2-quickbar-status-toggle,
+  html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-status-toggle {
+    padding: 0 7px !important;
+    gap: 4px !important;
   }
 
   .v2-payments-history-panel .v2-quickbar-date-btn,

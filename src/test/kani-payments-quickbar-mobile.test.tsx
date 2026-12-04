@@ -71,7 +71,11 @@ import {
   formatPaymentsNumericQuickbarRange,
   isPaymentsQuickbarCyclePeriod,
   nextPaymentsQuickbarBarberId,
+  nextPaymentsQuickbarMethod,
   nextPaymentsQuickbarPeriod,
+  paymentsQuickbarMethodFullLabel,
+  paymentsQuickbarMethodLabel,
+  paymentsQuickbarMethodTone,
   paymentsQuickbarPeriodLabel,
   paymentsQuickbarPeriodTone,
 } from "@/components/kani/v2/payments";
@@ -140,14 +144,35 @@ describe("Pagos Mobile Quickbar (<768px), 3-tab Date Modal, and Compact Caja del
     expect(formatQuickbarBarberCode("ALL", mocks.barbers).shortLabel).toBe("Barberos");
     expect(formatQuickbarBarberCode("b-lau", mocks.barbers).shortLabel).toBe("Lauti");
     expect(formatQuickbarBarberCode("b-gon", mocks.barbers).shortLabel).toBe("Gonza");
+
+    // Method cycle: ALL -> Efectivo -> Transferencia -> Payway -> Mercado Pago -> ALL
+    expect(nextPaymentsQuickbarMethod("ALL")).toBe("Efectivo");
+    expect(nextPaymentsQuickbarMethod("Efectivo")).toBe("Transferencia");
+    expect(nextPaymentsQuickbarMethod("Transferencia")).toBe("Payway");
+    expect(nextPaymentsQuickbarMethod("Payway")).toBe("Mercado Pago");
+    expect(nextPaymentsQuickbarMethod("Mercado Pago")).toBe("ALL");
+
+    expect(paymentsQuickbarMethodLabel("ALL")).toBe("Todos");
+    expect(paymentsQuickbarMethodLabel("Efectivo")).toBe("Efectivo");
+    expect(paymentsQuickbarMethodLabel("Transferencia")).toBe("Transf.");
+    expect(paymentsQuickbarMethodLabel("Payway")).toBe("Payway");
+    expect(paymentsQuickbarMethodLabel("Mercado Pago")).toBe("M. Pago");
+
+    expect(paymentsQuickbarMethodFullLabel("ALL")).toBe("Todos los métodos");
+    expect(paymentsQuickbarMethodFullLabel("Transferencia")).toBe("Transferencia");
+    expect(paymentsQuickbarMethodFullLabel("Mercado Pago")).toBe("Mercado Pago");
+
+    expect(paymentsQuickbarMethodTone("ALL")).toBe("is-all");
+    expect(paymentsQuickbarMethodTone("Efectivo")).toBe("is-filtered");
+    expect(paymentsQuickbarMethodTone("Mercado Pago")).toBe("is-filtered");
   });
 
-  it("renders 3 quickbar buttons for ADMIN/MANAGER and 2 for BARBER while preserving method pills, totals, and desktop selects", () => {
+  it("renders 4 quickbar buttons ([📅] [Período] [⇅ Método] [Barberos]) for ADMIN/MANAGER and 3 for BARBER, cycles methodFilter, and renders compact total subtitle", () => {
     const today = businessDateToday();
     const yesterday = addCalendarDays(today, -1);
     mocks.payments = [
       {
-        id: "p-today",
+        id: "p-today-cash",
         barberId: "b-lau",
         barberName: "Lautaro",
         serviceName: "Corte",
@@ -161,6 +186,39 @@ describe("Pagos Mobile Quickbar (<768px), 3-tab Date Modal, and Compact Caja del
         onlineDepositPaid: false,
         onlineDepositAmountArs: 0,
         appointmentId: null,
+      },
+      {
+        id: "p-today-transfer",
+        barberId: "b-lau",
+        barberName: "Lautaro",
+        serviceName: "Barba",
+        servicePriceArs: 15000,
+        discountArs: 0,
+        finalAmountArs: 15000,
+        collectedAmountArs: 15000,
+        paymentDate: today,
+        paymentTime: "10:45",
+        paymentMethod: "Transferencia",
+        onlineDepositPaid: false,
+        onlineDepositAmountArs: 0,
+        appointmentId: null,
+      },
+      {
+        id: "p-today-mp",
+        barberId: "b-gon",
+        barberName: "Gonzalo",
+        serviceName: "Corte",
+        servicePriceArs: 28000,
+        discountArs: 0,
+        finalAmountArs: 28000,
+        collectedAmountArs: 5000,
+        paymentDate: today,
+        paymentTime: "11:00",
+        paymentMethod: "Mercado Pago",
+        onlineDepositPaid: true,
+        onlineDepositAmountArs: 5000,
+        isDepositMovement: true,
+        appointmentId: "a-mp",
       },
       {
         id: "p-yesterday",
@@ -187,16 +245,56 @@ describe("Pagos Mobile Quickbar (<768px), 3-tab Date Modal, and Compact Caja del
     expect(quickbar).toBeInTheDocument();
     expect(quickbar.querySelector(".v2-quickbar-date-btn")).toBeInTheDocument();
     const periodBtn = quickbar.querySelector(".v2-quickbar-period-toggle") as HTMLButtonElement;
+    const methodBtn = quickbar.querySelector(".v2-quickbar-status-toggle") as HTMLButtonElement;
     const barberBtn = quickbar.querySelector(".v2-quickbar-barber-toggle") as HTMLButtonElement;
     expect(periodBtn).toBeInTheDocument();
+    expect(methodBtn).toBeInTheDocument();
     expect(barberBtn).toBeInTheDocument();
     expect(periodBtn.textContent).toBe("Hoy");
+    expect(methodBtn.textContent).toBe("Todos");
+    expect(methodBtn).toHaveClass("is-all");
     expect(barberBtn.textContent).toBe("Barberos");
 
-    // Method pills, total, and classic desktop selects remain intact
+    // Method pills, compact total subtitle, and classic desktop selects remain intact
     expect(historyPanel.querySelector(".v2-filters")).toBeInTheDocument();
     expect(historyPanel.querySelector(".v2-method-filter-pills")).toBeInTheDocument();
-    expect(historyPanel.querySelector(".v2-history-total")).toBeInTheDocument();
+    const historyTotal = historyPanel.querySelector(".v2-history-total")!;
+    expect(historyTotal).toBeInTheDocument();
+    expect(historyTotal.textContent).toContain("Servicios");
+    expect(historyTotal.textContent).toContain("Señas");
+    expect(historyTotal.textContent).not.toContain("Total recaudado · valor de servicios");
+
+    // Clicking method toggle cycles ALL -> Efectivo -> Transferencia -> Payway -> Mercado Pago -> ALL
+    expect(within(historyPanel as HTMLElement).getByText("3 cobros")).toBeInTheDocument();
+
+    fireEvent.click(methodBtn);
+    expect(methodBtn.getAttribute("data-method-value")).toBe("Efectivo");
+    expect(methodBtn.textContent).toBe("Efectivo");
+    expect(methodBtn).toHaveClass("is-filtered");
+    expect(within(historyPanel as HTMLElement).getByText("1 cobro")).toBeInTheDocument();
+
+    fireEvent.click(methodBtn);
+    expect(methodBtn.getAttribute("data-method-value")).toBe("Transferencia");
+    expect(methodBtn.textContent).toBe("Transf.");
+    expect(methodBtn.getAttribute("aria-label")).toContain("Transferencia");
+    expect(within(historyPanel as HTMLElement).getByText("1 cobro")).toBeInTheDocument();
+
+    fireEvent.click(methodBtn);
+    expect(methodBtn.getAttribute("data-method-value")).toBe("Payway");
+    expect(methodBtn.textContent).toBe("Payway");
+    expect(within(historyPanel as HTMLElement).getByText("0 cobros")).toBeInTheDocument();
+
+    fireEvent.click(methodBtn);
+    expect(methodBtn.getAttribute("data-method-value")).toBe("Mercado Pago");
+    expect(methodBtn.textContent).toBe("M. Pago");
+    expect(methodBtn.getAttribute("title")).toContain("Mercado Pago");
+    expect(within(historyPanel as HTMLElement).getByText("1 cobro")).toBeInTheDocument();
+
+    fireEvent.click(methodBtn);
+    expect(methodBtn.getAttribute("data-method-value")).toBe("ALL");
+    expect(methodBtn.textContent).toBe("Todos");
+    expect(methodBtn).toHaveClass("is-all");
+    expect(within(historyPanel as HTMLElement).getByText("3 cobros")).toBeInTheDocument();
 
     // Clicking period toggle cycles TODAY -> YESTERDAY and updates totals
     fireEvent.click(periodBtn);
@@ -214,7 +312,7 @@ describe("Pagos Mobile Quickbar (<768px), 3-tab Date Modal, and Compact Caja del
     ).toBe("Lauti");
     unmount();
 
-    // BARBER role: only 2 buttons ([📅] + [Período]), no barber toggle
+    // BARBER role: 3 buttons ([📅] [Período] [⇅ Método]), no barber toggle
     mocks.role = "BARBER";
     mocks.staffBarberId = "b-lau";
     mocks.selectedBarberId = "ALL";
@@ -225,6 +323,7 @@ describe("Pagos Mobile Quickbar (<768px), 3-tab Date Modal, and Compact Caja del
     expect(barberQuickbar).toHaveClass("is-barber-only");
     expect(barberQuickbar.querySelector(".v2-quickbar-date-btn")).toBeInTheDocument();
     expect(barberQuickbar.querySelector(".v2-quickbar-period-toggle")).toBeInTheDocument();
+    expect(barberQuickbar.querySelector(".v2-quickbar-status-toggle")).toBeInTheDocument();
     expect(barberQuickbar.querySelector(".v2-quickbar-barber-toggle")).toBeNull();
   });
 
@@ -332,7 +431,7 @@ describe("Pagos Mobile Quickbar (<768px), 3-tab Date Modal, and Compact Caja del
     expect(periodBtn).toHaveClass("is-custom");
   });
 
-  it("enforces compact Caja del día mobile CSS and Pagos quickbar mobile/desktop CSS contracts", () => {
+  it("enforces single-line Caja del día mobile CSS and Pagos quickbar mobile/desktop CSS contracts", () => {
     const v2Css = fs.readFileSync(
       path.resolve(process.cwd(), "src/components/kani/v2/v2.css"),
       "utf8",
@@ -342,11 +441,28 @@ describe("Pagos Mobile Quickbar (<768px), 3-tab Date Modal, and Compact Caja del
       "utf8",
     );
 
-    // 1. Compact Caja del día in v2.css
+    // 1. Compact & single-line Caja del día in v2.css
     expect(v2Css).toMatch(/\.v2-cash-summary-card\s*\{[^}]*padding:\s*4px 12px;/);
     expect(v2Css).toMatch(/\.v2-cash-summary-main\s*\{[^}]*gap:\s*0;/);
-    expect(v2Css).toMatch(/\.v2-cash-summary-toggle\s*\{[^}]*min-height:\s*36px;/);
+    expect(v2Css).toMatch(
+      /\.v2-cash-summary-toggle\s*\{[^}]*min-height:\s*36px;[^}]*flex-wrap:\s*nowrap;[^}]*gap:\s*6px;/,
+    );
+    expect(v2Css).toMatch(
+      /\.v2-cash-summary-eyebrow\s*\{[^}]*font-size:\s*12\.5px;[^}]*white-space:\s*nowrap;[^}]*flex-shrink:\s*0;/,
+    );
+    expect(v2Css).toMatch(
+      /\.v2-cash-summary-amount-row\s*\{[^}]*justify-content:\s*flex-end;[^}]*flex-wrap:\s*nowrap;[^}]*gap:\s*5px;[^}]*min-width:\s*0;/,
+    );
+    expect(v2Css).toMatch(
+      /\.v2-cash-summary-amount\s*\{[^}]*font-size:\s*clamp\(15\.5px,\s*4\.3vw,\s*18px\);[^}]*white-space:\s*nowrap;/,
+    );
+    expect(v2Css).toMatch(
+      /\.v2-cash-summary-count\s*\{[^}]*font-size:\s*11\.5px;[^}]*white-space:\s*nowrap;/,
+    );
     expect(v2Css).toMatch(/\.v2-cash-summary-breakdown\.is-open\s*\{[^}]*margin-top:\s*6px;/);
+    expect(v2Css).toMatch(
+      /@media \(min-width: 1024px\)[\s\S]*?\.v2-cash-summary-amount\s*\{[^}]*font-size:\s*clamp\(19px,\s*2\.6vw,\s*24px\);/,
+    );
     expect(v2Css).toMatch(
       /@media \(min-width: 1024px\)[\s\S]*?\.v2-cash-summary-breakdown\.is-open\s*\{[^}]*margin-top:\s*0;/,
     );
@@ -359,7 +475,13 @@ describe("Pagos Mobile Quickbar (<768px), 3-tab Date Modal, and Compact Caja del
       /body\[data-lg-admin="true"\] \.v2-cash-summary-toggle\s*\{[^}]*min-height:\s*36px !important;/,
     );
 
-    // 3. Pagos quickbar visibility: hidden on desktop >=768px, visible on mobile <768px hiding .v2-filters
+    // 3. Pagos quickbar layout and mobile/desktop visibility
+    expect(v2Css).toMatch(
+      /\.v2-payments-history-panel \.v2-quickbar-period-toggle[\s\S]*?flex:\s*1 1 0 !important;/,
+    );
+    expect(v2Css).toMatch(
+      /\.v2-payments-history-panel \.v2-quickbar-status-toggle[\s\S]*?flex:\s*0 0 auto !important;/,
+    );
     expect(v2Css).toMatch(
       /@media \(min-width: 768px\)[\s\S]*?\.v2-payments-history-panel \.v2-admin-filter-quickbar[\s\S]*?display: none !important;/,
     );
@@ -367,7 +489,7 @@ describe("Pagos Mobile Quickbar (<768px), 3-tab Date Modal, and Compact Caja del
       /@media \(max-width: 767px\)[\s\S]*?\.v2-payments-history-panel \.v2-admin-filter-quickbar[\s\S]*?display: flex !important;/,
     );
     expect(v2Css).toMatch(
-      /@media \(max-width: 767px\)[\s\S]*?\.v2-payments-history-panel > \.v2-filters[\s\S]*?display: none !important;/,
+      /@media \(max-width: 767px\)[\s\S]*?\.v2-payments-history-panel > \.v2-filters,[\s\S]*?\.v2-payments-history-panel \.v2-method-filter-pills[\s\S]*?display: none !important;/,
     );
   });
 });
