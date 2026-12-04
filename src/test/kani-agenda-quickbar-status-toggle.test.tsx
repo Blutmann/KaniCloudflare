@@ -633,7 +633,18 @@ describe("Turnos Quickbar Unificada — [📅] [Período] [↑↓ Estado] [Barbe
     expect(v2Css).toContain("min-width: 72px !important;");
     expect(v2Css).toContain("min-width: 68px !important;");
     expect(v2Css).toContain("min-width: 76px !important;");
-    expect(v2Css).toContain("max-width: 88px !important;");
+    expect(v2Css).toContain("padding: 0 9px !important;");
+    expect(v2Css).toContain("padding: 14px 11px !important;");
+    expect(v2Css).toContain("gap: 2px 3px !important;");
+    expect(v2Css).toContain("color: #5b21b6;");
+    expect(v2Css).toContain("color: #c4b5fd;");
+    const liquidGlassAdminCss = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/kani/experimental/liquid-glass-admin.css"),
+      "utf8",
+    );
+    expect(liquidGlassAdminCss).toContain("color: #5b21b6 !important;");
+    expect(liquidGlassAdminCss).toContain("color: #c4b5fd !important;");
+    expect(liquidGlassAdminCss).toContain('content: "★"');
     expect(liquidGlassCss).toContain(":not(.v2-turnos-date-tab):not(.v2-turnos-date-month-btn)");
   });
 });

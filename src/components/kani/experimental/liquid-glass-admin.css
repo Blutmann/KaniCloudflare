@@ -2092,8 +2092,15 @@ body[data-lg-admin="true"] .v2-status-cancelled::before {
 }
 
 body[data-lg-admin="true"] .v2-status-completed {
-  border: 1px solid rgba(200, 169, 107, 0.50) !important;
-  background: rgba(200, 169, 107, 0.12) !important;
+  border: 1px solid rgba(124, 58, 237, 0.44) !important;
+  background: rgba(124, 58, 237, 0.11) !important;
+  color: #5b21b6 !important;
+}
+html[data-theme="dark"] body[data-lg-admin="true"] .v2-status-completed,
+.dark body[data-lg-admin="true"] .v2-status-completed {
+  border-color: rgba(167, 139, 250, 0.46) !important;
+  background: rgba(139, 92, 246, 0.18) !important;
+  color: #c4b5fd !important;
 }
 body[data-lg-admin="true"] .v2-status-completed::before { content: "★"; }
 
@@ -2188,7 +2195,7 @@ html[data-theme="dark"] body[data-lg-admin="true"] .v2-notif-pill.v2-notif-pendi
   }
 
   body[data-lg-admin="true"] .v2-appointment--clean-mobile {
-    padding: 14px !important;
+    padding: 14px 11px !important;
     gap: 12px !important;
   }
 

@@ -867,15 +867,15 @@ html[data-theme="dark"] .v2-status-confirmed,
   background: rgba(58, 156, 104, 0.18);
 }
 .v2-status-completed {
-  color: #6e521b;
-  border-color: rgba(180, 146, 82, 0.52);
-  background: rgba(200, 169, 107, 0.16);
+  color: #5b21b6;
+  border-color: rgba(124, 58, 237, 0.44);
+  background: rgba(124, 58, 237, 0.11);
 }
 html[data-theme="dark"] .v2-status-completed,
 .dark .v2-status-completed {
-  color: #ebd094;
-  border-color: rgba(212, 175, 55, 0.5);
-  background: rgba(200, 169, 107, 0.18);
+  color: #c4b5fd;
+  border-color: rgba(167, 139, 250, 0.46);
+  background: rgba(139, 92, 246, 0.18);
 }
 .v2-status-cancelled {
   color: #9f1239;
@@ -5840,7 +5840,7 @@ html[data-theme="light"] .v2-past-badge {
   }
 
   .v2-appointments-page .v2-appointment--clean-mobile {
-    padding: 14px !important;
+    padding: 14px 11px !important;
     gap: 12px !important;
   }
 
@@ -5935,7 +5935,7 @@ html[data-theme="light"] .v2-past-badge {
     display: flex !important;
     align-items: baseline !important;
     flex-wrap: wrap !important;
-    gap: 2px 5px !important;
+    gap: 2px 3px !important;
     font-size: 12.5px !important;
     line-height: 1.35 !important;
     color: var(--muted-foreground) !important;
@@ -7801,9 +7801,9 @@ html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar
 
 .v2-turnos-filter-panel .v2-quickbar-period-toggle,
 html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-period-toggle {
-  flex: 0 0 auto !important;
+  flex: 1 1 0 !important;
   min-width: 76px !important;
-  max-width: 88px !important;
+  max-width: none !important;
   padding: 0 8px !important;
 }
 
@@ -7818,10 +7818,19 @@ html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-admin-fi
 
 .v2-turnos-filter-panel .v2-quickbar-status-toggle,
 html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle {
-  flex: 1 1 0 !important;
+  flex: 0 0 auto !important;
+  width: auto !important;
   min-width: 0 !important;
   gap: 5px !important;
-  padding: 0 10px !important;
+  padding: 0 9px !important;
+}
+
+.v2-turnos-filter-panel.is-barber-only .v2-quickbar-status-toggle,
+.v2-turnos-filter-panel .v2-admin-filter-quickbar.is-barber-only .v2-quickbar-status-toggle,
+html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel.is-barber-only .v2-quickbar-status-toggle,
+html[data-theme] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-admin-filter-quickbar.is-barber-only .v2-quickbar-status-toggle {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
 }
 
 .v2-turnos-filter-panel .v2-quickbar-date-btn,
@@ -7973,16 +7982,16 @@ html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-q
 
 .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-completed,
 html[data-theme="light"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-completed {
-  background: rgba(200, 169, 107, 0.16) !important;
-  border-color: rgba(180, 146, 82, 0.52) !important;
-  color: #6e521b !important;
+  background: rgba(124, 58, 237, 0.11) !important;
+  border-color: rgba(124, 58, 237, 0.44) !important;
+  color: #5b21b6 !important;
 }
 
 html[data-theme="dark"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-completed,
 html[data-theme="dark"] body[data-lg-admin="true"] .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-completed {
-  background: rgba(200, 169, 107, 0.18) !important;
-  border-color: rgba(212, 175, 55, 0.5) !important;
-  color: #ebd094 !important;
+  background: rgba(139, 92, 246, 0.18) !important;
+  border-color: rgba(167, 139, 250, 0.46) !important;
+  color: #c4b5fd !important;
 }
 
 .v2-turnos-filter-panel .v2-quickbar-status-toggle.is-cancelled,
