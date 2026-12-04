@@ -8980,3 +8980,33 @@ html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quick
     margin-top: 6px !important;
   }
 }
+
+/* ==========================================================================
+   Datos: 4 KPI cards compactas y en 1 línea en Mobile (< 768px)
+   Desktop (>= 768px) y otras vistas con .v2-metric permanecen intactas.
+   ========================================================================== */
+@media (max-width: 767px) {
+  .v2-insights-page .v2-metrics-four .v2-metric,
+  html[data-theme] body[data-lg-admin="true"] .v2-insights-page .v2-metrics-four .v2-metric {
+    padding: 10px 11px !important;
+    gap: 3px !important;
+  }
+
+  .v2-insights-page .v2-metrics-four .v2-metric > span,
+  html[data-theme] body[data-lg-admin="true"] .v2-insights-page .v2-metrics-four .v2-metric > span {
+    line-height: 1.3 !important;
+  }
+
+  .v2-insights-page .v2-metrics-four .v2-metric strong,
+  html[data-theme] body[data-lg-admin="true"] .v2-insights-page .v2-metrics-four .v2-metric strong {
+    font-size: clamp(16px, 4.5vw, 19px) !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+    overflow-wrap: normal !important;
+  }
+
+  .v2-insights-page .v2-metrics-four .v2-metric small,
+  html[data-theme] body[data-lg-admin="true"] .v2-insights-page .v2-metrics-four .v2-metric small {
+    line-height: 1.35 !important;
+  }
+}
