@@ -122,7 +122,7 @@ describe('KANI — Optimización de Clientes y Exportación Excel', () => {
     expect(controlsRow).toBeTruthy();
 
     expect(screen.getByLabelText('Buscar cliente')).toBeTruthy();
-    expect(screen.getByPlaceholderText('Nombre, celular o email')).toBeTruthy();
+    expect(screen.getByPlaceholderText('Buscar nombre, celular o email')).toBeTruthy();
     const desktopAddBtn = searchRow.querySelector('.v2-client-add-btn--desktop');
     expect(desktopAddBtn).toBeTruthy();
     expect(desktopAddBtn?.textContent).toContain('Nuevo cliente');
@@ -131,6 +131,19 @@ describe('KANI — Optimización de Clientes y Exportación Excel', () => {
     const exportBtn = screen.getByRole('button', { name: 'Exportar clientes a Excel' });
     expect(controlsRow.contains(exportBtn)).toBe(true);
     expect(exportBtn.getAttribute('title')).toBe('Exportar clientes a Excel');
+
+    // Mobile quickbar: order toggle cycles newest -> oldest -> name-asc -> name-desc + client counter
+    const orderToggle = screen.getByRole('button', { name: /Ordenar clientes \(actual: Más recientes\)/i });
+    expect(orderToggle).toHaveTextContent('Más recientes');
+    expect(toolbar.querySelector('.v2-client-mobile-count')).toHaveTextContent('2 clientes');
+    fireEvent.click(orderToggle);
+    expect(orderToggle).toHaveTextContent('Más antiguos');
+    fireEvent.click(orderToggle);
+    expect(orderToggle).toHaveTextContent('Nombre A–Z');
+    fireEvent.click(orderToggle);
+    expect(orderToggle).toHaveTextContent('Nombre Z–A');
+    fireEvent.click(orderToggle);
+    expect(orderToggle).toHaveTextContent('Más recientes');
 
     const stickyBar = container.querySelector('.v2-client-sticky-bar');
     expect(stickyBar).toBeTruthy();
@@ -142,11 +155,12 @@ describe('KANI — Optimización de Clientes y Exportación Excel', () => {
     expect(addButtons).toHaveLength(2);
 
     // Search filters list without affecting toolbar/sticky bar
-    fireEvent.change(screen.getByPlaceholderText('Nombre, celular o email'), {
+    fireEvent.change(screen.getByPlaceholderText('Buscar nombre, celular o email'), {
       target: { value: 'Carlos' },
     });
     expect(screen.getAllByText('Carlos Gardel').length).toBeGreaterThan(0);
     expect(screen.queryByText('Ana Pérez')).toBeNull();
+    expect(toolbar.querySelector('.v2-client-mobile-count')).toHaveTextContent('1 cliente');
 
     // Clicking Nuevo cliente opens creation dialog
     fireEvent.click(desktopAddBtn!);

@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type MouseEvent } from "react";
-import { FileSpreadsheet, Loader2, Mail, Pencil, Phone, Plus, Search, Trash2, X } from "lucide-react";
+import { ArrowUpDown, FileSpreadsheet, Loader2, Mail, Pencil, Phone, Plus, Search, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAdminStaff } from "@/lib/kani-admin-context";
 import { sortClients, type ClientOrder } from "./client-order";
@@ -17,6 +17,14 @@ import { isStaffOperator } from "@/lib/kani-permissions";
 import { useClientDialogViewport } from "./use-client-dialog-viewport";
 import "./client-dialog.css";
 import "./client-cards-mobile.css";
+
+const CLIENT_ORDER_CYCLE: ClientOrder[] = ["newest", "oldest", "name-asc", "name-desc"];
+const CLIENT_ORDER_LABELS: Record<ClientOrder, string> = {
+  newest: "Más recientes",
+  oldest: "Más antiguos",
+  "name-asc": "Nombre A–Z",
+  "name-desc": "Nombre Z–A",
+};
 
 function clientDate(value: string) {
   const [year, month, day] = value.slice(0, 10).split("-");
@@ -197,9 +205,10 @@ export function V2Clients() {
               <Search size={18} aria-hidden="true" />
               <input
                 id="v2-client-search"
+                aria-label="Buscar cliente"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Nombre, celular o email"
+                placeholder="Buscar nombre, celular o email"
               />
             </span>
           </label>
@@ -238,6 +247,25 @@ export function V2Clients() {
             )}
             <span>{exporting ? "Exportando…" : "Excel"}</span>
           </button>
+        </div>
+        <div className="v2-client-mobile-quickbar">
+          <button
+            type="button"
+            className="v2-quickbar-toggle v2-client-order-toggle"
+            onClick={() =>
+              setOrder((prev) => {
+                const idx = CLIENT_ORDER_CYCLE.indexOf(prev);
+                return CLIENT_ORDER_CYCLE[(idx + 1) % CLIENT_ORDER_CYCLE.length];
+              })
+            }
+            aria-label={`Ordenar clientes (actual: ${CLIENT_ORDER_LABELS[order]})`}
+          >
+            <ArrowUpDown size={14} aria-hidden="true" />
+            <span>{CLIENT_ORDER_LABELS[order]}</span>
+          </button>
+          <span className="v2-client-mobile-count">
+            {rows.length} {rows.length === 1 ? "cliente" : "clientes"}
+          </span>
         </div>
       </div>
 
@@ -311,6 +339,7 @@ export function V2Clients() {
               </div>
               <ClientCardMobile
                 client={c}
+                visits={history.visits}
                 canEdit={editable}
                 canDelete={isAdmin}
                 onDetails={() => setSelectedId(c.id)}

@@ -125,10 +125,10 @@ afterEach(() => {
 
 describe("KANI UX Optimization v1.0 — Detalles del cliente (Mobile Redesign)", () => {
   it("renders two full-width contact rows with tel:/mailto:, two-tier summary surface, DD/MM/YYYY history dates, and integrated frequency", () => {
-    render(<V2Clients />);
+    const { container } = render(<V2Clients />);
 
-    const detailButtons = screen.getAllByRole("button", { name: "Detalles" });
-    fireEvent.click(detailButtons[1]);
+    const mobileCards = container.querySelectorAll(".v2-client-mobile-grid");
+    fireEvent.click(mobileCards[1]);
 
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveAttribute("data-kani-transition", "container-transform");
@@ -182,10 +182,10 @@ describe("KANI UX Optimization v1.0 — Detalles del cliente (Mobile Redesign)",
   it("renders static Sin celular / Sin email without links and hides frequency when uncomputable", () => {
     mockStaffRole.role = "BARBER";
     mockStaffRole.barber_id = "lautaro";
-    render(<V2Clients />);
+    const { container } = render(<V2Clients />);
 
-    const detailButtons = screen.getAllByRole("button", { name: "Detalles" });
-    fireEvent.click(detailButtons[0]);
+    const mobileCards = container.querySelectorAll(".v2-client-mobile-grid");
+    fireEvent.click(mobileCards[0]);
 
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("Cliente desde 01/10/2026")).toBeInTheDocument();

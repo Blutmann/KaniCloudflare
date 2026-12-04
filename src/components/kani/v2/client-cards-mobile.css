@@ -1,27 +1,29 @@
-/* Three compact mobile rows; existing desktop markup keeps its original layout. */
+/* Two compact mobile rows; existing desktop markup keeps its original layout. */
 .v2-client-card .v2-client-mobile-grid { display: none; }
 
 @media (max-width: 767px) {
-  .v2-client-grid > .v2-client-card {
+  .v2-client-grid > .v2-client-card,
+  html[data-theme] body[data-lg-admin="true"] .v2-client-grid > .v2-client-card {
     display: block;
-    padding: 9px 12px;
+    padding: 11px 12px;
     height: auto;
+    cursor: pointer;
   }
   .v2-client-card > :not(.v2-client-mobile-grid) { display: none; }
   .v2-client-card .v2-client-mobile-grid {
     --v2-client-btn-size: 36px;
-    --v2-client-btn-hgap: 5px;
-    --v2-client-btn-vgap: 10px;
-    --v2-client-actions-width: calc(var(--v2-client-btn-size) * 2 + var(--v2-client-btn-hgap));
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--v2-client-actions-width);
-    grid-template-rows: auto auto auto;
-    align-content: space-between;
-    align-items: center;
-    column-gap: 10px;
-    row-gap: 3px;
+    --v2-client-btn-hgap: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
     min-width: 0;
-    min-height: calc(var(--v2-client-btn-size) * 2 + var(--v2-client-btn-vgap));
+  }
+  .v2-client-mobile-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
   }
   .v2-client-mobile-info {
     display: flex;
@@ -34,47 +36,72 @@
     color: var(--muted-foreground);
   }
   .v2-client-mobile-name {
-    grid-column: 1;
-    grid-row: 1;
-    padding-top: 1px;
-  }
-  .v2-client-mobile-grid:not(:has(> .v2-client-mobile-actions)) .v2-client-mobile-name {
-    grid-column: 1 / -1;
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
   }
   .v2-client-mobile-name h2 {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow: hidden;
-    overflow-wrap: anywhere;
     margin: 0;
     min-width: 0;
-    font-size: 13px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13.5px;
     line-height: 1.25;
     font-weight: 700;
     color: var(--foreground);
   }
+  .v2-client-mobile-visits {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid var(--v2-line, var(--border));
+    background: var(--v2-inset, rgba(128, 128, 128, 0.08));
+    color: var(--muted-foreground);
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
   .v2-client-mobile-actions {
-    grid-column: 2;
-    grid-row: 1 / 4;
-    align-self: start;
-    justify-self: end;
-    width: 100%;
+    flex-shrink: 0;
     display: inline-flex;
     align-items: center;
     justify-content: flex-end;
     gap: var(--v2-client-btn-hgap);
   }
-  .v2-client-mobile-email {
-    grid-column: 1;
-    grid-row: 2;
+  .v2-client-mobile-contact-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    width: 100%;
   }
   .v2-client-mobile-phone {
-    grid-column: 1;
-    grid-row: 3;
-    padding-bottom: 1px;
+    flex: 0 0 auto;
+    white-space: nowrap;
   }
-  .v2-client-mobile-info a, .v2-client-mobile-empty {
+  .v2-client-mobile-sep {
+    flex-shrink: 0;
+    color: var(--muted-foreground);
+    opacity: 0.55;
+    font-size: 12px;
+    line-height: 1;
+  }
+  .v2-client-mobile-email {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .v2-client-mobile-info a,
+  .v2-client-mobile-empty {
     min-width: 0;
     max-width: 100%;
     overflow: hidden;
@@ -96,7 +123,8 @@
   }
   .v2-client-mobile-info a:hover { text-decoration: underline; }
   .v2-client-mobile-info a:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 3px; }
-  .v2-client-mobile-grid .v2-client-action-btn {
+  .v2-client-mobile-grid .v2-client-action-btn,
+  html[data-theme] body[data-lg-admin="true"] .v2-client-mobile-grid .v2-client-action-btn {
     width: var(--v2-client-btn-size);
     min-width: var(--v2-client-btn-size);
     height: var(--v2-client-btn-size);
@@ -107,23 +135,5 @@
     align-items: center;
     justify-content: center;
     border-radius: var(--radius-control);
-  }
-  .v2-client-mobile-grid .v2-client-details-btn {
-    grid-column: 2;
-    grid-row: 1 / 4;
-    align-self: end;
-    justify-self: end;
-    width: 100%;
-    min-width: var(--v2-client-actions-width);
-    height: var(--v2-client-btn-size);
-    min-height: var(--v2-client-btn-size);
-    padding: 0 10px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 12.5px;
-    font-weight: 500;
-    line-height: 1;
-    white-space: nowrap;
   }
 }

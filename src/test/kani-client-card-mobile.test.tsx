@@ -16,11 +16,19 @@ describe("Mobile client contact links and existing actions", () => {
     expect(whatsapp).toHaveAttribute("rel", "noopener noreferrer");
     expect(client.phone).toBe("+5491128436014");
   });
-  it("removes informational icons and places Edit and Delete side-by-side in Row 1 in mandatory order [Editar, Eliminar]", () => {
-    const { container } = render(<ClientCardMobile client={client} canEdit canDelete {...callbacks()} />);
+  it("removes informational icons, renders visits pill, and places Edit and Delete side-by-side in Row 1 in mandatory order [Editar, Eliminar]", () => {
+    const { container } = render(<ClientCardMobile client={client} visits={3} canEdit canDelete {...callbacks()} />);
     expect(container.querySelector(".v2-client-mobile-name svg")).toBeNull();
     expect(container.querySelector(".v2-client-mobile-email svg")).toBeNull();
     expect(container.querySelector(".v2-client-mobile-phone svg")).toBeNull();
+
+    expect(container.querySelector(".v2-client-mobile-visits")).toHaveTextContent("3 visitas");
+    expect(screen.queryByRole("button", { name: "Detalles" })).not.toBeInTheDocument();
+
+    const contactLine = container.querySelector(".v2-client-mobile-contact-line");
+    expect(contactLine).not.toBeNull();
+    const contactText = contactLine?.textContent ?? "";
+    expect(contactText.indexOf("+54 9 11 2843-6014")).toBeLessThan(contactText.indexOf("controlled@example.invalid"));
 
     const actionsContainer = container.querySelector(".v2-client-mobile-actions");
     expect(actionsContainer).not.toBeNull();
@@ -30,9 +38,11 @@ describe("Mobile client contact links and existing actions", () => {
       "Eliminar cliente",
     ]);
   });
-  it("keeps the original callbacks separate and stops card clicks from propagating", () => {
+  it("opens details on card tap while keeping link and action clicks isolated from card tap", () => {
     const actions = callbacks(), parent = vi.fn();
-    render(<div onClick={parent}><ClientCardMobile client={client} canEdit canDelete {...actions} /></div>);
+    const { container } = render(<div onClick={parent}><ClientCardMobile client={client} visits={1} canEdit canDelete {...actions} /></div>);
+    expect(container.querySelector(".v2-client-mobile-visits")).toHaveTextContent("1 visita");
+
     for (const link of screen.getAllByRole("link")) {
       const event = new MouseEvent("click", { bubbles: true, cancelable: true });
       event.preventDefault();
@@ -41,12 +51,16 @@ describe("Mobile client contact links and existing actions", () => {
     expect(actions.onDetails).not.toHaveBeenCalled();
     expect(actions.onEdit).not.toHaveBeenCalled();
     expect(parent).not.toHaveBeenCalled();
+
     fireEvent.click(screen.getByRole("button", { name: "Editar cliente" }));
     expect(actions.onEdit).toHaveBeenCalledTimes(1);
     expect(actions.onDetails).not.toHaveBeenCalled();
+
     fireEvent.click(screen.getByRole("button", { name: "Eliminar cliente" }));
     expect(actions.onDelete).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("button", { name: "Detalles" }));
+    expect(actions.onDetails).not.toHaveBeenCalled();
+
+    fireEvent.click(container.querySelector(".v2-client-mobile-grid")!);
     expect(actions.onDetails).toHaveBeenCalledTimes(1);
     expect(parent).not.toHaveBeenCalled();
   });
@@ -54,7 +68,7 @@ describe("Mobile client contact links and existing actions", () => {
     const { rerender } = render(<ClientCardMobile client={client} canEdit={false} canDelete={false} {...callbacks()} />);
     expect(screen.queryByRole("button", { name: "Editar cliente" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Eliminar cliente" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Detalles" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Detalles" })).not.toBeInTheDocument();
 
     rerender(<ClientCardMobile client={client} canEdit canDelete={false} {...callbacks()} />);
     expect(screen.getByRole("button", { name: "Editar cliente" })).toBeInTheDocument();
@@ -68,19 +82,15 @@ describe("Mobile client contact links and existing actions", () => {
     expect(screen.getByText("Sin email")).toBeInTheDocument();
     expect(screen.getByText("Sin celular")).toBeInTheDocument();
   });
-  it("enforces balanced vertical spacing on mobile client cards: equivalent top margin and action gap", async () => {
+  it("enforces clean 2-row flex layout and >=36px action targets on mobile client cards", async () => {
     const fs = await import("node:fs");
     const path = await import("node:path");
     const css = fs.readFileSync(path.resolve(process.cwd(), "src/components/kani/v2/client-cards-mobile.css"), "utf8");
 
-    // Card padding ensures greater separation from top border (9px)
-    expect(css).toMatch(/\.v2-client-grid\s*>\s*\.v2-client-card\s*\{[^}]*padding:\s*9px\s+12px;/);
-    // Vertical gap between upper actions and Detalles button matches distance to border
-    expect(css).toMatch(/--v2-client-btn-vgap:\s*10px;/);
-    // Left column padding is aligned with right column actions
-    expect(css).toMatch(/\.v2-client-mobile-name\s*\{[^}]*padding-top:\s*1px;/);
-    expect(css).toMatch(/\.v2-client-mobile-phone\s*\{[^}]*padding-bottom:\s*1px;/);
-    // Button actions grid configuration
-    expect(css).toMatch(/--v2-client-actions-width:\s*calc\(var\(--v2-client-btn-size\)\s*\*\s*2\s*\+\s*var\(--v2-client-btn-hgap\)\);/);
+    expect(css).toMatch(/--v2-client-btn-size:\s*36px;/);
+    expect(css).toMatch(/\.v2-client-mobile-top\s*\{/);
+    expect(css).toMatch(/\.v2-client-mobile-contact-line\s*\{/);
+    expect(css).toMatch(/\.v2-client-mobile-phone\s*\{[^}]*white-space:\s*nowrap;/);
+    expect(css).not.toMatch(/\.v2-client-details-btn/);
   });
 });
