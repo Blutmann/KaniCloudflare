@@ -253,11 +253,11 @@ export function paymentsQuickbarMethodLabel(current: PaymentMethodFilter): strin
     case "Efectivo":
       return "Efectivo";
     case "Transferencia":
-      return "Transf.";
+      return "Transferencia";
     case "Payway":
       return "Payway";
     case "Mercado Pago":
-      return "M. Pago";
+      return "MercadoPago";
   }
 }
 

@@ -8622,8 +8622,8 @@ html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quick
 
 .v2-payments-history-panel .v2-quickbar-period-toggle,
 html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-period-toggle {
-  flex: 1 1 0 !important;
-  min-width: 76px !important;
+  flex: 0.85 1 0 !important;
+  min-width: 66px !important;
   max-width: none !important;
   padding: 0 8px !important;
 }
@@ -8639,11 +8639,11 @@ html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-admin
 
 .v2-payments-history-panel .v2-quickbar-status-toggle,
 html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-status-toggle {
-  flex: 0 0 auto !important;
+  flex: 1.15 1 0 !important;
   width: auto !important;
   min-width: 0 !important;
   gap: 5px !important;
-  padding: 0 9px !important;
+  padding: 0 8px !important;
 }
 
 .v2-payments-history-panel.is-barber-only .v2-quickbar-status-toggle,
@@ -8799,6 +8799,34 @@ html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quick
 }
 
 @media (max-width: 767px) {
+  .v2-payments-history-panel .v2-section-title,
+  html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-section-title {
+    align-items: center !important;
+    margin-bottom: 12px !important;
+  }
+
+  .v2-payments-history-panel .v2-section-title h2,
+  html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-section-title h2 {
+    margin: 0 !important;
+    line-height: 1.2 !important;
+  }
+
+  .v2-payments-history-panel .v2-history-total,
+  html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-history-total {
+    padding: 12px 0 8px !important;
+    gap: 4px 12px !important;
+  }
+
+  .v2-payments-history-panel .v2-history-total span,
+  html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-history-total span {
+    line-height: 1.4 !important;
+  }
+
+  .v2-payments-history-panel .v2-payments-mobile-cards,
+  html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-payments-mobile-cards {
+    margin-top: 6px !important;
+  }
+
   .v2-payments-history-panel .v2-admin-filter-quickbar,
   html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-admin-filter-quickbar {
     display: flex !important;

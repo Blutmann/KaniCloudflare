@@ -154,9 +154,9 @@ describe("Pagos Mobile Quickbar (<768px), 3-tab Date Modal, and Compact Caja del
 
     expect(paymentsQuickbarMethodLabel("ALL")).toBe("Todos");
     expect(paymentsQuickbarMethodLabel("Efectivo")).toBe("Efectivo");
-    expect(paymentsQuickbarMethodLabel("Transferencia")).toBe("Transf.");
+    expect(paymentsQuickbarMethodLabel("Transferencia")).toBe("Transferencia");
     expect(paymentsQuickbarMethodLabel("Payway")).toBe("Payway");
-    expect(paymentsQuickbarMethodLabel("Mercado Pago")).toBe("M. Pago");
+    expect(paymentsQuickbarMethodLabel("Mercado Pago")).toBe("MercadoPago");
 
     expect(paymentsQuickbarMethodFullLabel("ALL")).toBe("Todos los métodos");
     expect(paymentsQuickbarMethodFullLabel("Transferencia")).toBe("Transferencia");
@@ -275,7 +275,7 @@ describe("Pagos Mobile Quickbar (<768px), 3-tab Date Modal, and Compact Caja del
 
     fireEvent.click(methodBtn);
     expect(methodBtn.getAttribute("data-method-value")).toBe("Transferencia");
-    expect(methodBtn.textContent).toBe("Transf.");
+    expect(methodBtn.textContent).toBe("Transferencia");
     expect(methodBtn.getAttribute("aria-label")).toContain("Transferencia");
     expect(within(historyPanel as HTMLElement).getByText("1 cobro")).toBeInTheDocument();
 
@@ -286,7 +286,7 @@ describe("Pagos Mobile Quickbar (<768px), 3-tab Date Modal, and Compact Caja del
 
     fireEvent.click(methodBtn);
     expect(methodBtn.getAttribute("data-method-value")).toBe("Mercado Pago");
-    expect(methodBtn.textContent).toBe("M. Pago");
+    expect(methodBtn.textContent).toBe("MercadoPago");
     expect(methodBtn.getAttribute("title")).toContain("Mercado Pago");
     expect(within(historyPanel as HTMLElement).getByText("1 cobro")).toBeInTheDocument();
 
@@ -475,15 +475,30 @@ describe("Pagos Mobile Quickbar (<768px), 3-tab Date Modal, and Compact Caja del
       /body\[data-lg-admin="true"\] \.v2-cash-summary-toggle\s*\{[^}]*min-height:\s*36px !important;/,
     );
 
-    // 3. Pagos quickbar layout and mobile/desktop visibility
+    // 3. Pagos quickbar layout, balance (0.85 / 1.15 for ADMIN, 1 / 1 for BARBER), and mobile/desktop visibility
     expect(v2Css).toMatch(
-      /\.v2-payments-history-panel \.v2-quickbar-period-toggle[\s\S]*?flex:\s*1 1 0 !important;/,
+      /\.v2-payments-history-panel \.v2-quickbar-period-toggle[\s\S]*?flex:\s*0\.85 1 0 !important;[^}]*min-width:\s*66px !important;/,
     );
     expect(v2Css).toMatch(
-      /\.v2-payments-history-panel \.v2-quickbar-status-toggle[\s\S]*?flex:\s*0 0 auto !important;/,
+      /\.v2-payments-history-panel \.v2-quickbar-status-toggle[\s\S]*?flex:\s*1\.15 1 0 !important;[^}]*padding:\s*0 8px !important;/,
+    );
+    expect(v2Css).toMatch(
+      /\.v2-payments-history-panel\.is-barber-only \.v2-quickbar-period-toggle[\s\S]*?flex:\s*1 1 0 !important;/,
+    );
+    expect(v2Css).toMatch(
+      /\.v2-payments-history-panel\.is-barber-only \.v2-quickbar-status-toggle[\s\S]*?flex:\s*1 1 0 !important;/,
     );
     expect(v2Css).toMatch(
       /@media \(min-width: 768px\)[\s\S]*?\.v2-payments-history-panel \.v2-admin-filter-quickbar[\s\S]*?display: none !important;/,
+    );
+    expect(v2Css).toMatch(
+      /@media \(max-width: 767px\)[\s\S]*?\.v2-payments-history-panel \.v2-section-title[\s\S]*?align-items:\s*center !important;[^}]*margin-bottom:\s*12px !important;/,
+    );
+    expect(v2Css).toMatch(
+      /@media \(max-width: 767px\)[\s\S]*?\.v2-payments-history-panel \.v2-history-total[\s\S]*?padding:\s*12px 0 8px !important;[^}]*gap:\s*4px 12px !important;/,
+    );
+    expect(v2Css).toMatch(
+      /@media \(max-width: 767px\)[\s\S]*?\.v2-payments-history-panel \.v2-payments-mobile-cards[\s\S]*?margin-top:\s*6px !important;/,
     );
     expect(v2Css).toMatch(
       /@media \(max-width: 767px\)[\s\S]*?\.v2-payments-history-panel \.v2-admin-filter-quickbar[\s\S]*?display: flex !important;/,
