@@ -823,9 +823,9 @@ export function V2Payments() {
                   </div>
                 )}
 
-                {/* 1. Servicio en 1 toque */}
+                {/* Servicio en 1 toque */}
                 <div className="v2-payment-full-row">
-                  <span className="v2-field-label">1. Servicio</span>
+                  <span className="v2-field-label">Servicio</span>
                   <div className="v2-quick-chips" role="group" aria-label="Servicio">
                     {quickServiceOptions.map((opt) => {
                       const isSelected =
@@ -842,7 +842,7 @@ export function V2Payments() {
                         <button
                           key={opt.value}
                           type="button"
-                          className={`v2-quick-chip ${isSelected ? "is-selected" : ""}`}
+                          className={`v2-quick-chip v2-quick-service-btn ${isSelected ? "is-selected" : ""}`}
                           aria-pressed={isSelected}
                           disabled={isDisabled}
                           onClick={() => {
@@ -853,12 +853,19 @@ export function V2Payments() {
                           }}
                         >
                           <span className="v2-quick-chip-name">{opt.label}</span>
-                          {baseService && baseService.price > 0 && (
-                            <span className="v2-quick-chip-price">
-                              {baseService.price >= 1000 && baseService.price % 1000 === 0
-                                ? `$${baseService.price / 1000}k`
-                                : money(baseService.price)}
+                          {opt.value === "Otros" ? (
+                            <span className="v2-quick-chip-price" aria-hidden="true">
+                              Libre
                             </span>
+                          ) : (
+                            baseService &&
+                            baseService.price > 0 && (
+                              <span className="v2-quick-chip-price">
+                                {baseService.price >= 1000 && baseService.price % 1000 === 0
+                                  ? `$${baseService.price / 1000}k`
+                                  : money(baseService.price)}
+                              </span>
+                            )
                           )}
                         </button>
                       );
@@ -889,9 +896,9 @@ export function V2Payments() {
                   </div>
                 )}
 
-                {/* 2. Método de pago en 1 toque (50/50) */}
+                {/* Método de pago en 1 toque (50/50) */}
                 <div className="v2-payment-full-row">
-                  <span className="v2-field-label">2. Método de pago</span>
+                  <span className="v2-field-label">Método de pago</span>
                   <div className="v2-quick-method-grid" role="group" aria-label="Método de pago">
                     {(
                       [
@@ -916,12 +923,12 @@ export function V2Payments() {
                   </div>
                 </div>
 
-                {/* Barbero | Importe en una misma fila 50/50 (o Importe al 100% si no aplica Barbero) */}
+                {/* Barbero | Importe en una misma fila 50/50 (o Importe en 1 fila inline si no aplica Barbero) */}
                 <div
                   className={
                     origin === "walk_in" && isAdmin
                       ? "v2-cobro-barber-amount-row"
-                      : "v2-payment-full-row"
+                      : "v2-payment-full-row v2-quick-amount-row--inline"
                   }
                 >
                   {origin === "walk_in" && isAdmin && (
@@ -1020,41 +1027,41 @@ export function V2Payments() {
                 </div>
 
                 {showDiscount && (
-                  <div className="v2-payment-full-row v2-payment-collapsible">
-                    <label className="v2-field">
-                      <span className="v2-field-label">
-                        {discountKind === "PERCENT"
+                  <div className="v2-payment-full-row v2-payment-collapsible v2-quick-discount-row">
+                    <select
+                      aria-label="Tipo de descuento"
+                      value={discountKind}
+                      onChange={(e) => setDiscountKind(e.target.value as DiscountKind)}
+                    >
+                      <option value="FIXED">$ ARS</option>
+                      <option value="PERCENT">%</option>
+                    </select>
+                    <input
+                      type="number"
+                      aria-label={
+                        discountKind === "PERCENT"
                           ? "Descuento porcentual (%)"
-                          : "Descuento en pesos ($ ARS)"}
-                      </span>
-                      <input
-                        type="number"
-                        value={discountValue || ""}
-                        min={0}
-                        max={discountKind === "PERCENT" ? 100 : price}
-                        step={1}
-                        placeholder="0"
-                        onChange={(e) => setDiscount(Number(e.target.value))}
-                      />
-                    </label>
-                    <label className="v2-field">
-                      Tipo de descuento
-                      <select
-                        value={discountKind}
-                        onChange={(e) => setDiscountKind(e.target.value as DiscountKind)}
-                      >
-                        <option value="FIXED">Importe fijo ($)</option>
-                        <option value="PERCENT">Porcentaje (%)</option>
-                      </select>
-                    </label>
+                          : "Descuento en pesos ($ ARS)"
+                      }
+                      value={discountValue || ""}
+                      min={0}
+                      max={discountKind === "PERCENT" ? 100 : price}
+                      step={1}
+                      placeholder="Descuento"
+                      onChange={(e) => setDiscount(Number(e.target.value))}
+                    />
                   </div>
                 )}
 
                 {showClient && origin === "walk_in" && (
-                  <div className="v2-payment-full-row v2-payment-collapsible">
+                  <div className="v2-payment-full-row v2-payment-collapsible v2-quick-client-collapsible">
                     <label className="v2-field">
                       <span className="v2-field-label">Cliente existente</span>
-                      <select value={clientId} onChange={(e) => setClientId(e.target.value)}>
+                      <select
+                        aria-label="Cliente existente"
+                        value={clientId}
+                        onChange={(e) => setClientId(e.target.value)}
+                      >
                         <option value="">Cargar nombre y contacto</option>
                         {data.clients
                           .filter((c) => !c.draft && !c.archived && !(c as any).deleted_at)
@@ -1066,12 +1073,13 @@ export function V2Payments() {
                       </select>
                     </label>
                     {!clientId && (
-                      <div className="v2-payment-row" style={{ marginTop: "8px" }}>
+                      <div className="v2-payment-row v2-quick-client-inputs-row">
                         <label className="v2-field v2-payment-col">
                           <span className="v2-field-label">Nombre</span>
                           <input
+                            aria-label="Nombre"
                             value={clientName}
-                            placeholder="Nombre del cliente"
+                            placeholder="Nombre"
                             onChange={(e) => setClientName(e.target.value)}
                           />
                         </label>
@@ -1079,7 +1087,8 @@ export function V2Payments() {
                           <span className="v2-field-label">Celular</span>
                           <input
                             type="tel"
-                            placeholder="Ej. 11 1234-5678"
+                            aria-label="Celular"
+                            placeholder="Celular"
                             value={clientPhone}
                             onChange={(e) => setClientPhone(e.target.value)}
                           />

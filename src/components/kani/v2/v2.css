@@ -8898,3 +8898,85 @@ html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quick
 .v2-payments-date-dialog .v2-turnos-date-tabs {
   grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.45fr) minmax(0, 0.9fr);
 }
+
+/* ==========================================================================
+   Cobro rápido compacto en Mobile (< 768px) — Desktop (>= 768px) intacto
+   ========================================================================== */
+.v2-cobro-panel .v2-quick-discount-row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+}
+
+.v2-cobro-panel .v2-quick-client-inputs-row {
+  margin-top: 8px;
+}
+
+@media (max-width: 767px) {
+  .v2-cobro-panel,
+  html[data-theme] body[data-lg-admin="true"] .v2-cobro-panel {
+    padding: 11px 12px !important;
+  }
+
+  .v2-cobro-panel fieldset,
+  .v2-cobro-panel .v2-payment-grid,
+  html[data-theme] body[data-lg-admin="true"] .v2-cobro-panel fieldset,
+  html[data-theme] body[data-lg-admin="true"] .v2-cobro-panel .v2-payment-grid {
+    gap: 9px !important;
+  }
+
+  .v2-cobro-panel .v2-quick-service-btn,
+  .v2-cobro-panel .v2-quick-method-btn,
+  html[data-theme] body[data-lg-admin="true"] .v2-cobro-panel .v2-quick-service-btn,
+  html[data-theme] body[data-lg-admin="true"] .v2-cobro-panel .v2-quick-method-btn {
+    min-height: 40px !important;
+    height: 40px !important;
+  }
+
+  .v2-cobro-panel .v2-quick-secondary-btn,
+  .v2-cobro-panel .v2-quick-secondary-pill,
+  html[data-theme] body[data-lg-admin="true"] .v2-cobro-panel .v2-quick-secondary-toggles .v2-quick-secondary-btn,
+  html[data-theme] body[data-lg-admin="true"] .v2-cobro-panel .v2-quick-secondary-toggles .v2-quick-secondary-pill {
+    min-height: 38px !important;
+    height: 38px !important;
+    max-height: 38px !important;
+  }
+
+  .v2-cobro-panel .v2-quick-submit-full,
+  html[data-theme] body[data-lg-admin="true"] .v2-cobro-panel .v2-quick-submit-full {
+    min-height: 44px !important;
+  }
+
+  .v2-cobro-panel .v2-quick-amount-row--inline > .v2-field,
+  html[data-theme] body[data-lg-admin="true"] .v2-cobro-panel .v2-quick-amount-row--inline > .v2-field {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 12px !important;
+  }
+
+  .v2-cobro-panel .v2-quick-amount-row--inline > .v2-field > .v2-field-label,
+  html[data-theme] body[data-lg-admin="true"] .v2-cobro-panel .v2-quick-amount-row--inline > .v2-field > .v2-field-label {
+    flex-shrink: 0 !important;
+    margin: 0 !important;
+  }
+
+  .v2-cobro-panel .v2-quick-amount-row--inline .v2-quick-amount-input-wrap,
+  html[data-theme] body[data-lg-admin="true"] .v2-cobro-panel .v2-quick-amount-row--inline .v2-quick-amount-input-wrap {
+    width: auto !important;
+    flex: 1 1 auto !important;
+    max-width: 180px !important;
+  }
+
+  .v2-cobro-panel .v2-quick-client-collapsible .v2-field-label,
+  html[data-theme] body[data-lg-admin="true"] .v2-cobro-panel .v2-quick-client-collapsible .v2-field-label {
+    display: none !important;
+  }
+
+  .v2-cobro-panel .v2-quick-client-inputs-row,
+  html[data-theme] body[data-lg-admin="true"] .v2-cobro-panel .v2-quick-client-inputs-row {
+    margin-top: 6px !important;
+  }
+}

@@ -507,4 +507,79 @@ describe("Pagos Mobile Quickbar (<768px), 3-tab Date Modal, and Compact Caja del
       /@media \(max-width: 767px\)[\s\S]*?\.v2-payments-history-panel > \.v2-filters,[\s\S]*?\.v2-payments-history-panel \.v2-method-filter-pills[\s\S]*?display: none !important;/,
     );
   });
+
+  it("renders compact Cobro rápido microcopy, Otro Libre hint, inline Importe modifier, accessible Discount/Client collapsibles, and mobile CSS rules", () => {
+    const v2Css = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/kani/v2/v2.css"),
+      "utf8",
+    );
+
+    // ADMIN in walk_in: Barbero + Importe row (no inline modifier)
+    mocks.role = "ADMIN";
+    const { container, unmount } = render(<V2Payments />);
+    const cobroPanel = container.querySelector(".v2-cobro-panel") as HTMLElement;
+
+    expect(within(cobroPanel).getByText("Servicio")).toBeInTheDocument();
+    expect(within(cobroPanel).getByText("Método de pago")).toBeInTheDocument();
+    expect(within(cobroPanel).queryByText("1. Servicio")).toBeNull();
+    expect(within(cobroPanel).queryByText("2. Método de pago")).toBeNull();
+
+    const otroBtn = within(within(cobroPanel).getByRole("group", { name: "Servicio" })).getByRole(
+      "button",
+      { name: /Otro/i },
+    );
+    expect(otroBtn).toHaveClass("v2-quick-service-btn");
+    expect(otroBtn.querySelector(".v2-quick-chip-price")?.textContent).toBe("Libre");
+    expect(cobroPanel.querySelector(".v2-quick-amount-row--inline")).toBeNull();
+
+    // Open Discount collapsible -> single horizontal row with aria-labels
+    fireEvent.click(within(cobroPanel).getByRole("button", { name: /Descuento/i }));
+    const discountRow = cobroPanel.querySelector(".v2-quick-discount-row")!;
+    expect(discountRow).toBeInTheDocument();
+    const kindSelect = within(cobroPanel).getByLabelText("Tipo de descuento") as HTMLSelectElement;
+    expect(kindSelect.options[0]?.textContent).toBe("$ ARS");
+    expect(kindSelect.options[1]?.textContent).toBe("%");
+    const fixedInput = within(cobroPanel).getByLabelText("Descuento en pesos ($ ARS)");
+    expect(fixedInput).toHaveAttribute("placeholder", "Descuento");
+    fireEvent.change(kindSelect, { target: { value: "PERCENT" } });
+    expect(within(cobroPanel).getByLabelText("Descuento porcentual (%)")).toBeInTheDocument();
+
+    // Open Client collapsible -> explicit aria-labels and compact placeholders
+    fireEvent.click(within(cobroPanel).getByRole("button", { name: /Asociar cliente/i }));
+    expect(within(cobroPanel).getByLabelText("Cliente existente")).toBeInTheDocument();
+    expect(within(cobroPanel).getByLabelText("Nombre")).toHaveAttribute("placeholder", "Nombre");
+    expect(within(cobroPanel).getByLabelText("Celular")).toHaveAttribute("placeholder", "Celular");
+
+    // Switching to Con turno hides Barbero and applies v2-quick-amount-row--inline
+    fireEvent.click(within(cobroPanel).getByRole("button", { name: "Con turno" }));
+    expect(cobroPanel.querySelector(".v2-quick-amount-row--inline")).toBeInTheDocument();
+    unmount();
+
+    // BARBER in walk_in also gets v2-quick-amount-row--inline
+    mocks.role = "BARBER";
+    const barberView = render(<V2Payments />);
+    expect(
+      barberView.container.querySelector(".v2-cobro-panel .v2-quick-amount-row--inline"),
+    ).toBeInTheDocument();
+
+    // CSS contracts for compact Cobro rápido in mobile (<768px)
+    expect(v2Css).toMatch(
+      /\.v2-cobro-panel \.v2-quick-discount-row\s*\{[^}]*grid-template-columns:\s*112px minmax\(0, 1fr\);[^}]*gap:\s*8px;/,
+    );
+    expect(v2Css).toMatch(
+      /@media \(max-width: 767px\)[\s\S]*?\.v2-cobro-panel,[\s\S]*?padding:\s*11px 12px !important;/,
+    );
+    expect(v2Css).toMatch(
+      /@media \(max-width: 767px\)[\s\S]*?\.v2-cobro-panel \.v2-payment-grid[\s\S]*?gap:\s*9px !important;/,
+    );
+    expect(v2Css).toMatch(
+      /@media \(max-width: 767px\)[\s\S]*?\.v2-cobro-panel \.v2-quick-service-btn,[\s\S]*?\.v2-cobro-panel \.v2-quick-method-btn[\s\S]*?min-height:\s*40px !important;[^}]*height:\s*40px !important;/,
+    );
+    expect(v2Css).toMatch(
+      /@media \(max-width: 767px\)[\s\S]*?\.v2-cobro-panel \.v2-quick-secondary-btn[\s\S]*?min-height:\s*38px !important;[^}]*height:\s*38px !important;/,
+    );
+    expect(v2Css).toMatch(
+      /@media \(max-width: 767px\)[\s\S]*?\.v2-cobro-panel \.v2-quick-submit-full[\s\S]*?min-height:\s*44px !important;/,
+    );
+  });
 });
