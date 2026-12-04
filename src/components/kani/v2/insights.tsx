@@ -993,13 +993,20 @@ export function V2Insights() {
           )}
         </section>
 
-        <section className="v2-panel">
-          <h2>Qué eligen tus clientes</h2>
-          <p className="v2-muted">
-            {dateBasis === "appointment_date"
-              ? "Producción en turnos completados (valor de lista y resultado real)"
-              : "Distribución de servicios registrados"}
-          </p>
+        <section className="v2-panel v2-insights-services-card">
+          <div className="v2-section-title v2-insights-services-header">
+            <div>
+              <h2>Qué eligen tus clientes</h2>
+              <p className="v2-muted">
+                {dateBasis === "appointment_date"
+                  ? "Turnos completados (precio de lista y cierre real)"
+                  : "Cobros del período por servicio"}
+              </p>
+            </div>
+            <span className="v2-insights-services-pill">
+              {realServicesCount} {realServicesCount === 1 ? "servicio" : "servicios"}
+            </span>
+          </div>
           {dateBasis === "appointment_date" ? (
             <>
               {!productionByService.items.length ? (
@@ -1010,10 +1017,15 @@ export function V2Insights() {
                 <>
                   {productionByService.items.map((s) => (
                     <div className="v2-distribution" key={s.name}>
-                      <div>
-                        <span>{s.name}</span>
-                        <strong>
-                          {s.count} · {money(s.listValueArs)}
+                      <div className="v2-distribution-head">
+                        <div className="v2-distribution-label">
+                          <span className="v2-distribution-name">{s.name}</span>
+                          <span className="v2-distribution-meta">
+                            {s.count} · {s.share}%
+                          </span>
+                        </div>
+                        <strong className="v2-distribution-amount">
+                          {money(s.listValueArs)}
                         </strong>
                       </div>
                       <div className="v2-track">
@@ -1025,9 +1037,9 @@ export function V2Insights() {
                       </div>
                     </div>
                   ))}
-                  <div style={{ marginTop: "12px", borderTop: "1px solid var(--v2-line, var(--border))", paddingTop: "8px" }}>
+                  <div className="v2-insights-ticket-footer">
                     <div className="v2-history-row">
-                      <span>Subtotal</span>
+                      <span>Subtotal (precio de lista)</span>
                       <strong>{money(productionByService.listTotalArs)}</strong>
                     </div>
                     {productionByService.discountsArs > 0 && (
@@ -1042,17 +1054,30 @@ export function V2Insights() {
                         <strong>+{money(productionByService.extrasArs)}</strong>
                       </div>
                     )}
-                    <div className="v2-history-row">
+                    <div className="v2-history-row v2-insights-ticket-total">
                       <span>Total producido</span>
                       <strong>{money(productionByService.producedTotalArs)}</strong>
                     </div>
+                    {pendingConfirmedDeposits.count > 0 && (
+                      <div className="v2-history-row v2-insights-ticket-dashed">
+                        <span>
+                          Señas sin cerrar ({formatCountEs(pendingConfirmedDeposits.count, "turno", "turnos")})
+                        </span>
+                        <strong>{money(pendingConfirmedDeposits.amountArs)}</strong>
+                      </div>
+                    )}
                   </div>
                 </>
               )}
-              {pendingConfirmedDeposits.count > 0 && (
-                <p className="v2-footnote" style={{ marginTop: "12px" }}>
-                  Señas sin cerrar ({pendingConfirmedDeposits.count}): {money(pendingConfirmedDeposits.amountArs)}
-                </p>
+              {!productionByService.items.length && pendingConfirmedDeposits.count > 0 && (
+                <div className="v2-insights-ticket-footer">
+                  <div className="v2-history-row">
+                    <span>
+                      Señas sin cerrar ({formatCountEs(pendingConfirmedDeposits.count, "turno", "turnos")})
+                    </span>
+                    <strong>{money(pendingConfirmedDeposits.amountArs)}</strong>
+                  </div>
+                </div>
               )}
             </>
           ) : (
@@ -1062,10 +1087,15 @@ export function V2Insights() {
               )}
               {byService.items.map((s) => (
                 <div className="v2-distribution" key={s.name}>
-                  <div>
-                    <span>{s.name}</span>
-                    <strong>
-                      {s.count} · {s.share}% · {money(s.collectedAmountArs)}
+                  <div className="v2-distribution-head">
+                    <div className="v2-distribution-label">
+                      <span className="v2-distribution-name">{s.name}</span>
+                      <span className="v2-distribution-meta">
+                        {s.count} · {s.share}%
+                      </span>
+                    </div>
+                    <strong className="v2-distribution-amount">
+                      {money(s.collectedAmountArs)}
                     </strong>
                   </div>
                   <div className="v2-track">
@@ -1077,25 +1107,37 @@ export function V2Insights() {
                   </div>
                 </div>
               ))}
-              {pendingConfirmedDeposits.count > 0 && (
-                <p className="v2-footnote" style={{ marginTop: "12px" }}>
-                  Señas sin cerrar ({pendingConfirmedDeposits.count}): {money(pendingConfirmedDeposits.amountArs)}
-                </p>
-              )}
-              {(completedAdjustments.discountsArs > 0 || completedAdjustments.extrasArs > 0) && (
-                <p className="v2-footnote" style={{ marginTop: "6px" }}>
-                  En turnos completados:{" "}
-                  {[
-                    completedAdjustments.discountsArs > 0
-                      ? `-${money(completedAdjustments.discountsArs)} en descuentos`
-                      : null,
-                    completedAdjustments.extrasArs > 0
-                      ? `+${money(completedAdjustments.extrasArs)} en extras/propinas`
-                      : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
+              {(completedAdjustments.discountsArs > 0 ||
+                completedAdjustments.extrasArs > 0 ||
+                pendingConfirmedDeposits.count > 0) && (
+                <div className="v2-insights-ticket-footer">
+                  {completedAdjustments.discountsArs > 0 && (
+                    <div className="v2-history-row">
+                      <span>Descuentos en completados</span>
+                      <strong>-{money(completedAdjustments.discountsArs)}</strong>
+                    </div>
+                  )}
+                  {completedAdjustments.extrasArs > 0 && (
+                    <div className="v2-history-row">
+                      <span>Extras / propinas</span>
+                      <strong>+{money(completedAdjustments.extrasArs)}</strong>
+                    </div>
+                  )}
+                  {pendingConfirmedDeposits.count > 0 && (
+                    <div
+                      className={`v2-history-row${
+                        completedAdjustments.discountsArs > 0 || completedAdjustments.extrasArs > 0
+                          ? " v2-insights-ticket-dashed"
+                          : ""
+                      }`}
+                    >
+                      <span>
+                        Señas sin cerrar ({formatCountEs(pendingConfirmedDeposits.count, "turno", "turnos")})
+                      </span>
+                      <strong>{money(pendingConfirmedDeposits.amountArs)}</strong>
+                    </div>
+                  )}
+                </div>
               )}
             </>
           )}

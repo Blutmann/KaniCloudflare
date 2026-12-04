@@ -568,34 +568,29 @@ describe('V2Insights — Datos', () => {
     // Default: Por fecha de cobro — no "Seña — " prefix shown; Corte unifies all 3 Corte movements
     expect(screen.queryByText(/Seña —/)).toBeNull();
     const servicesPanel = screen.getByText('Qué eligen tus clientes').closest('section') as HTMLElement;
-    expect(servicesPanel).toHaveTextContent('Corte');
-    expect(servicesPanel).toHaveTextContent('3 · 75% · $28.000');
-    expect(servicesPanel).toHaveTextContent('Barba');
-    expect(servicesPanel).toHaveTextContent('1 · 25% · $22.000');
+    expect(servicesPanel).toHaveTextContent('Cobros del período por servicio');
+    expect(servicesPanel.querySelector('.v2-insights-services-pill')).toHaveTextContent('2 servicios');
+    expect(servicesPanel).toHaveTextContent('Corte3 · 75%$28.000');
+    expect(servicesPanel).toHaveTextContent('Barba1 · 25%$22.000');
 
-    // Pending CONFIRMED deposit note
-    expect(servicesPanel).toHaveTextContent('Señas sin cerrar (1): $5.000');
-
-    // Discounts and extras ONLY on COMPLETED (CONFIRMED deposit does NOT count as -$23.000 discount)
-    expect(servicesPanel).toHaveTextContent(
-      'En turnos completados: -$5.000 en descuentos · +$2.000 en extras/propinas',
-    );
+    // Ticket footer in Por cobro: discounts, extras, and dashed pending CONFIRMED deposits
+    expect(servicesPanel).toHaveTextContent('Descuentos en completados-$5.000');
+    expect(servicesPanel).toHaveTextContent('Extras / propinas+$2.000');
+    expect(servicesPanel).toHaveTextContent('Señas sin cerrar (1 turno)$5.000');
 
     // Switch to Por fecha de turno: production view over COMPLETED appointments only (CONFIRMED excluded from executed rows)
     // COMPLETED: 1 Corte (list $28.000, paid $23.000 -> -$5.000 discount) + 1 Barba (list $20.000, paid $22.000 -> +$2.000 extra)
     fireEvent.change(screen.getByLabelText('Criterio'), { target: { value: 'appointment_date' } });
-    expect(servicesPanel).toHaveTextContent('1 · $28.000');
-    expect(servicesPanel).toHaveTextContent('1 · $20.000');
+    expect(servicesPanel).toHaveTextContent('Turnos completados (precio de lista y cierre real)');
+    expect(servicesPanel).toHaveTextContent('Corte1 · 50%$28.000');
+    expect(servicesPanel).toHaveTextContent('Barba1 · 50%$20.000');
     const panelText = servicesPanel?.textContent ?? '';
-    expect(panelText).toContain('Subtotal$48.000');
-    expect(panelText.indexOf('Subtotal')).toBeLessThan(panelText.indexOf('Descuentos'));
-    expect(servicesPanel).toHaveTextContent('Descuentos');
-    expect(servicesPanel).toHaveTextContent('-$5.000');
-    expect(servicesPanel).toHaveTextContent('Extras / propinas');
-    expect(servicesPanel).toHaveTextContent('+$2.000');
-    expect(servicesPanel).toHaveTextContent('Total producido');
-    expect(servicesPanel).toHaveTextContent('$45.000');
-    expect(servicesPanel).toHaveTextContent('Señas sin cerrar (1): $5.000');
+    expect(panelText).toContain('Subtotal (precio de lista)$48.000');
+    expect(panelText.indexOf('Subtotal (precio de lista)')).toBeLessThan(panelText.indexOf('Descuentos'));
+    expect(servicesPanel).toHaveTextContent('Descuentos-$5.000');
+    expect(servicesPanel).toHaveTextContent('Extras / propinas+$2.000');
+    expect(servicesPanel).toHaveTextContent('Total producido$45.000');
+    expect(servicesPanel).toHaveTextContent('Señas sin cerrar (1 turno)$5.000');
   });
 
   it('Por fecha de turno — caso Gonza: 10 cortes de $28.000 (2 a $25.000, 3 con seña previa de $5.000) -> $280.000 / -$6.000 / $274.000 y seña confirmada aparte', () => {
@@ -740,14 +735,13 @@ describe('V2Insights — Datos', () => {
     fireEvent.change(screen.getByLabelText('Criterio'), { target: { value: 'appointment_date' } });
 
     const servicesPanel = screen.getByText('Qué eligen tus clientes').closest('section') as HTMLElement;
-    expect(servicesPanel).toHaveTextContent('Corte');
-    expect(servicesPanel).toHaveTextContent('10 · $280.000');
-    expect(servicesPanel).toHaveTextContent('Descuentos');
-    expect(servicesPanel).toHaveTextContent('-$6.000');
+    expect(servicesPanel.querySelector('.v2-insights-services-pill')).toHaveTextContent('10 servicios');
+    expect(servicesPanel).toHaveTextContent('Corte10 · 100%$280.000');
+    expect(servicesPanel).toHaveTextContent('Subtotal (precio de lista)$280.000');
+    expect(servicesPanel).toHaveTextContent('Descuentos-$6.000');
     expect(servicesPanel).not.toHaveTextContent('Extras / propinas');
-    expect(servicesPanel).toHaveTextContent('Total producido');
-    expect(servicesPanel).toHaveTextContent('$274.000');
-    expect(servicesPanel).toHaveTextContent('Señas sin cerrar (1): $5.000');
+    expect(servicesPanel).toHaveTextContent('Total producido$274.000');
+    expect(servicesPanel).toHaveTextContent('Señas sin cerrar (1 turno)$5.000');
   });
 
   it('Servicios KPI, Ritmo de servicios y Promedio por servicio cuentan 8 servicios reales (y no 12 ni 18) con 8 COMPLETED (4 con seña+saldo) + 6 señas CONFIRMED', () => {

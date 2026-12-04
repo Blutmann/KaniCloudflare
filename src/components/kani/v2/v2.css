@@ -9047,3 +9047,125 @@ html[data-theme] body[data-lg-admin="true"] .v2-insights-page .v2-metrics-four .
 html[data-theme="dark"] .v2-insights-page .v2-insights-pending-charges {
   color: #f3c46b;
 }
+
+/* ==========================================================================
+   Datos: Card "Qué eligen tus clientes" (header + filas + ticket footer)
+   ========================================================================== */
+.v2-insights-services-card .v2-insights-services-header {
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.v2-insights-services-card .v2-insights-services-header h2 {
+  margin: 0;
+}
+
+.v2-insights-services-card .v2-insights-services-header .v2-muted {
+  margin-top: 2px;
+  line-height: 1.4;
+}
+
+.v2-insights-services-pill {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--v2-line, var(--border));
+  background: var(--v2-inset, rgba(128, 128, 128, 0.08));
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.v2-insights-services-card .v2-distribution {
+  margin-top: 14px;
+}
+
+.v2-insights-services-card .v2-distribution-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.v2-insights-services-card .v2-distribution-label {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.v2-insights-services-card .v2-distribution-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.v2-insights-services-card .v2-distribution-meta {
+  font-size: 11px;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.v2-insights-services-card .v2-distribution-amount {
+  flex-shrink: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.v2-insights-services-card .v2-track {
+  height: 4px;
+  margin-top: 6px;
+}
+
+.v2-insights-ticket-footer {
+  margin-top: 14px;
+  padding-top: 6px;
+  border-top: 1px solid var(--v2-line, var(--border));
+}
+
+.v2-insights-ticket-footer .v2-history-row {
+  padding: 7px 0;
+  border-bottom: none;
+  font-size: 12px;
+  gap: 10px;
+}
+
+.v2-insights-ticket-footer .v2-history-row > span {
+  color: var(--muted-foreground);
+}
+
+.v2-insights-ticket-footer .v2-history-row > strong {
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.v2-insights-ticket-footer .v2-insights-ticket-total {
+  margin-top: 4px;
+  padding-top: 9px;
+  border-top: 1px solid var(--v2-line, var(--border));
+}
+
+.v2-insights-ticket-footer .v2-insights-ticket-total > span,
+.v2-insights-ticket-footer .v2-insights-ticket-total > strong {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.v2-insights-ticket-footer .v2-insights-ticket-dashed {
+  margin-top: 4px;
+  padding-top: 9px;
+  border-top: 1px dashed var(--v2-line, var(--border));
+}
