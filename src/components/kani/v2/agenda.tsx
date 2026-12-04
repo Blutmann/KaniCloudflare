@@ -340,7 +340,24 @@ function formatCompactQuickbarRange(start: string, end: string, today: string): 
   if (s.year === e.year && s.monthIdx === e.monthIdx) {
     return `${sd}-${ed} ${sm}`;
   }
-  return `${sd} ${sm}-${ed} ${em}`;
+  if (s.year !== e.year) {
+    const sy = String(s.year).slice(-2);
+    const ey = String(e.year).slice(-2);
+    return `${sd} ${sm} ${sy} - ${ed} ${em} ${ey}`;
+  }
+  return `${sd} ${sm} - ${ed} ${em}`;
+}
+
+export function formatNumericQuickbarRange(start: string, end: string): string | null {
+  const s = parseIsoParts(start);
+  const e = parseIsoParts(end);
+  if (!s || !e || start === end) return null;
+  if (s.year === e.year && s.monthIdx === e.monthIdx) return null;
+  const sd = String(s.day).padStart(2, "0");
+  const sm = String(s.monthIdx + 1).padStart(2, "0");
+  const ed = String(e.day).padStart(2, "0");
+  const em = String(e.monthIdx + 1).padStart(2, "0");
+  return `${sd}/${sm} - ${ed}/${em}`;
 }
 
 const QUICKBAR_PERIOD_CYCLE: readonly V2AgendaPeriodPreset[] = [
@@ -1288,6 +1305,10 @@ export function V2Appointments({
   }
   const periodQuickLabel =
     customPeriodLabel ?? quickbarPeriodLabel(period, today, date, date, customEndDate);
+  const periodQuickShortRange =
+    !customPeriodLabel && period === "CUSTOM" && date && customEndDate
+      ? formatNumericQuickbarRange(date, customEndDate)
+      : null;
   const isCustomDateActive = !QUICKBAR_PERIOD_CYCLE.includes(period);
   const showBarberToggle = isStaffOperator(staff.profile.role);
   const barberQuickInfo = formatQuickbarBarberCode(data.barberId, staff.barbers);
@@ -1321,7 +1342,21 @@ export function V2Appointments({
               title={`Período: ${periodQuickLabel} (tocar para cambiar)`}
               onClick={() => handlePeriodChange(nextQuickbarPeriod(period))}
             >
-              <span className="v2-quickbar-toggle-label">{periodQuickLabel}</span>
+              {periodQuickShortRange ? (
+                <>
+                  <span className="v2-quickbar-toggle-label v2-quickbar-range-long">
+                    {periodQuickLabel}
+                  </span>
+                  <span
+                    className="v2-quickbar-toggle-label v2-quickbar-range-short"
+                    aria-hidden="true"
+                  >
+                    {periodQuickShortRange}
+                  </span>
+                </>
+              ) : (
+                <span className="v2-quickbar-toggle-label">{periodQuickLabel}</span>
+              )}
             </button>
             <button
               type="button"

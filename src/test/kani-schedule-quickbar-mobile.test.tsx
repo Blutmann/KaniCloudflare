@@ -127,8 +127,8 @@ describe("Horarios Mobile Quickbar (<768px), 2-tab Date Modal, and intact Deskto
 
     expect(scheduleQuickbarStatusTone("ALL")).toBe("is-all");
     expect(scheduleQuickbarStatusTone("AVAILABLE")).toBe("is-confirmed");
-    expect(scheduleQuickbarStatusTone("RESERVED")).toBe("is-completed");
-    expect(scheduleQuickbarStatusTone("UNAVAILABLE")).toBe("is-incomplete");
+    expect(scheduleQuickbarStatusTone("RESERVED")).toBe("is-no-show");
+    expect(scheduleQuickbarStatusTone("UNAVAILABLE")).toBe("is-cancelled");
 
     expect(nextScheduleQuickbarStatus("ALL")).toBe("AVAILABLE");
     expect(nextScheduleQuickbarStatus("AVAILABLE")).toBe("RESERVED");
@@ -248,11 +248,11 @@ describe("Horarios Mobile Quickbar (<768px), 2-tab Date Modal, and intact Deskto
       expect(desktopStatus.value).toBe("AVAILABLE");
       fireEvent.click(statusBtn);
       expect(statusBtn).toHaveTextContent("Reservados");
-      expect(statusBtn).toHaveClass("is-completed");
+      expect(statusBtn).toHaveClass("is-no-show");
       expect(desktopStatus.value).toBe("RESERVED");
       fireEvent.click(statusBtn);
       expect(statusBtn).toHaveTextContent("Bloqueados");
-      expect(statusBtn).toHaveClass("is-incomplete");
+      expect(statusBtn).toHaveClass("is-cancelled");
       expect(desktopStatus.value).toBe("UNAVAILABLE");
       fireEvent.click(statusBtn);
       expect(statusBtn).toHaveTextContent("Todos");

@@ -75,6 +75,7 @@ vi.mock("@tanstack/react-router", () => ({
 
 import {
   V2Appointments,
+  formatNumericQuickbarRange,
   formatQuickbarBarberCode,
   formatShortDateWithYear,
   getTurnosAvailableMonths,
@@ -118,8 +119,15 @@ describe("Turnos Quickbar Unificada — [📅] [Período] [↑↓ Estado] [Barbe
       "04-12 Dic",
     );
     expect(quickbarPeriodLabel("CUSTOM", "2026-12-03", undefined, "2026-11-28", "2026-12-03")).toBe(
-      "28 Nov-03 Dic",
+      "28 Nov - 03 Dic",
     );
+    expect(quickbarPeriodLabel("CUSTOM", "2026-12-03", undefined, "2026-12-28", "2027-01-03")).toBe(
+      "28 Dic 26 - 03 Ene 27",
+    );
+    expect(formatNumericQuickbarRange("2026-11-30", "2026-12-06")).toBe("30/11 - 06/12");
+    expect(formatNumericQuickbarRange("2026-12-28", "2027-01-03")).toBe("28/12 - 03/01");
+    expect(formatNumericQuickbarRange("2026-12-01", "2026-12-07")).toBeNull();
+    expect(formatNumericQuickbarRange("2026-11-30", "2026-11-30")).toBeNull();
     expect(formatShortDateWithYear("2026-12-03")).toBe("03 Dic 2026");
     expect(formatShortDateWithYear("2026-12-12")).toBe("12 Dic 2026");
 
@@ -645,6 +653,30 @@ describe("Turnos Quickbar Unificada — [📅] [Período] [↑↓ Estado] [Barbe
     expect(liquidGlassAdminCss).toContain("color: #5b21b6 !important;");
     expect(liquidGlassAdminCss).toContain("color: #c4b5fd !important;");
     expect(liquidGlassAdminCss).toContain('content: "★"');
+    expect(v2Css).toContain(".v2-turnos-filter-panel .v2-quickbar-range-long,");
+    expect(v2Css).toContain(".v2-turnos-filter-panel .v2-quickbar-range-short,");
+    expect(v2Css).toContain("@media (max-width: 439px)");
+    expect(v2Css).toContain(".v2-turnos-filter-panel:not(.is-barber-only) .v2-quickbar-range-short,");
     expect(liquidGlassCss).toContain(":not(.v2-turnos-date-tab):not(.v2-turnos-date-month-btn)");
+  });
+
+  it("renders both .v2-quickbar-range-long and .v2-quickbar-range-short spans for cross-month CUSTOM ranges", () => {
+    const { container } = render(<V2Appointments />);
+
+    // Open modal -> Rango personalizado tab -> cross-month 2026-11-30 to 2026-12-06
+    fireEvent.click(screen.getByRole("button", { name: "Elegir fecha o rango" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("tab", { name: "Rango personalizado" }));
+    fireEvent.change(within(dialog).getByLabelText("Fecha desde"), { target: { value: "2026-11-30" } });
+    fireEvent.change(within(dialog).getByLabelText("Fecha hasta"), { target: { value: "2026-12-06" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Aplicar rango" }));
+
+    const periodBtn = container.querySelector(".v2-quickbar-period-toggle") as HTMLButtonElement;
+    expect(periodBtn).toHaveAttribute("aria-label", "Período: 30 Nov - 06 Dic. Tocar para cambiar");
+    expect(periodBtn).toHaveAttribute("title", "Período: 30 Nov - 06 Dic (tocar para cambiar)");
+    expect(periodBtn.querySelector(".v2-quickbar-range-long")).toHaveTextContent("30 Nov - 06 Dic");
+    const shortSpan = periodBtn.querySelector(".v2-quickbar-range-short");
+    expect(shortSpan).toHaveTextContent("30/11 - 06/12");
+    expect(shortSpan).toHaveAttribute("aria-hidden", "true");
   });
 });

@@ -131,9 +131,9 @@ export function scheduleQuickbarStatusTone(status: ScheduleStatusFilter): string
     case "AVAILABLE":
       return "is-confirmed";
     case "RESERVED":
-      return "is-completed";
+      return "is-no-show";
     case "UNAVAILABLE":
-      return "is-incomplete";
+      return "is-cancelled";
     default:
       return "is-all";
   }
