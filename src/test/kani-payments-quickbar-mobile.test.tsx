@@ -475,12 +475,12 @@ describe("Pagos Mobile Quickbar (<768px), 3-tab Date Modal, and Compact Caja del
       /body\[data-lg-admin="true"\] \.v2-cash-summary-toggle\s*\{[^}]*min-height:\s*36px !important;/,
     );
 
-    // 3. Pagos quickbar layout, balance (0.85 / 1.15 for ADMIN, 1 / 1 for BARBER), and mobile/desktop visibility
+    // 3. Pagos quickbar layout, balance (0.7 / 1.35 for ADMIN, 1 / 1 for BARBER), and mobile/desktop visibility
     expect(v2Css).toMatch(
-      /\.v2-payments-history-panel \.v2-quickbar-period-toggle[\s\S]*?flex:\s*0\.85 1 0 !important;[^}]*min-width:\s*66px !important;/,
+      /\.v2-payments-history-panel \.v2-quickbar-period-toggle[\s\S]*?flex:\s*0\.7 1 0 !important;[^}]*min-width:\s*62px !important;[^}]*padding:\s*0 6px !important;/,
     );
     expect(v2Css).toMatch(
-      /\.v2-payments-history-panel \.v2-quickbar-status-toggle[\s\S]*?flex:\s*1\.15 1 0 !important;[^}]*padding:\s*0 8px !important;/,
+      /\.v2-payments-history-panel \.v2-quickbar-status-toggle[\s\S]*?flex:\s*1\.35 1 0 !important;[^}]*gap:\s*3px !important;[^}]*padding:\s*0 6px !important;/,
     );
     expect(v2Css).toMatch(
       /\.v2-payments-history-panel\.is-barber-only \.v2-quickbar-period-toggle[\s\S]*?flex:\s*1 1 0 !important;/,

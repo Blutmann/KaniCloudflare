@@ -8622,10 +8622,10 @@ html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quick
 
 .v2-payments-history-panel .v2-quickbar-period-toggle,
 html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-period-toggle {
-  flex: 0.85 1 0 !important;
-  min-width: 66px !important;
+  flex: 0.7 1 0 !important;
+  min-width: 62px !important;
   max-width: none !important;
-  padding: 0 8px !important;
+  padding: 0 6px !important;
 }
 
 .v2-payments-history-panel.is-barber-only .v2-quickbar-period-toggle,
@@ -8639,11 +8639,11 @@ html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-admin
 
 .v2-payments-history-panel .v2-quickbar-status-toggle,
 html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-status-toggle {
-  flex: 1.15 1 0 !important;
+  flex: 1.35 1 0 !important;
   width: auto !important;
   min-width: 0 !important;
-  gap: 5px !important;
-  padding: 0 8px !important;
+  gap: 3px !important;
+  padding: 0 6px !important;
 }
 
 .v2-payments-history-panel.is-barber-only .v2-quickbar-status-toggle,
@@ -8875,8 +8875,8 @@ html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quick
 
   .v2-payments-history-panel .v2-quickbar-status-toggle,
   html[data-theme] body[data-lg-admin="true"] .v2-payments-history-panel .v2-quickbar-status-toggle {
-    padding: 0 7px !important;
-    gap: 4px !important;
+    padding: 0 6px !important;
+    gap: 3px !important;
   }
 
   .v2-payments-history-panel .v2-quickbar-date-btn,
