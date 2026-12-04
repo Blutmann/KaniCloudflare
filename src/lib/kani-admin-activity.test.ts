@@ -104,6 +104,74 @@ describe('kani-admin-activity V12.39 per-user DB persistence', () => {
       expect(list.find(i => i.id === 'n-read-by-me')?.read_at).toBe('2026-11-14T11:00:00Z');
     });
 
+    it('returns more than 80 notifications from RPC without truncation', async () => {
+      const rpcRows = Array.from({ length: 120 }, (_, idx) => ({
+        id: `n-${idx + 1}`,
+        event_type: 'APPOINTMENT_CONFIRMED',
+        created_at: `2026-12-04T10:${String(idx % 60).padStart(2, '0')}:00Z`,
+        read_at: null,
+      }));
+      mockRpc.mockResolvedValue({ data: rpcRows, error: null });
+
+      const list = await readAdminActivityNotifications();
+      expect(mockRpc).toHaveBeenCalledWith('read_staff_activity_notifications');
+      expect(list).toHaveLength(120);
+      expect(list[0]?.id).toBe('n-1');
+      expect(list[119]?.id).toBe('n-120');
+    });
+
+    it('returns more than 80 notifications in fallback without .slice(0, 40) and queries with .limit(1000)', async () => {
+      mockRpc.mockResolvedValue({
+        data: null,
+        error: { code: 'PGRST202', message: 'Could not find the function public.read_staff_activity_notifications' },
+      });
+      mockGetUser.mockResolvedValue({
+        data: { user: { id: 'admin-uuid' } },
+        error: null,
+      });
+
+      const limitSpy = vi.fn(() =>
+        Promise.resolve({
+          data: Array.from({ length: 95 }, (_, idx) => ({
+            id: `fb-${idx + 1}`,
+            event_type: 'APPOINTMENT_CONFIRMED',
+            created_at: '2026-12-04T10:00:00Z',
+            read_at: null,
+          })),
+          error: null,
+        }),
+      );
+
+      mockFrom.mockImplementation((table: string) => {
+        if (table === 'admin_activity_user_state') {
+          return {
+            select: () => ({
+              eq: () =>
+                Promise.resolve({
+                  data: [{ notification_id: 'fb-1', dismissed_at: '2026-12-04T11:00:00Z', read_at: null }],
+                  error: null,
+                }),
+            }),
+          };
+        }
+        if (table === 'admin_activity_notifications') {
+          return {
+            select: () => ({
+              order: () => ({
+                limit: limitSpy,
+              }),
+            }),
+          };
+        }
+        return {};
+      });
+
+      const list = await readAdminActivityNotifications();
+      expect(limitSpy).toHaveBeenCalledWith(1000);
+      expect(list).toHaveLength(94);
+      expect(list.some(item => item.id === 'fb-1')).toBe(false);
+    });
+
     it('throws server errors instead of hiding them', async () => {
       mockRpc.mockResolvedValue({
         data: null,

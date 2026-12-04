@@ -453,7 +453,7 @@ export function AdminActivityPopover({
                   : notifications.length === 0
                     ? 'Sin novedades pendientes'
                     : unreadNotifications.length > 0
-                      ? `${notifications.length} ${notifications.length === 1 ? 'registro reciente' : 'registros recientes'}`
+                      ? `${notifications.length} ${notifications.length === 1 ? 'registro' : 'registros'}`
                       : 'Todas leídas'}
               </p>
             </div>

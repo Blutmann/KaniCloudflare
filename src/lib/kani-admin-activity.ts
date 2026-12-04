@@ -195,7 +195,7 @@ export async function readAdminActivityNotifications(_knownUserId?: string): Pro
     .from('admin_activity_notifications')
     .select(activityFields)
     .order('created_at', { ascending: false })
-    .limit(50);
+    .limit(1000);
 
   if (error) {
     logNotificationError('select:admin_activity_notifications', error);
@@ -205,7 +205,6 @@ export async function readAdminActivityNotifications(_knownUserId?: string): Pro
   const rawList = dedupeActivityEvents((data ?? []) as AdminActivityEvent[]);
   return rawList
     .filter(event => !dbDismissedIds.has(event.id))
-    .slice(0, 40)
     .map(event => ({
       ...event,
       read_at: dbUserReadMap.get(event.id) ?? null,
