@@ -155,14 +155,14 @@ describe("KANI UX Optimization v1.0 — Detalles del cliente (Mobile Redesign)",
     expect(summary).not.toBeNull();
     expect(dialog.querySelectorAll(".v2-metric")).toHaveLength(0);
 
-    expect(screen.getByText("Visitas")).toBeInTheDocument();
-    expect(screen.getByText("2")).toBeInTheDocument();
-    expect(screen.getByText("Última visita").closest(".v2-client-kpi")).toHaveClass("is-end");
-    expect(screen.getByText("11/11/2026")).toBeInTheDocument();
-    expect(screen.getByText("Total en servicios")).toBeInTheDocument();
-    expect(screen.getByText("$64.000")).toBeInTheDocument();
-    expect(screen.getByText("Cancelaciones").closest(".v2-client-kpi")).toHaveClass("is-end");
-    expect(screen.getByText("0")).toBeInTheDocument();
+    expect(within(dialog).getByText("Visitas")).toBeInTheDocument();
+    expect(within(dialog).getByText("2")).toBeInTheDocument();
+    expect(within(dialog).getByText("Última visita").closest(".v2-client-kpi")).toHaveClass("is-end");
+    expect(within(dialog).getByText("11/11/2026")).toBeInTheDocument();
+    expect(within(dialog).getByText("Total en servicios")).toBeInTheDocument();
+    expect(within(dialog).getByText("$64.000")).toBeInTheDocument();
+    expect(within(dialog).getByText("Cancelaciones").closest(".v2-client-kpi")).toHaveClass("is-end");
+    expect(within(dialog).getByText("0")).toBeInTheDocument();
 
     // Membresías & Historial headings without uppercase or redundant words
     expect(screen.getByRole("heading", { name: "Membresías" })).toBeInTheDocument();

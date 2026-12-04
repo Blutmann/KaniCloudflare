@@ -9283,15 +9283,29 @@ html[data-theme="dark"] .v2-insights-page .v2-insights-pending-charges {
     min-width: 0 !important;
   }
 
-  .v2-clients-page .v2-client-order-toggle,
-  html[data-theme] body[data-lg-admin="true"] .v2-clients-page .v2-client-order-toggle {
+  .v2-clients-page .v2-client-mobile-quickbar .v2-quickbar-toggle,
+  html[data-theme] body[data-lg-admin="true"] .v2-clients-page .v2-client-mobile-quickbar .v2-quickbar-toggle {
     flex: 0 1 auto !important;
-    height: 32px !important;
-    min-height: 32px !important;
+    display: inline-flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 5px !important;
+    height: 34px !important;
+    min-height: 34px !important;
     padding: 0 10px !important;
-    gap: 6px !important;
+    border-radius: 10px !important;
+    border: 1px solid var(--lga-border, var(--border)) !important;
+    background: var(--lga-btn-secondary-bg, rgba(255, 255, 255, 0.24)) !important;
+    color: var(--foreground) !important;
     font-size: 12px !important;
-    font-weight: 500 !important;
+    font-weight: 600 !important;
+    line-height: 1 !important;
+    white-space: nowrap !important;
+  }
+
+  html[data-theme="dark"] .v2-clients-page .v2-client-mobile-quickbar .v2-quickbar-toggle,
+  html[data-theme="dark"] body[data-lg-admin="true"] .v2-clients-page .v2-client-mobile-quickbar .v2-quickbar-toggle {
+    background: rgba(255, 255, 255, 0.06) !important;
   }
 
   .v2-clients-page .v2-client-mobile-count {
@@ -9300,5 +9314,10 @@ html[data-theme="dark"] .v2-insights-page .v2-insights-pending-charges {
     color: var(--muted-foreground);
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+  }
+
+  .v2-clients-page .v2-client-grid > .v2-client-card,
+  html[data-theme] body[data-lg-admin="true"] .v2-clients-page .v2-client-grid > .v2-client-card {
+    padding: 10px 12px !important;
   }
 }

@@ -44,8 +44,12 @@ export function ClientCardMobile({
       <div className="v2-client-mobile-top">
         <div className="v2-client-mobile-name v2-client-mobile-info">
           <h2 title={client.name}>{client.name}</h2>
-          <span className="v2-client-mobile-visits">
-            {visits} {visits === 1 ? "visita" : "visitas"}
+          <span
+            className="v2-client-mobile-visits"
+            aria-label={`${visits} ${visits === 1 ? "visita" : "visitas"}`}
+            title={`${visits} ${visits === 1 ? "visita" : "visitas"}`}
+          >
+            {visits}
           </span>
         </div>
         {(canEdit || canDelete) && (

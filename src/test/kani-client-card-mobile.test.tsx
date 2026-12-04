@@ -22,7 +22,10 @@ describe("Mobile client contact links and existing actions", () => {
     expect(container.querySelector(".v2-client-mobile-email svg")).toBeNull();
     expect(container.querySelector(".v2-client-mobile-phone svg")).toBeNull();
 
-    expect(container.querySelector(".v2-client-mobile-visits")).toHaveTextContent("3 visitas");
+    const visitsPill = container.querySelector(".v2-client-mobile-visits");
+    expect(visitsPill).toHaveTextContent("3");
+    expect(visitsPill).toHaveAttribute("aria-label", "3 visitas");
+    expect(visitsPill).toHaveAttribute("title", "3 visitas");
     expect(screen.queryByRole("button", { name: "Detalles" })).not.toBeInTheDocument();
 
     const contactLine = container.querySelector(".v2-client-mobile-contact-line");
@@ -41,7 +44,10 @@ describe("Mobile client contact links and existing actions", () => {
   it("opens details on card tap while keeping link and action clicks isolated from card tap", () => {
     const actions = callbacks(), parent = vi.fn();
     const { container } = render(<div onClick={parent}><ClientCardMobile client={client} visits={1} canEdit canDelete {...actions} /></div>);
-    expect(container.querySelector(".v2-client-mobile-visits")).toHaveTextContent("1 visita");
+    const visitsPill = container.querySelector(".v2-client-mobile-visits");
+    expect(visitsPill).toHaveTextContent("1");
+    expect(visitsPill).toHaveAttribute("aria-label", "1 visita");
+    expect(visitsPill).toHaveAttribute("title", "1 visita");
 
     for (const link of screen.getAllByRole("link")) {
       const event = new MouseEvent("click", { bubbles: true, cancelable: true });
@@ -82,12 +88,14 @@ describe("Mobile client contact links and existing actions", () => {
     expect(screen.getByText("Sin email")).toBeInTheDocument();
     expect(screen.getByText("Sin celular")).toBeInTheDocument();
   });
-  it("enforces clean 2-row flex layout and >=36px action targets on mobile client cards", async () => {
+  it("enforces clean 2-row flex layout, single-line name+visits, and >=36px action targets on mobile client cards", async () => {
     const fs = await import("node:fs");
     const path = await import("node:path");
     const css = fs.readFileSync(path.resolve(process.cwd(), "src/components/kani/v2/client-cards-mobile.css"), "utf8");
 
     expect(css).toMatch(/--v2-client-btn-size:\s*36px;/);
+    expect(css).toMatch(/padding:\s*10px\s+12px\s*!important;/);
+    expect(css).toMatch(/\.v2-client-mobile-name\s*\{[^}]*flex-wrap:\s*nowrap;/);
     expect(css).toMatch(/\.v2-client-mobile-top\s*\{/);
     expect(css).toMatch(/\.v2-client-mobile-contact-line\s*\{/);
     expect(css).toMatch(/\.v2-client-mobile-phone\s*\{[^}]*white-space:\s*nowrap;/);
