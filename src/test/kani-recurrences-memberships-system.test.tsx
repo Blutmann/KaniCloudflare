@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  buildHomogeneousMembershipPricing,
   calculateMembershipPricing,
   consumeMembershipSession,
   createClientMembership,
@@ -431,6 +432,49 @@ describe("FASE 15 — Pruebas integrales de Recurrencias, Membresías, Descuento
       list = await fetchClientMemberships(adminStaff);
       expect(list[0].expiresAt).toBe("2027-03-31");
       expect(list[0].events.some((e) => e.eventType === "UPDATED")).toBe(true);
+    });
+
+    it("permite crear una membresía gratuita activa ($0) sin registrar cobro y permite consumir sesiones", async () => {
+      const freePricing = buildHomogeneousMembershipPricing("CORTE_4", { isFree: true });
+      expect(freePricing.isValidComposition).toBe(true);
+      expect(freePricing.subtotalArs).toBe(0);
+      expect(freePricing.discountAmountArs).toBe(0);
+      expect(freePricing.totalPriceArs).toBe(0);
+      expect(freePricing.items[0]?.unitPriceArs).toBe(0);
+
+      const m = await createClientMembership(
+        {
+          clientId: "client-free",
+          barberId: "lautaro",
+          packageSize: 4,
+          items: [{ serviceName: "Corte", quantity: 4, unitPriceArs: 28000 }],
+          expiresAt: null,
+          paymentNow: false,
+          isFree: true,
+        },
+        adminStaff,
+        { name: "Cliente Gratis" },
+      );
+
+      expect(m.status).toBe("ACTIVE");
+      expect(m.totalPriceArs).toBe(0);
+      expect(m.subtotalArs).toBe(0);
+      expect(m.discountAmountArs).toBe(0);
+      expect(m.paymentMethod).toBe("Gratis");
+      expect(m.paymentId).toBeNull();
+      expect(m.paidAt).toBeNull();
+      expect(m.items[0]?.unitPriceSnapshotArs).toBe(0);
+
+      const consumed = await consumeMembershipSession(
+        {
+          membershipId: m.id,
+          serviceName: "Corte",
+          appointmentId: "apt-free-1",
+          consumptionType: "SERVICE_COMPLETED",
+        },
+        adminStaff,
+      );
+      expect(consumed.remainingSessions).toBe(3);
     });
 
     it("admite todos los métodos de pago de KANI y respeta estrictamente el cupo por servicio contratado", async () => {

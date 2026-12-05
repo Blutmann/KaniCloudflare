@@ -250,17 +250,22 @@ export const HOMOGENEOUS_MEMBERSHIP_PACKAGES: ReadonlyArray<{
 
 export function buildHomogeneousMembershipPricing(
   packageId: HomogeneousMembershipPackageId,
+  options?: { isFree?: boolean },
 ): MembershipPriceCalculation {
   const pkg =
     HOMOGENEOUS_MEMBERSHIP_PACKAGES.find((p) => p.id === packageId) ??
     HOMOGENEOUS_MEMBERSHIP_PACKAGES[0];
-  return calculateMembershipPricing(pkg.packageSize, [
-    {
-      serviceName: pkg.serviceName,
-      quantity: pkg.packageSize,
-      unitPriceArs: MEMBERSHIP_SERVICE_PRICES_ARS[pkg.serviceName],
-    },
-  ]);
+  return calculateMembershipPricing(
+    pkg.packageSize,
+    [
+      {
+        serviceName: pkg.serviceName,
+        quantity: pkg.packageSize,
+        unitPriceArs: options?.isFree ? 0 : MEMBERSHIP_SERVICE_PRICES_ARS[pkg.serviceName],
+      },
+    ],
+    options,
+  );
 }
 
 export const MEMBERSHIP_STATUS_LABELS: Record<MembershipStatus, string> = {
@@ -288,11 +293,13 @@ export function normalizeMembershipServiceName(name: string): MembershipAllowedS
 export function calculateMembershipPricing(
   packageSize: MembershipPackageSize,
   rawItems: MembershipCompositionItemInput[],
+  options?: { isFree?: boolean },
 ): MembershipPriceCalculation {
   if (packageSize !== 4 && packageSize !== 10) {
     throw new Error("El paquete de membresía debe ser de 4 o 10 servicios.");
   }
 
+  const isFree = Boolean(options?.isFree);
   const discountPercent: 15 | 30 = packageSize === 4 ? 15 : 30;
   const planName = packageSize === 4 ? "Membresía 4 servicios" : "Membresía 10 servicios";
 
@@ -318,7 +325,7 @@ export function calculateMembershipPricing(
     }
 
     const qty = Math.max(0, Math.trunc(Number(item.quantity) || 0));
-    const unitPrice = Math.max(0, Math.round(Number(item.unitPriceArs) || 0));
+    const unitPrice = isFree ? 0 : Math.max(0, Math.round(Number(item.unitPriceArs) || 0));
 
     if (qty > 0) {
       const lineSubtotalArs = qty * unitPrice;
@@ -447,6 +454,7 @@ export interface CreateClientMembershipInput {
   packageSize: MembershipPackageSize;
   items: MembershipCompositionItemInput[];
   paymentNow: boolean;
+  isFree?: boolean;
   paymentMethod?: string;
   expiresAt?: string | null;
   notes?: string | null;
@@ -719,7 +727,10 @@ export async function createClientMembership(
     throw new Error("Debés seleccionar un cliente titular para la membresía.");
   }
 
-  const calc = calculateMembershipPricing(input.packageSize, input.items);
+  const isFree = Boolean(input.isFree);
+  const effectivePaymentNow = isFree ? false : Boolean(input.paymentNow);
+
+  const calc = calculateMembershipPricing(input.packageSize, input.items, { isFree });
   if (!calc.isValidComposition) {
     throw new Error(calc.validationError || "La composición de servicios de la membresía no es válida.");
   }
@@ -734,10 +745,11 @@ export async function createClientMembership(
         quantity: i.quantity,
         unit_price_ars: i.unitPriceArs,
       })),
-      p_payment_now: input.paymentNow,
-      p_payment_method: input.paymentMethod || "Efectivo",
+      p_payment_now: effectivePaymentNow,
+      p_payment_method: isFree ? "Gratis" : (input.paymentMethod || "Efectivo"),
       p_expires_at: input.expiresAt || null,
       p_notes: input.notes?.trim() || null,
+      p_is_free: isFree,
     });
 
     if (error) throw error;
@@ -792,10 +804,14 @@ export async function createClientMembership(
     totalSessions: calc.packageSize,
     consumedSessions: 0,
     remainingSessions: calc.packageSize,
-    status: input.paymentNow ? "ACTIVE" : "PENDING_PAYMENT",
-    paymentMethod: input.paymentNow ? (input.paymentMethod || "Efectivo") : null,
-    paymentId: input.paymentNow ? crypto.randomUUID() : null,
-    paidAt: input.paymentNow ? nowIso : null,
+    status: isFree || effectivePaymentNow ? "ACTIVE" : "PENDING_PAYMENT",
+    paymentMethod: isFree
+      ? "Gratis"
+      : effectivePaymentNow
+        ? (input.paymentMethod || "Efectivo")
+        : null,
+    paymentId: effectivePaymentNow ? crypto.randomUUID() : null,
+    paidAt: effectivePaymentNow ? nowIso : null,
     expiresAt: input.expiresAt || null,
     expiresUpdatedBy: input.expiresAt ? staff.user.id : null,
     expiresUpdatedAt: input.expiresAt ? nowIso : null,
@@ -816,14 +832,17 @@ export async function createClientMembership(
         id: crypto.randomUUID(),
         membershipId: id,
         eventType: "CREATED",
-        description: input.paymentNow
-          ? `${calc.planName} creada y activada (${input.paymentMethod || "Efectivo"}).`
-          : `${calc.planName} creada en estado Pendiente de pago.`,
+        description: isFree
+          ? `${calc.planName} creada y activada de forma gratuita ($0).`
+          : effectivePaymentNow
+            ? `${calc.planName} creada y activada (${input.paymentMethod || "Efectivo"}).`
+            : `${calc.planName} creada en estado Pendiente de pago.`,
         metadata: {
           package_size: calc.packageSize,
           subtotal_ars: calc.subtotalArs,
           discount_amount_ars: calc.discountAmountArs,
           total_price_ars: calc.totalPriceArs,
+          is_free: isFree,
         },
         actorUserId: staff.user.id,
         actorDisplayName: staff.profile.display_name,
