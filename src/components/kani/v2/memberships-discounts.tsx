@@ -161,7 +161,7 @@ export function V2MembershipsAndDiscounts({
     useState<HomogeneousMembershipPackageId>("CORTE_4");
   const [expirationMode, setExpirationMode] = useState<"NONE" | "DATE">("NONE");
   const [expiresAt, setExpiresAt] = useState(addCalendarDays(today, 90));
-  const [payImmediately, setPayImmediately] = useState(true);
+  const [paymentMode, setPaymentMode] = useState<"PAID" | "PENDING" | "FREE">("PAID");
   const [paymentMethod, setPaymentMethod] = useState<KaniMembershipPaymentMethod>("Transferencia");
 
   // Detail & Unified Edit Modal
@@ -307,8 +307,11 @@ export function V2MembershipsAndDiscounts({
     .reduce((acc, m) => acc + m.remainingSessions, 0);
 
   const livePricing = useMemo(
-    () => buildHomogeneousMembershipPricing(selectedPackageId),
-    [selectedPackageId],
+    () =>
+      buildHomogeneousMembershipPricing(selectedPackageId, {
+        isFree: paymentMode === "FREE",
+      }),
+    [selectedPackageId, paymentMode],
   );
 
   const detailMembership = useMemo(
@@ -331,7 +334,7 @@ export function V2MembershipsAndDiscounts({
     );
     setExpirationMode(m.expiresAt ? "DATE" : "NONE");
     setExpiresAt(addCalendarDays(today, 90));
-    setPayImmediately(true);
+    setPaymentMode("PAID");
     setCreateOpen(true);
   }
 
@@ -350,6 +353,8 @@ export function V2MembershipsAndDiscounts({
     setBusy(true);
     try {
       const client = data.clients.find((c) => c.id === clientId);
+      const isFree = paymentMode === "FREE";
+      const isPaidNow = paymentMode === "PAID";
       const created = await createClientMembership(
         {
           clientId,
@@ -362,8 +367,9 @@ export function V2MembershipsAndDiscounts({
           })),
           expiresAt: expirationMode === "DATE" ? expiresAt : null,
           notes: null,
-          paymentNow: payImmediately,
-          paymentMethod,
+          paymentNow: isPaidNow,
+          isFree,
+          paymentMethod: isFree ? "Gratis" : paymentMethod,
         },
         staff,
         client ? { name: client.name, phone: client.phone, email: client.email } : undefined,
@@ -374,10 +380,13 @@ export function V2MembershipsAndDiscounts({
       setCreateOpen(false);
       setClientId("");
       setSelectedPackageId("CORTE_4");
+      setPaymentMode("PAID");
       setNotice(
-        payImmediately
-          ? "Membresía creada y activada con pago registrado."
-          : "Membresía creada en estado Pendiente de pago.",
+        isFree
+          ? "Membresía creada y activada de forma gratuita ($0)."
+          : isPaidNow
+            ? "Membresía creada y activada con pago registrado."
+            : "Membresía creada en estado Pendiente de pago.",
       );
       await data.refresh({ silent: true });
     } catch (err) {
@@ -1238,15 +1247,18 @@ export function V2MembershipsAndDiscounts({
                       <AdminContextualSelect
                         id="membership-payment-status"
                         ariaLabel="Estado de pago"
-                        value={payImmediately ? "PAID" : "PENDING"}
-                        onValueChange={(val) => setPayImmediately(val === "PAID")}
+                        value={paymentMode}
+                        onValueChange={(val) =>
+                          setPaymentMode(val as "PAID" | "PENDING" | "FREE")
+                        }
                         options={[
                           { value: "PAID", label: "Pagada ahora (Activa)" },
                           { value: "PENDING", label: "Pendiente de pago" },
+                          { value: "FREE", label: "Gratis (Activa)" },
                         ]}
                       />
                     </div>
-                    {payImmediately && (
+                    {paymentMode === "PAID" && (
                       <label className="v2-field min-w-0">
                         <span className="v2-field-label">Medio de pago</span>
                         <select
