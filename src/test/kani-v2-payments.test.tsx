@@ -446,4 +446,49 @@ describe('Benefit-aware appointment collection',()=>{
   expect(screen.getByText('Servicio $40.000 · Seña Payway -$5.000')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Cobrar $35.000' })).not.toBeDisabled();
  });
+
+ it('collects a manual Otro appointment created with $0 price using the barber-entered amount ($70.000)', async () => {
+  mocks.benefit = {
+    serviceId: null,
+    customServiceName: 'Corte y mechas',
+    serviceName: 'Corte y mechas',
+    servicePrice: 0,
+    depositPaid: false,
+    depositAmountArs: 0,
+  };
+  mocks.rpc.mockResolvedValue({ data: { id: 'p-otro-zero-1' }, error: null });
+  render(<V2Payments />);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Con turno' }));
+  fireEvent.change(screen.getByLabelText('Turno'), { target: { value: 'a1' } });
+
+  const serviceGroup = screen.getByRole('group', { name: 'Servicio' });
+  expect(within(serviceGroup).getByRole('button', { name: /Otro/i })).toHaveAttribute('aria-pressed', 'true');
+  expect((screen.getByLabelText('Detalle del servicio') as HTMLInputElement).value).toBe('Corte y mechas');
+  expect(screen.getByText('Ingresá el importe a cobrar.')).toBeInTheDocument();
+  expect(screen.queryByText('Sin saldo pendiente.')).toBeNull();
+
+  const amountInput = screen.getByLabelText('Importe') as HTMLInputElement;
+  expect(amountInput.value).toBe('');
+  fireEvent.change(amountInput, { target: { value: '70000' } });
+  expect(amountInput.value).toBe('70.000');
+
+  const submitBtn = screen.getByRole('button', { name: 'Cobrar $70.000' });
+  expect(submitBtn).not.toBeDisabled();
+  fireEvent.click(submitBtn);
+
+  await waitFor(() => expect(mocks.rpc).toHaveBeenCalledTimes(2));
+  expect(mocks.rpc.mock.calls[0]?.[0]).toBe('staff_save_service_payment');
+  expect(mocks.rpc.mock.calls[0]?.[1]).toMatchObject({
+    p_appointment_id: 'a1',
+    p_service_name: 'Otros',
+    p_service_other_detail: 'Corte y mechas',
+    p_service_price_ars: 70000,
+    p_final_amount_ars: null,
+  });
+  expect(mocks.rpc.mock.calls[1]).toEqual([
+    'complete_appointment',
+    { p_appointment_id: 'a1', p_balance_paid: true },
+  ]);
+ });
 });

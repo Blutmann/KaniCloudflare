@@ -372,8 +372,16 @@ export function V2Payments() {
   );
   const appointment =
     origin === "appointment" ? choices.find((a) => a.id === appointmentId) : undefined;
+  const isAppointmentOther = Boolean(
+    appointment &&
+      (appointment.serviceId === null ||
+        Boolean(appointment.customServiceName) ||
+        ["Otro", "Otros"].includes(appointment.serviceName)),
+  );
   const serviceName =
-    selectedServiceName ?? canonicalPaymentService(appointment?.serviceName ?? "Corte");
+    selectedServiceName ??
+    (isAppointmentOther ? "Otros" : canonicalPaymentService(appointment?.serviceName ?? "Corte"));
+  const isOtherService = ["Otro", "Otros"].includes(serviceName);
   const service = data.services.find(
     (s) => canonicalPaymentService(s.name) === canonicalPaymentService(serviceName),
   );
@@ -382,7 +390,7 @@ export function V2Payments() {
       ? 0
       : (priceOverride ?? (selectedServiceName === null && appointment
           ? (appointment.benefitOriginalPriceArs ?? appointment.servicePrice ?? service?.price ?? 0)
-          : (service?.price ?? appointment?.servicePrice ?? 0)));
+          : (service?.price ?? (isOtherService ? 0 : (appointment?.servicePrice ?? 0)))));
   const discountValue = discountOverride ?? (appointment
     ? (appointment.benefitDiscountAmountArs ?? Math.max(0,
         (appointment.benefitOriginalPriceArs ?? appointment.servicePrice ?? 0) -
@@ -395,6 +403,12 @@ export function V2Payments() {
   const total =
     serviceName === "Anulado" ? 0 : Math.max(0, (finalOverride ?? price - discount) - deposit);
   const depositVerifiable = data.depositSupported && (!appointment?.depositPaid || appointment.depositAmountArs != null);
+
+  useEffect(() => {
+    if (origin === "appointment" && appointment?.customServiceName) {
+      setCustomServiceName(appointment.customServiceName);
+    }
+  }, [origin, appointment?.id, appointment?.customServiceName]);
   const dynamicLabels = getPaymentPeriodDynamicLabels(today);
   const periodLabels: Record<PaymentPeriodFilter, string> = {
     TODAY: "Hoy",
@@ -766,6 +780,7 @@ export function V2Payments() {
                       onClick={() => {
                         setOrigin(value);
                         setServiceName(null);
+                        if (value === "walk_in") setCustomServiceName("");
                         setFinalOverride(null);
                         setPriceOverride(null);
                         setAmountInputEmpty(false);
@@ -804,8 +819,10 @@ export function V2Payments() {
                       <select
                         value={appointmentId}
                         onChange={(e) => {
+                          const nextApt = choices.find((a) => a.id === e.target.value);
                           setAppointmentId(e.target.value);
                           setServiceName(null);
+                          setCustomServiceName(nextApt?.customServiceName?.trim() ?? "");
                           setFinalOverride(null);
                           setPriceOverride(null);
                           setAmountInputEmpty(false);
@@ -957,15 +974,17 @@ export function V2Payments() {
                           serviceName === "Anulado"
                             ? "0"
                             : amountInputEmpty ||
-                                (["Otro", "Otros"].includes(serviceName) &&
+                                (isOtherService &&
                                   priceOverride === null &&
                                   finalOverride === null &&
-                                  !appointment)
+                                  (!appointment ||
+                                    (appointment.servicePrice ?? 0) <= 0 ||
+                                    selectedServiceName !== null))
                               ? ""
                               : formatArsThousands(total)
                         }
                         placeholder={
-                          ["Otro", "Otros"].includes(serviceName)
+                          isOtherService
                             ? "0"
                             : formatArsThousands(service?.price ?? 28000)
                         }
@@ -973,7 +992,10 @@ export function V2Payments() {
                           const parsed = parseArsDigits(e.target.value);
                           if (parsed === null) {
                             setAmountInputEmpty(true);
-                            if (deposit > 0 || discount > 0) {
+                            if (isOtherService && discount === 0) {
+                              setPriceOverride(null);
+                              setFinalOverride(null);
+                            } else if (deposit > 0 || discount > 0) {
                               setFinalOverride(deposit);
                             } else {
                               setPriceOverride(null);
@@ -982,7 +1004,13 @@ export function V2Payments() {
                             return;
                           }
                           setAmountInputEmpty(false);
-                          if (deposit > 0 || discount > 0) {
+                          if (isOtherService && discount === 0) {
+                            setFinalOverride(null);
+                            setPriceOverride(parsed + deposit);
+                          } else if (deposit > 0 || discount > 0) {
+                            if (price <= 0) {
+                              setPriceOverride(parsed + deposit);
+                            }
                             setFinalOverride(parsed + deposit);
                           } else {
                             setFinalOverride(null);
@@ -1122,7 +1150,13 @@ export function V2Payments() {
                     <span>{`Cobrar ${money(total)}`}</span>
                   )}
                 </button>
-                {appointment && total <= 0 && serviceName !== "Anulado" && <p role="status">Sin saldo pendiente.</p>}
+                {appointment && total <= 0 && serviceName !== "Anulado" && (
+                  <p role="status">
+                    {isOtherService && !appointment.benefitCode
+                      ? "Ingresá el importe a cobrar."
+                      : "Sin saldo pendiente."}
+                  </p>
+                )}
               </div>
             </fieldset>
           </form>
