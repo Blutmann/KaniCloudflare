@@ -432,8 +432,8 @@ export function ManualAppointmentDialog({
         setFormError("El nombre del servicio es obligatorio.");
         return;
       }
-      if (customPrice === "" || Number(customPrice) < 0) {
-        setFormError("El importe del servicio es obligatorio.");
+      if (customPrice !== "" && Number(customPrice) < 0) {
+        setFormError("El importe del servicio no puede ser negativo.");
         return;
       }
     } else {
@@ -750,11 +750,10 @@ export function ManualAppointmentDialog({
                 </label>
 
                 <label className="v2-field">
-                  Importe ($ ARS) *
+                  Importe ($ ARS)
                   <input
                     type="text"
                     inputMode="numeric"
-                    required
                     className="v2-manual-amount-input"
                     style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}
                     placeholder="Ej. 35.000"
