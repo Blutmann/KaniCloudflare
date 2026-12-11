@@ -487,6 +487,14 @@ export function V2Payments() {
       ).filter((p) => p.paymentDate >= periodRange.start && p.paymentDate <= periodRange.end);
   const summary = paymentSummary(history);
   const activeHistory = history.filter((p) => p.serviceName !== "Anulado");
+  const isOnlineDepositMovement = (p: ServicePayment) =>
+    Boolean(p.isDepositMovement || p.serviceOrigin === "online_deposit");
+  const onlineDepositsTotal = activeHistory
+    .filter((p) => isOnlineDepositMovement(p))
+    .reduce((sum, p) => sum + p.collectedAmountArs, 0);
+  const inStudioTotal = activeHistory
+    .filter((p) => !isOnlineDepositMovement(p))
+    .reduce((sum, p) => sum + p.collectedAmountArs, 0);
   const isPaywayMethod = (pm: string) => /payway|tarjeta/i.test(pm);
   const isMercadoPagoMethod = (pm: string) => /mercado\s*pago/i.test(pm);
   const cashTotal = activeHistory
@@ -1364,7 +1372,7 @@ export function V2Payments() {
           <div className="v2-history-total">
             <strong>{money(summary.collected)}</strong>
             <span>
-              Servicios {money(summary.value)} · Señas {money(summary.deposits)}
+              En estudio {money(inStudioTotal)} · Señas online {money(onlineDepositsTotal)}
             </span>
           </div>
           {!filteredHistory.length && (
