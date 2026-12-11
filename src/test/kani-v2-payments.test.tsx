@@ -177,10 +177,30 @@ describe('Benefit-aware appointment collection',()=>{
   fireEvent.click(screen.getByRole('button',{name:/Registrar cobro|Cobrar/i}));await waitFor(()=>expect(mocks.rpc).toHaveBeenCalledTimes(1));
   expect(mocks.rpc.mock.calls[0][1]).toMatchObject({p_appointment_id:'a1'});expect(mocks.rpc.mock.calls[0][1]).not.toHaveProperty('p_payment_date');
  });
- it('does not record a fictitious zero receipt for a free service',()=>{
+ it('records a $0 payment for a free appointment service', async () => {
   mocks.benefit={benefitCode:'FREE',benefitOriginalPriceArs:25000,benefitDiscountAmountArs:25000,benefitFinalPriceArs:0,depositPaid:false,depositAmountArs:0};
+  mocks.rpc.mockResolvedValue({data:{id:'free-appt-payment'},error:null});
   render(<V2Payments/>);fireEvent.click(screen.getByRole('button',{name:'Con turno'}));fireEvent.change(screen.getByLabelText('Turno'),{target:{value:'a1'}});
-  expect(screen.getByRole('button',{name:/Registrar cobro|Cobrar/i})).toBeDisabled();expect(screen.getByText('Sin saldo pendiente.')).toBeInTheDocument();expect(mocks.rpc).not.toHaveBeenCalled();
+  const submitBtn = screen.getByRole('button',{name:'Cobrar $0'});
+  expect(submitBtn).not.toBeDisabled();
+  fireEvent.click(submitBtn);
+  await waitFor(()=>expect(mocks.rpc).toHaveBeenCalledTimes(2));
+  expect(mocks.rpc.mock.calls[0]?.[0]).toBe('staff_save_service_payment');
+  expect(mocks.rpc.mock.calls[0]?.[1]).toMatchObject({p_appointment_id:'a1',p_service_price_ars:25000,p_discount_value:25000});
+  expect(mocks.rpc.mock.calls[1]).toEqual(['complete_appointment',{p_appointment_id:'a1',p_balance_paid:true}]);
+ });
+ it('allows recording a $0 walk-in service by typing 0 in Importe', async () => {
+  mocks.rpc.mockResolvedValue({data:{id:'free-walkin-payment'},error:null});
+  render(<V2Payments/>);
+  const amountInput = screen.getByLabelText('Importe') as HTMLInputElement;
+  fireEvent.change(amountInput, {target:{value:'0'}});
+  expect(amountInput.value).toBe('0');
+  const submitBtn = screen.getByRole('button',{name:'Cobrar $0'});
+  expect(submitBtn).not.toBeDisabled();
+  fireEvent.click(submitBtn);
+  await waitFor(()=>expect(mocks.rpc).toHaveBeenCalledTimes(1));
+  expect(mocks.rpc.mock.calls[0]?.[0]).toBe('staff_save_service_payment');
+  expect(mocks.rpc.mock.calls[0]?.[1]).toMatchObject({p_service_name:'Corte',p_service_price_ars:0,p_final_amount_ars:null});
  });
 
  it('calls refresh({ silent: true }) after registering a payment, shows role="alert" on invalid date range, and uses v2-destructive on Confirmar anulación', async () => {
@@ -465,7 +485,6 @@ describe('Benefit-aware appointment collection',()=>{
   const serviceGroup = screen.getByRole('group', { name: 'Servicio' });
   expect(within(serviceGroup).getByRole('button', { name: /Otro/i })).toHaveAttribute('aria-pressed', 'true');
   expect((screen.getByLabelText('Detalle del servicio') as HTMLInputElement).value).toBe('Corte y mechas');
-  expect(screen.getByText('Ingresá el importe a cobrar.')).toBeInTheDocument();
   expect(screen.queryByText('Sin saldo pendiente.')).toBeNull();
 
   const amountInput = screen.getByLabelText('Importe') as HTMLInputElement;

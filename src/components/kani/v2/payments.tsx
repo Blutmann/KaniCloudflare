@@ -527,7 +527,6 @@ export function V2Payments() {
       setMessage("Seleccioná un turno con información de seña verificable.");
       return;
     }
-    if (appointment && total <= 0 && serviceName !== "Anulado") { setMessage("Sin saldo pendiente."); return; }
     const rawServiceName = serviceName;
     const isOtherService = ["Otro", "Otros"].includes(serviceName);
     const trimmedCustomDetail =
@@ -1139,8 +1138,8 @@ export function V2Payments() {
                   type="submit"
                   disabled={
                     busy ||
-                    (!price && finalOverride === null && serviceName !== "Anulado") ||
-                    (origin === "appointment" && (!appointment || !depositVerifiable || (total <= 0 && serviceName !== "Anulado")))
+                    price < 0 ||
+                    (origin === "appointment" && (!appointment || !depositVerifiable || total < 0))
                   }
                 >
                   <CheckCircle2 size={18} />
@@ -1150,13 +1149,6 @@ export function V2Payments() {
                     <span>{`Cobrar ${money(total)}`}</span>
                   )}
                 </button>
-                {appointment && total <= 0 && serviceName !== "Anulado" && (
-                  <p role="status">
-                    {isOtherService && !appointment.benefitCode
-                      ? "Ingresá el importe a cobrar."
-                      : "Sin saldo pendiente."}
-                  </p>
-                )}
               </div>
             </fieldset>
           </form>
@@ -1663,7 +1655,7 @@ export function V2Payments() {
                   Precio ($ ARS)
                   <input
                     type="number"
-                    min={editServiceName === "Anulado" ? 0 : 1}
+                    min={0}
                     required
                     value={editPrice}
                     onChange={(e) => setEditPrice(Number(e.target.value))}
