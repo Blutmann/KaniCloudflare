@@ -1144,6 +1144,13 @@ html[data-theme="light"] .payway-reservation .booking-page .booking-time-heading
     gap: 8px !important;
   }
 
+  html[data-theme] .payway-reservation .booking-page .booking-cta-inner.booking-cta-inner--single .booking-next-button,
+  .payway-reservation .booking-page .booking-cta-inner.booking-cta-inner--single .booking-next-button {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
   .payway-reservation .booking-page .booking-cta-inner .booking-back-button svg {
     color: inherit !important;
     flex-shrink: 0 !important;

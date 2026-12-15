@@ -12970,6 +12970,98 @@ html[data-theme] body.liquid-glass-active nav.mobile-menu.mobile-menu--liquid.mo
   }
 }
 
+/* ==============================================================================
+ * MUTED GLASS STEPPER — ESTADOS ACTIVO, COMPLETADO Y FUTURO INACTIVO
+ * Mantiene opacity: 1 en los botones para no alterar la composición backdrop-filter
+ * del contenedor Liquid Glass, aplicando canal alpha directo sobre el texto futuro.
+ * ============================================================================== */
 
+html[data-theme="light"] .liquid-glass-reservation {
+  --mg-text-current: #1C1A18;
+  --mg-text-complete: rgba(28, 26, 24, 0.82);
+  --mg-text-future: rgba(52, 56, 62, 0.34);
+  --mg-accent-border: rgba(178, 144, 78, 0.78);
+  --mg-accent-hover: #8E6F36;
+}
 
+html[data-theme="dark"] .liquid-glass-reservation {
+  --mg-text-current: #F4F1EA;
+  --mg-text-complete: rgba(244, 241, 234, 0.80);
+  --mg-text-future: rgba(244, 241, 234, 0.30);
+  --mg-accent-border: rgba(212, 180, 114, 0.75);
+  --mg-accent-hover: #E8CFA0;
+}
+
+html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress > button small {
+  max-width: 100% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+/* Estado: Current (Activo) */
+html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress > button.current,
+html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress > button[aria-current="step"] {
+  color: var(--mg-text-current) !important;
+  cursor: default !important;
+}
+
+html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress > button.current small,
+html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress > button[aria-current="step"] small {
+  color: var(--mg-text-current) !important;
+  font-weight: 600 !important;
+}
+
+/* Estado: Complete (Pasado — editable) */
+html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress > button.complete:not(:disabled) {
+  color: var(--mg-text-complete) !important;
+  cursor: pointer !important;
+}
+
+html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress > button.complete:not(:disabled) small {
+  color: var(--mg-text-complete) !important;
+  font-weight: 500 !important;
+}
+
+html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress > button.complete:not(:disabled):hover {
+  color: var(--mg-accent-hover) !important;
+}
+
+html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress > button.complete:not(:disabled):hover small {
+  color: var(--mg-accent-hover) !important;
+}
+
+/* Estado: Future (Inactivo / Bloqueado — Muted Glass) */
+html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress > button:disabled {
+  opacity: 1 !important;
+  color: var(--mg-text-future) !important;
+  cursor: default !important;
+  pointer-events: none !important;
+}
+
+html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress > button:disabled small {
+  color: var(--mg-text-future) !important;
+  font-weight: 400 !important;
+}
+
+/* Focus Visible accesible */
+html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress > button:focus-visible:not(:disabled) {
+  outline: 2px solid var(--mg-accent-border) !important;
+  outline-offset: 2px !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress > button,
+  html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress > button small,
+  html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress .liquid-glass-stepper-lens {
+    transition: none !important;
+  }
+}
+
+/* Primer paso (Servicio): botón Continuar al 100% cuando no hay botón Volver */
+html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-cta:not(.mobile-menu-cta) .booking-cta-inner.booking-cta-inner--single .booking-next-button {
+  flex: 1 1 100% !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
 
