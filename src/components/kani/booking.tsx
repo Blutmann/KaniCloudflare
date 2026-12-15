@@ -2915,16 +2915,16 @@ export function Booking({
 
       {(!slotConflict || isV2 || step !== 3) && (
         <div ref={ctaRef} className="booking-cta" aria-hidden={mobileMenuOpen || undefined} inert={mobileMenuOpen} style={mobileMenuOpen ? { visibility: 'hidden' } : undefined}>
-          <div className="booking-cta-inner flex items-center">
-            {MotionCardButton ? (
-              <MotionCardButton tapScale={0.986} className="booking-back-button" onClick={() => move(isV2 && step === 4 ? 2 : step - 1)} disabled={step === 0 || submitting}>
+          <div className={`booking-cta-inner flex items-center ${step === 0 ? 'booking-cta-inner--single' : ''}`.trim()}>
+            {step > 0 && (MotionCardButton ? (
+              <MotionCardButton tapScale={0.986} className="booking-back-button" onClick={() => move(isV2 && step === 4 ? 2 : step - 1)} disabled={submitting}>
                 <ArrowLeft size={14} aria-hidden="true" /> Volver
               </MotionCardButton>
             ) : (
-              <Button variant="outline" className="booking-back-button" onClick={() => move(isV2 && step === 4 ? 2 : step - 1)} disabled={step === 0 || submitting}>
+              <Button variant="outline" className="booking-back-button" onClick={() => move(isV2 && step === 4 ? 2 : step - 1)} disabled={submitting}>
                 <ArrowLeft size={14} aria-hidden="true" /> Volver
               </Button>
-            )}
+            ))}
             {(() => {
               const isFinalStep = step === 5 || (isV2 || isFiveSteps) && step === 4;
               const nextDisabled = (hasActivePaymentAttempt ? false : !canNext) || submitting || isPaymentChecking;
