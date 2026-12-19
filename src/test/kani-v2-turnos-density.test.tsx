@@ -172,7 +172,7 @@ describe('Admin V2 — Turnos Density & Contact Actions Optimization', () => {
 
     const heading = toolbar?.querySelector('h2');
     expect(heading).toBeInTheDocument();
-    expect(heading?.textContent).toMatch(/^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+,\s+\d+\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+\.$/);
+    expect(heading?.textContent).toMatch(/^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+\s+\d+\s+de\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+$/);
 
     const btn = toolbar?.querySelector('.v2-toolbar-action');
     expect(btn).toBeInTheDocument();

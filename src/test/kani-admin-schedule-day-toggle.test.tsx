@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminScheduleManager } from '@/components/kani/admin-schedule-manager';
-import { formatAdminScheduleDate } from '@/lib/kani-model';
+import { formatAdminScheduleDate, formatAdminV2Date } from '@/lib/kani-model';
 import * as availabilityModule from '@/lib/kani-availability';
 import * as appointmentsModule from '@/lib/kani-appointments';
 
@@ -147,6 +147,7 @@ describe('AdminScheduleManager — Formato de fecha completo y Toggle activar/de
   it('formatea la fecha completa como "Sábado 19 de Diciembre del 2026" en toolbar desktop y header móvil', async () => {
     expect(formatAdminScheduleDate('2026-12-19')).toBe('Sábado 19 de Diciembre del 2026');
     expect(formatAdminScheduleDate('2026-10-28')).toBe('Miércoles 28 de Octubre del 2026');
+    expect(formatAdminV2Date('2026-12-19')).toBe('Sábado 19 de Diciembre');
 
     const { container } = render(<AdminScheduleManager />);
     await waitFor(() => {

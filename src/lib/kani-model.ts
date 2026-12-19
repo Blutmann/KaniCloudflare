@@ -133,14 +133,6 @@ export function formatRangeLabel(startIso: string, endIso: string, includeYearAl
   }
   return `${startDay} ${startMonth} ${startYear} – ${endDay} ${endMonth} ${endYear}`;
 }
-export function formatAdminV2Date(dateIso: string): string {
-  const d = parseDate(dateIso);
-  const weekday = d.toLocaleDateString('es-AR', { weekday: 'long' });
-  const capW = weekday.charAt(0).toUpperCase() + weekday.slice(1);
-  const rawMonth = d.toLocaleDateString('es-AR', { month: 'short' }).replace(/\./g, '').trim();
-  const capM = rawMonth.charAt(0).toUpperCase() + rawMonth.slice(1);
-  return `${capW}, ${d.getDate()} ${capM}.`;
-}
 const SCHEDULE_WEEKDAYS_ES = [
   'Domingo',
   'Lunes',
@@ -164,17 +156,35 @@ const SCHEDULE_MONTHS_ES = [
   'Noviembre',
   'Diciembre',
 ] as const;
-export function formatAdminScheduleDate(dateIso: string): string {
+function parseAdminSpanishDateParts(dateIso: string): {
+  weekday: string;
+  day: number;
+  month: string;
+  year: number;
+} | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateIso);
-  if (!match) return dateIso;
+  if (!match) return null;
   const year = Number(match[1]);
   const monthIdx = Number(match[2]) - 1;
   const day = Number(match[3]);
   const utc = new Date(Date.UTC(year, monthIdx, day));
-  if (Number.isNaN(utc.getTime()) || monthIdx < 0 || monthIdx > 11) return dateIso;
-  const weekday = SCHEDULE_WEEKDAYS_ES[utc.getUTCDay()] ?? '';
-  const month = SCHEDULE_MONTHS_ES[monthIdx] ?? '';
-  return `${weekday} ${day} de ${month} del ${year}`;
+  if (Number.isNaN(utc.getTime()) || monthIdx < 0 || monthIdx > 11) return null;
+  return {
+    weekday: SCHEDULE_WEEKDAYS_ES[utc.getUTCDay()] ?? '',
+    day,
+    month: SCHEDULE_MONTHS_ES[monthIdx] ?? '',
+    year,
+  };
+}
+export function formatAdminV2Date(dateIso: string): string {
+  const parts = parseAdminSpanishDateParts(dateIso);
+  if (!parts) return dateIso;
+  return `${parts.weekday} ${parts.day} de ${parts.month}`;
+}
+export function formatAdminScheduleDate(dateIso: string): string {
+  const parts = parseAdminSpanishDateParts(dateIso);
+  if (!parts) return dateIso;
+  return `${parts.weekday} ${parts.day} de ${parts.month} del ${parts.year}`;
 }
 export function formatAdminV2Range(startIso: string, endIso: string): string {
   if (startIso === endIso) {

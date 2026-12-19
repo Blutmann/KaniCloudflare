@@ -153,7 +153,7 @@ describe('Admin V2 — Turnos Structural Responsive Verification', () => {
 
     const dateHeading = toolbar?.querySelector('h2');
     expect(dateHeading).toBeInTheDocument();
-    expect(dateHeading?.textContent).toMatch(/^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+,\s+\d+\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+\.$/);
+    expect(dateHeading?.textContent).toMatch(/^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+\s+\d+\s+de\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+$/);
 
     // Counter completely eliminated
     expect(toolbar?.textContent).not.toMatch(/\d+\s+turnos?/i);
