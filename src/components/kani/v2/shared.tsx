@@ -133,12 +133,14 @@ export function AdminV2FilterField({
 
 export function AdminV2SectionToolbar({
   dateLabel,
+  dateAccessory,
   actionLabel,
   onAction,
   actionAriaLabel,
   className,
 }: {
   dateLabel: string;
+  dateAccessory?: ReactNode;
   actionLabel: string;
   onAction: () => void;
   actionAriaLabel?: string;
@@ -147,7 +149,15 @@ export function AdminV2SectionToolbar({
   const cleanLabel = actionLabel.replace(/^\+\s*/, "");
   return (
     <div className={`v2-section-toolbar ${className ?? ""}`.trim()}>
-      <h2 className="v2-toolbar-date">{dateLabel}</h2>
+      {dateAccessory ? (
+        <div className="v2-toolbar-date-group">
+          <h2 className="v2-toolbar-date">{dateLabel}</h2>
+          <span className="v2-toolbar-divider" aria-hidden="true" />
+          {dateAccessory}
+        </div>
+      ) : (
+        <h2 className="v2-toolbar-date">{dateLabel}</h2>
+      )}
       <button
         type="button"
         className="v2-primary v2-toolbar-action v2-add-manual-btn"

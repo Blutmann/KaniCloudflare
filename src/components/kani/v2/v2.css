@@ -9350,3 +9350,250 @@ html[data-theme="dark"] .v2-insights-page .v2-insights-pending-charges {
     padding: 10px 12px !important;
   }
 }
+
+/* Horarios — Fecha completa + Toggle activar/desactivar día + Modal confirmación */
+.v2-toolbar-date-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.v2-toolbar-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--border);
+  flex: 0 0 auto;
+}
+
+.v2-day-toggle-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px 4px 5px;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  flex: 0 0 auto;
+  transition: border-color 150ms ease, background-color 150ms ease, opacity 150ms ease;
+}
+
+.v2-day-toggle-wrap.is-on {
+  border-color: rgba(22, 163, 74, 0.34);
+  background: rgba(22, 163, 74, 0.08);
+}
+
+html[data-theme="dark"] .v2-day-toggle-wrap.is-on,
+.dark .v2-day-toggle-wrap.is-on {
+  border-color: rgba(74, 222, 128, 0.32);
+  background: rgba(74, 222, 128, 0.1);
+}
+
+.v2-day-toggle-wrap.is-off {
+  border-color: rgba(220, 38, 38, 0.28);
+  background: rgba(220, 38, 38, 0.06);
+}
+
+html[data-theme="dark"] .v2-day-toggle-wrap.is-off,
+.dark .v2-day-toggle-wrap.is-off {
+  border-color: rgba(248, 113, 113, 0.3);
+  background: rgba(248, 113, 113, 0.1);
+}
+
+.v2-day-toggle-wrap.is-busy {
+  opacity: 0.65;
+}
+
+.v2-day-toggle-switch {
+  position: relative;
+  width: 36px;
+  min-width: 36px;
+  height: 20px;
+  min-height: 20px;
+  padding: 2px;
+  margin: 0;
+  border-radius: 9999px;
+  border: none;
+  background: rgba(120, 113, 108, 0.5);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  transition: background-color 160ms ease;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.v2-day-toggle-switch:focus-visible {
+  outline: 2px solid var(--gold, #b8963c);
+  outline-offset: 2px;
+}
+
+.v2-day-toggle-switch:disabled {
+  cursor: not-allowed;
+}
+
+.v2-day-toggle-switch.is-checked {
+  background: #16a34a;
+}
+
+.v2-day-toggle-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  transform: translateX(0);
+  transition: transform 160ms ease;
+  display: block;
+}
+
+.v2-day-toggle-switch.is-checked .v2-day-toggle-thumb {
+  transform: translateX(16px);
+}
+
+.v2-day-toggle-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+  user-select: none;
+}
+
+.v2-day-toggle-wrap.is-on .v2-day-toggle-label {
+  color: #15803d;
+}
+
+html[data-theme="dark"] .v2-day-toggle-wrap.is-on .v2-day-toggle-label,
+.dark .v2-day-toggle-wrap.is-on .v2-day-toggle-label {
+  color: #4ade80;
+}
+
+.v2-day-toggle-wrap.is-off .v2-day-toggle-label {
+  color: #b91c1c;
+}
+
+html[data-theme="dark"] .v2-day-toggle-wrap.is-off .v2-day-toggle-label,
+.dark .v2-day-toggle-wrap.is-off .v2-day-toggle-label {
+  color: #fca5a5;
+}
+
+@media (max-width: 767px) {
+  .v2-schedule-cards-card-header {
+    gap: 8px;
+    flex-wrap: wrap;
+    text-align: left;
+  }
+
+  .v2-schedule-cards-date-title {
+    font-size: 13.5px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .v2-day-toggle-wrap {
+    padding: 3px 8px 3px 4px;
+    gap: 6px;
+  }
+}
+
+.v2-day-confirm-dialog {
+  --kani-modal-max-w: 440px;
+}
+
+.v2-day-confirm-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.v2-day-confirm-copy {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--foreground);
+}
+
+.v2-day-confirm-hint {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted-foreground);
+}
+
+.v2-day-conflict-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(245, 158, 11, 0.38);
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.v2-day-conflict-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.v2-day-conflict-time {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #b45309;
+}
+
+html[data-theme="dark"] .v2-day-conflict-time,
+.dark .v2-day-conflict-time {
+  color: #fbbf24;
+}
+
+.v2-day-conflict-service {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.v2-day-conflict-client {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.v2-day-conflict-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.v2-day-conflict-list-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  background: rgba(245, 158, 11, 0.06);
+}
+
+.v2-day-confirm-footer > button.v2-destructive {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border: 1px solid #b91c1c !important;
+  font-weight: 600 !important;
+}
+
+.v2-day-confirm-footer > button.v2-destructive:hover:not(:disabled) {
+  background: #b91c1c !important;
+}

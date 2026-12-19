@@ -141,6 +141,41 @@ export function formatAdminV2Date(dateIso: string): string {
   const capM = rawMonth.charAt(0).toUpperCase() + rawMonth.slice(1);
   return `${capW}, ${d.getDate()} ${capM}.`;
 }
+const SCHEDULE_WEEKDAYS_ES = [
+  'Domingo',
+  'Lunes',
+  'Martes',
+  'Miércoles',
+  'Jueves',
+  'Viernes',
+  'Sábado',
+] as const;
+const SCHEDULE_MONTHS_ES = [
+  'Enero',
+  'Febrero',
+  'Marzo',
+  'Abril',
+  'Mayo',
+  'Junio',
+  'Julio',
+  'Agosto',
+  'Septiembre',
+  'Octubre',
+  'Noviembre',
+  'Diciembre',
+] as const;
+export function formatAdminScheduleDate(dateIso: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateIso);
+  if (!match) return dateIso;
+  const year = Number(match[1]);
+  const monthIdx = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const utc = new Date(Date.UTC(year, monthIdx, day));
+  if (Number.isNaN(utc.getTime()) || monthIdx < 0 || monthIdx > 11) return dateIso;
+  const weekday = SCHEDULE_WEEKDAYS_ES[utc.getUTCDay()] ?? '';
+  const month = SCHEDULE_MONTHS_ES[monthIdx] ?? '';
+  return `${weekday} ${day} de ${month} del ${year}`;
+}
 export function formatAdminV2Range(startIso: string, endIso: string): string {
   if (startIso === endIso) {
     return formatAdminV2Date(startIso);

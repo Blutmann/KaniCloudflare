@@ -165,7 +165,7 @@ describe('Admin V2 — Turnos & Horarios Upper Layout Unification', () => {
 
     const dateHeading = container.querySelector('.v2-toolbar-date');
     expect(dateHeading).toBeInTheDocument();
-    expect(dateHeading?.textContent).toBe('Miércoles, 28 Oct.');
+    expect(dateHeading?.textContent).toBe('Miércoles 28 de Octubre del 2026');
 
     // 3. Counter eliminated
     expect(container.querySelector('.schedule-results-heading span')).toBeNull();

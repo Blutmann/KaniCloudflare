@@ -6107,3 +6107,44 @@ html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-mo
   cursor: pointer !important;
 }
 
+/* Horarios — Fecha completa + Toggle día completo en Liquid Glass */
+html[data-theme] body[data-lg-admin="true"] .v2-toolbar-divider {
+  background: var(--lga-border-strong) !important;
+}
+
+html[data-theme] body[data-lg-admin="true"] .v2-day-toggle-wrap {
+  backdrop-filter: blur(12px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(140%) !important;
+}
+
+@media (max-width: 767px) {
+  html[data-theme] body[data-lg-admin="true"] .v2-schedule-cards-card-header {
+    gap: 8px !important;
+    flex-wrap: wrap !important;
+    text-align: left !important;
+  }
+
+  html[data-theme] body[data-lg-admin="true"] .v2-schedule-cards-date-title {
+    font-size: 13.5px !important;
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+  }
+}
+
+html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-modal-shell.v2-day-confirm-dialog .v2-day-confirm-copy {
+  color: var(--lga-text) !important;
+}
+
+html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-modal-shell.v2-day-confirm-dialog .v2-day-confirm-hint {
+  color: var(--lga-text-muted) !important;
+}
+
+html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-modal-shell.v2-day-confirm-dialog .v2-day-conflict-client {
+  color: var(--lga-text) !important;
+}
+
+html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-modal-shell.v2-day-confirm-dialog .v2-day-conflict-service {
+  color: var(--lga-text-muted) !important;
+}
+
+
