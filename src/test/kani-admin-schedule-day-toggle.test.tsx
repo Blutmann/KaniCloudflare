@@ -147,7 +147,7 @@ describe('AdminScheduleManager — Formato de fecha completo y Toggle activar/de
   it('formatea la fecha completa como "Sábado 19 de Diciembre del 2026" en toolbar desktop y header móvil', async () => {
     expect(formatAdminScheduleDate('2026-12-19')).toBe('Sábado 19 de Diciembre del 2026');
     expect(formatAdminScheduleDate('2026-10-28')).toBe('Miércoles 28 de Octubre del 2026');
-    expect(formatAdminV2Date('2026-12-19')).toBe('Sábado 19 de Diciembre');
+    expect(formatAdminV2Date('2026-12-19')).toBe('Sábado 19 de Diciembre del 2026');
 
     const { container } = render(<AdminScheduleManager />);
     await waitFor(() => {

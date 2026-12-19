@@ -179,7 +179,7 @@ function parseAdminSpanishDateParts(dateIso: string): {
 export function formatAdminV2Date(dateIso: string): string {
   const parts = parseAdminSpanishDateParts(dateIso);
   if (!parts) return dateIso;
-  return `${parts.weekday} ${parts.day} de ${parts.month}`;
+  return `${parts.weekday} ${parts.day} de ${parts.month} del ${parts.year}`;
 }
 export function formatAdminScheduleDate(dateIso: string): string {
   const parts = parseAdminSpanishDateParts(dateIso);

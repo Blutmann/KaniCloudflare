@@ -100,9 +100,9 @@ describe('Admin V2 — Turnos & Horarios Upper Layout Unification', () => {
     vi.clearAllMocks();
   });
 
-  it('Date formatting matches exact spec: Miércoles 28 de Octubre', () => {
+  it('Date formatting matches exact spec: Miércoles 28 de Octubre del 2026', () => {
     const formatted = formatAdminV2Date('2026-10-28');
-    expect(formatted).toBe('Miércoles 28 de Octubre');
+    expect(formatted).toBe('Miércoles 28 de Octubre del 2026');
 
     const rangeSameMonth = formatAdminV2Range('2026-10-26', '2026-10-31');
     expect(rangeSameMonth).toBe('26 — 31 Oct.');
@@ -131,7 +131,7 @@ describe('Admin V2 — Turnos & Horarios Upper Layout Unification', () => {
 
     const heading = toolbar?.querySelector('.v2-toolbar-date');
     expect(heading).toBeInTheDocument();
-    expect(heading?.textContent).toMatch(/^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+\s+\d+\s+de\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+$/);
+    expect(heading?.textContent).toMatch(/^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+\s+\d+\s+de\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+\s+del\s+\d{4}$/);
 
     // 3. Counter eliminated
     expect(toolbar?.textContent).not.toMatch(/\d+\s+turnos?/i);
