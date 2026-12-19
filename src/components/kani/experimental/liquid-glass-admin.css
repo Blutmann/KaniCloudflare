@@ -6118,16 +6118,59 @@ html[data-theme] body[data-lg-admin="true"] .v2-day-toggle-wrap {
 }
 
 @media (max-width: 767px) {
-  html[data-theme] body[data-lg-admin="true"] .v2-schedule-cards-card-header {
+  html[data-theme] body[data-lg-admin="true"] .v2-schedule .v2-schedule-cards-card-header {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
     gap: 8px !important;
-    flex-wrap: wrap !important;
+    flex-wrap: nowrap !important;
     text-align: left !important;
+    padding-bottom: 8px !important;
+    margin-bottom: 12px !important;
+    min-height: 0 !important;
   }
 
-  html[data-theme] body[data-lg-admin="true"] .v2-schedule-cards-date-title {
-    font-size: 13.5px !important;
+  html[data-theme] body[data-lg-admin="true"] .v2-schedule .v2-schedule-cards-date-title {
+    font-size: 13px !important;
+    line-height: 1.25 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
     min-width: 0 !important;
     flex: 1 1 auto !important;
+  }
+
+  html[data-theme] body[data-lg-admin="true"] .v2-schedule .v2-day-toggle-wrap {
+    height: 20px !important;
+    min-height: 20px !important;
+    max-height: 20px !important;
+    padding: 1px 7px 1px 2px !important;
+    gap: 5px !important;
+  }
+
+  html[data-theme] body[data-lg-admin="true"] .v2-schedule .v2-day-toggle-switch {
+    width: 30px !important;
+    min-width: 30px !important;
+    max-width: 30px !important;
+    height: 16px !important;
+    min-height: 16px !important;
+    max-height: 16px !important;
+    padding: 2px !important;
+    flex: 0 0 30px !important;
+  }
+
+  html[data-theme] body[data-lg-admin="true"] .v2-schedule .v2-day-toggle-switch .v2-day-toggle-thumb {
+    width: 12px !important;
+    height: 12px !important;
+  }
+
+  html[data-theme] body[data-lg-admin="true"] .v2-schedule .v2-day-toggle-switch.is-checked .v2-day-toggle-thumb {
+    transform: translateX(14px) !important;
+  }
+
+  html[data-theme] body[data-lg-admin="true"] .v2-schedule .v2-day-toggle-label {
+    font-size: 10.5px !important;
+    line-height: 1 !important;
   }
 }
 
