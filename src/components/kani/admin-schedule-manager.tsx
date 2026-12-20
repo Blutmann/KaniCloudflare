@@ -1410,28 +1410,40 @@ export function AdminScheduleManager() {
                   Horarios sugeridos sin solaparse
                 </p>
                 <div className="kani-schedule-suggestions-grid">
-                  {manualSuggestions.map((suggestedTime) => (
-                    <button
-                      key={suggestedTime}
-                      type="button"
-                      aria-pressed={
-                        selectedSuggestionTime === suggestedTime &&
-                        manualTime === suggestedTime
-                      }
-                      onClick={() => {
-                        setManualTime(suggestedTime);
-                        setSelectedSuggestionTime(suggestedTime);
-                      }}
-                      className={cn(
-                        "kani-schedule-suggestion-pill",
-                        selectedSuggestionTime === suggestedTime &&
-                          manualTime === suggestedTime &&
-                          "is-selected",
-                      )}
-                    >
-                      {suggestedTime}
-                    </button>
-                  ))}
+                  {manualSuggestions.map((suggestedTime) => {
+                    const isSuggestionSelected =
+                      selectedSuggestionTime === suggestedTime &&
+                      manualTime === suggestedTime;
+                    return (
+                      <button
+                        key={suggestedTime}
+                        type="button"
+                        aria-pressed={isSuggestionSelected}
+                        onClick={() => {
+                          setManualTime(suggestedTime);
+                          setSelectedSuggestionTime(suggestedTime);
+                        }}
+                        style={
+                          isSuggestionSelected
+                            ? {
+                                background:
+                                  "linear-gradient(148deg, rgba(235, 221, 191, 0.96) 0%, rgba(218, 197, 152, 0.9) 100%)",
+                                border: "2px solid #b5945b",
+                                color: "#171513",
+                                boxShadow:
+                                  "0 0 0 2px rgba(181, 148, 91, 0.24), 0 6px 16px rgba(181, 148, 91, 0.22)",
+                              }
+                            : undefined
+                        }
+                        className={cn(
+                          "kani-schedule-suggestion-pill",
+                          isSuggestionSelected && "is-selected",
+                        )}
+                      >
+                        {suggestedTime}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
