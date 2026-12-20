@@ -7010,22 +7010,22 @@ html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-pr
 
   html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options > .booking-option:not(.booking-defer-option) {
     aspect-ratio: auto !important;
-    min-height: 116px !important;
-    padding: 12px 10px !important;
-    gap: 8px !important;
+    min-height: 132px !important;
+    padding: 16px 12px !important;
+    gap: 10px !important;
     justify-content: center !important;
   }
 
   html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options > .booking-option:not(.booking-defer-option) .booking-option-copy {
-    gap: 3px !important;
+    gap: 4px !important;
   }
 }
 
 @media (max-width: 360px) {
   html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options > .booking-option:not(.booking-defer-option) {
-    min-height: 110px !important;
-    padding: 10px 8px !important;
-    gap: 6px !important;
+    min-height: 124px !important;
+    padding: 14px 10px !important;
+    gap: 8px !important;
   }
 }
 
