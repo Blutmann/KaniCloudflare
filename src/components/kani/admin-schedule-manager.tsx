@@ -1414,6 +1414,10 @@ export function AdminScheduleManager() {
                     <button
                       key={suggestedTime}
                       type="button"
+                      aria-pressed={
+                        selectedSuggestionTime === suggestedTime &&
+                        manualTime === suggestedTime
+                      }
                       onClick={() => {
                         setManualTime(suggestedTime);
                         setSelectedSuggestionTime(suggestedTime);

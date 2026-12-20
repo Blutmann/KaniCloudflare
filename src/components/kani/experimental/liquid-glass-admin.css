@@ -5930,6 +5930,15 @@ html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-mo
   box-shadow: var(--lga-btn-primary-shadow) !important;
 }
 
+html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-modal-shell .kani-modal-body .kani-schedule-suggestions-grid > .kani-schedule-suggestion-pill.is-selected,
+html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-modal-shell .kani-modal-body .kani-schedule-suggestions-grid > .kani-schedule-suggestion-pill[aria-pressed="true"] {
+  background: var(--lga-btn-primary-bg) !important;
+  border: 2px solid var(--lga-border-accent, #b5945b) !important;
+  color: var(--lga-text) !important;
+  font-weight: 700 !important;
+  box-shadow: var(--lga-btn-primary-shadow), 0 0 0 2px rgba(181, 148, 91, 0.22) !important;
+}
+
 html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-modal-shell .kani-modal-body .v2-recurring-summary {
   margin: 0 !important;
   padding: 0 !important;
