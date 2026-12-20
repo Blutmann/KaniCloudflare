@@ -195,7 +195,7 @@
   }
 
   html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options > .booking-option:not(.booking-defer-option) {
-    min-height: clamp(216px, 22.5dvh, 264px) !important;
+    min-height: clamp(256px, 28dvh, 310px) !important;
     padding: clamp(22px, 2.5dvh, 30px) 20px !important;
     gap: clamp(12px, 1.4dvh, 16px) !important;
   }
@@ -464,7 +464,7 @@
   }
 
   html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options > .booking-option:not(.booking-defer-option) {
-    min-height: clamp(186px, 22dvh, 220px) !important;
+    min-height: clamp(216px, 25dvh, 256px) !important;
     padding: 18px !important;
   }
 
