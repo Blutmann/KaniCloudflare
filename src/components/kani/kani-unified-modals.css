@@ -797,11 +797,12 @@ html[data-theme="light"] :is(body, body[data-lg-admin="true"], body.liquid-glass
   border-color: rgba(181, 148, 91, 0.65) !important;
 }
 
-html[data-theme="light"] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [data-slot="dialog-content"].kani-modal-shell .kani-modal-body .kani-schedule-suggestion-pill.is-selected {
-  background: linear-gradient(148deg, rgba(235, 221, 191, 0.96) 0%, rgba(218, 197, 152, 0.88) 100%) !important;
-  border: 1.5px solid rgba(181, 148, 91, 0.85) !important;
+html[data-theme="light"] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [data-slot="dialog-content"].kani-modal-shell .kani-modal-body .kani-schedule-suggestions-grid > button.kani-schedule-suggestion-pill.is-selected {
+  background-color: #ead8b5 !important;
+  background-image: linear-gradient(148deg, rgba(235, 221, 191, 0.98) 0%, rgba(218, 197, 152, 0.92) 100%) !important;
+  border: 2px solid #b5945b !important;
   color: #171513 !important;
-  box-shadow: 0 6px 16px rgba(181, 148, 91, 0.22), inset 0 1px 0 rgba(255, 252, 245, 0.96) !important;
+  box-shadow: 0 0 0 2px rgba(181, 148, 91, 0.24), 0 6px 16px rgba(181, 148, 91, 0.22), inset 0 1px 0 rgba(255, 252, 245, 0.96) !important;
 }
 
 html[data-theme="dark"] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [data-slot="dialog-content"].kani-modal-shell .kani-modal-body .kani-schedule-suggestion-pill {
@@ -815,11 +816,12 @@ html[data-theme="dark"] :is(body, body[data-lg-admin="true"], body.liquid-glass-
   border-color: rgba(212, 180, 114, 0.55) !important;
 }
 
-html[data-theme="dark"] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [data-slot="dialog-content"].kani-modal-shell .kani-modal-body .kani-schedule-suggestion-pill.is-selected {
-  background: linear-gradient(148deg, rgba(212, 180, 114, 0.28) 0%, rgba(168, 136, 74, 0.22) 100%) !important;
-  border: 1.5px solid rgba(212, 180, 114, 0.82) !important;
+html[data-theme="dark"] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [data-slot="dialog-content"].kani-modal-shell .kani-modal-body .kani-schedule-suggestions-grid > button.kani-schedule-suggestion-pill.is-selected {
+  background-color: rgba(212, 180, 114, 0.28) !important;
+  background-image: linear-gradient(148deg, rgba(212, 180, 114, 0.34) 0%, rgba(168, 136, 74, 0.26) 100%) !important;
+  border: 2px solid #d4b472 !important;
   color: #fff8ea !important;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 248, 230, 0.18) !important;
+  box-shadow: 0 0 0 2px rgba(212, 180, 114, 0.24), 0 6px 18px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 248, 230, 0.18) !important;
 }
 
 /* Search input icon centered vertically without clipping */

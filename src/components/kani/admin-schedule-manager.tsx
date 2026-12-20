@@ -375,6 +375,7 @@ export function AdminScheduleManager() {
   const [checkingNotice, setCheckingNotice] = useState(false);
   const [manualAppointments, setManualAppointments] = useState<RealAppointment[]>([]);
   const [manualDaySlots, setManualDaySlots] = useState<AvailabilitySlot[]>([]);
+  const [selectedSuggestionTime, setSelectedSuggestionTime] = useState<string | null>(null);
   const validationIdRef = useRef(0);
   const hasLoadedOnceRef = useRef(false);
   const [toastState, setToastState] = useState<{
@@ -865,6 +866,7 @@ export function AdminScheduleManager() {
     setCheckingNotice(false);
     setManualDate(date || specificDate || businessToday);
     setManualTime("10:00");
+    setSelectedSuggestionTime(null);
     const contextualBarberId = barberId ?? selectedRows[0]?.id;
     if (contextualBarberId && permittedRows.some((row) => row.id === contextualBarberId))
       setManualBarberId(contextualBarberId);
@@ -1389,7 +1391,10 @@ export function AdminScheduleManager() {
                   id="schedule-manual-time"
                   className="select-control w-full"
                   value={manualTime}
-                  onChange={(event) => setManualTime(event.target.value)}
+                  onChange={(event) => {
+                    setSelectedSuggestionTime(null);
+                    setManualTime(event.target.value);
+                  }}
                 >
                   {SCHEDULE_TIME_OPTIONS.map((time) => (
                     <option key={time} value={time}>
@@ -1409,10 +1414,15 @@ export function AdminScheduleManager() {
                     <button
                       key={suggestedTime}
                       type="button"
-                      onClick={() => setManualTime(suggestedTime)}
+                      onClick={() => {
+                        setManualTime(suggestedTime);
+                        setSelectedSuggestionTime(suggestedTime);
+                      }}
                       className={cn(
                         "kani-schedule-suggestion-pill",
-                        manualTime === suggestedTime && "is-selected",
+                        selectedSuggestionTime === suggestedTime &&
+                          manualTime === suggestedTime &&
+                          "is-selected",
                       )}
                     >
                       {suggestedTime}
