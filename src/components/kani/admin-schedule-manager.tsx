@@ -1400,21 +1400,19 @@ export function AdminScheduleManager() {
               </div>
             </div>
             {manualSuggestions.length > 0 && (
-              <div className="space-y-1.5" data-testid="schedule-manual-suggestions">
-                <p className="text-xs font-medium text-muted-foreground">
+              <div className="kani-schedule-suggestions" data-testid="schedule-manual-suggestions">
+                <p className="kani-schedule-suggestions-label">
                   Horarios sugeridos sin solaparse
                 </p>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="kani-schedule-suggestions-grid">
                   {manualSuggestions.map((suggestedTime) => (
                     <button
                       key={suggestedTime}
                       type="button"
                       onClick={() => setManualTime(suggestedTime)}
                       className={cn(
-                        "px-2.5 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer",
-                        manualTime === suggestedTime
-                          ? "bg-primary text-primary-foreground border-primary"
-                          : "bg-background/70 border-border hover:border-primary/60 text-foreground",
+                        "kani-schedule-suggestion-pill",
+                        manualTime === suggestedTime && "is-selected",
                       )}
                     >
                       {suggestedTime}

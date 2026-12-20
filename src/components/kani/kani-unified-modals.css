@@ -741,6 +741,87 @@ html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active)
   margin-bottom: 0 !important;
 }
 
+/* Sugerencias de horarios sin solaparse (estilo Liquid Glass alineado con inputs y CTA) */
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [data-slot="dialog-content"].kani-modal-shell .kani-modal-body .kani-schedule-suggestions {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  margin-top: 2px !important;
+}
+
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [data-slot="dialog-content"].kani-modal-shell .kani-modal-body .kani-schedule-suggestions-label {
+  margin: 0 !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  line-height: 1.3 !important;
+  opacity: 0.78 !important;
+}
+
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [data-slot="dialog-content"].kani-modal-shell .kani-modal-body .kani-schedule-suggestions-grid {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  width: 100% !important;
+}
+
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [data-slot="dialog-content"].kani-modal-shell .kani-modal-body .kani-schedule-suggestion-pill {
+  height: 38px !important;
+  min-height: 38px !important;
+  width: 100% !important;
+  padding: 0 8px !important;
+  border-radius: 12px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  font-variant-numeric: tabular-nums !important;
+  cursor: pointer !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  backdrop-filter: blur(10px) !important;
+  transition: transform 140ms ease, border-color 140ms ease, background 140ms ease, box-shadow 140ms ease !important;
+}
+
+html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [data-slot="dialog-content"].kani-modal-shell .kani-modal-body .kani-schedule-suggestion-pill:active {
+  transform: scale(0.97) !important;
+}
+
+html[data-theme="light"] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [data-slot="dialog-content"].kani-modal-shell .kani-modal-body .kani-schedule-suggestion-pill {
+  background: linear-gradient(148deg, rgba(255, 255, 255, 0.84) 0%, rgba(244, 240, 232, 0.68) 100%) !important;
+  border: 1px solid rgba(180, 162, 130, 0.34) !important;
+  color: #24211c !important;
+  box-shadow: 0 4px 12px rgba(34, 28, 22, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.92) !important;
+}
+
+html[data-theme="light"] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [data-slot="dialog-content"].kani-modal-shell .kani-modal-body .kani-schedule-suggestion-pill:hover {
+  border-color: rgba(181, 148, 91, 0.65) !important;
+}
+
+html[data-theme="light"] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [data-slot="dialog-content"].kani-modal-shell .kani-modal-body .kani-schedule-suggestion-pill.is-selected {
+  background: linear-gradient(148deg, rgba(235, 221, 191, 0.96) 0%, rgba(218, 197, 152, 0.88) 100%) !important;
+  border: 1.5px solid rgba(181, 148, 91, 0.85) !important;
+  color: #171513 !important;
+  box-shadow: 0 6px 16px rgba(181, 148, 91, 0.22), inset 0 1px 0 rgba(255, 252, 245, 0.96) !important;
+}
+
+html[data-theme="dark"] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [data-slot="dialog-content"].kani-modal-shell .kani-modal-body .kani-schedule-suggestion-pill {
+  background: linear-gradient(148deg, rgba(36, 35, 42, 0.72) 0%, rgba(22, 22, 27, 0.62) 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: #f5f2eb !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
+}
+
+html[data-theme="dark"] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [data-slot="dialog-content"].kani-modal-shell .kani-modal-body .kani-schedule-suggestion-pill:hover {
+  border-color: rgba(212, 180, 114, 0.55) !important;
+}
+
+html[data-theme="dark"] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [data-slot="dialog-content"].kani-modal-shell .kani-modal-body .kani-schedule-suggestion-pill.is-selected {
+  background: linear-gradient(148deg, rgba(212, 180, 114, 0.28) 0%, rgba(168, 136, 74, 0.22) 100%) !important;
+  border: 1.5px solid rgba(212, 180, 114, 0.82) !important;
+  color: #fff8ea !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 248, 230, 0.18) !important;
+}
+
 /* Search input icon centered vertically without clipping */
 html[data-theme] :is(body, body[data-lg-admin="true"], body.liquid-glass-active) [data-slot="dialog-content"].kani-modal-shell .kani-modal-body .v2-search {
   position: relative !important;
