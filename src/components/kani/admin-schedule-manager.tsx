@@ -262,6 +262,13 @@ function errorMessage(cause: unknown, mode: "add" | "modify" = "modify") {
       ? "No se puede agregar esta franja porque tiene un turno reservado asociado."
       : "No se puede modificar esta franja porque tiene un turno reservado asociado.";
   }
+  if (message.includes("AVAILABILITY_AVAILABLE_OVERLAP")) {
+    const match = message.match(/AVAILABILITY_AVAILABLE_OVERLAP:(\d{2}:\d{2}):(\d{2}:\d{2})/);
+    if (match) {
+      return `No se puede reactivar esta franja porque ya hay un horario activo de ${match[1]} a ${match[2]}. Desactivalo primero.`;
+    }
+    return "No se puede reactivar esta franja porque se superpone con otro horario activo.";
+  }
   if (message.includes("AVAILABILITY_OVERLAP") || message.includes("AVAILABILITY_BLOCKED_START"))
     return "Ese inicio está dentro de un bloqueo existente.";
   if (message.includes("AVAILABILITY_DATE_INVALID"))
