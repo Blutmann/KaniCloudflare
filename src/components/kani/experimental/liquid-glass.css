@@ -7360,10 +7360,10 @@ html[data-theme="light"] .site-shell .liquid-glass-reservation :is(
     height: 18px !important;
   }
 
-  /* 2. Cards de Barberos en grilla 2x2 + Elegir más adelante abajo */
+  /* 2. Cards de Barberos en grilla 1x4 + Elegir más adelante abajo */
   html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options {
     display: grid !important;
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
     gap: 16px !important;
   }
 
