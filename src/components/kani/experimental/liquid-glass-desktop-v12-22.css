@@ -216,8 +216,8 @@
   }
 
   html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options > .booking-defer-option {
-    min-height: clamp(72px, 7.4dvh, 84px) !important;
-    padding: 16px 22px !important;
+    min-height: clamp(88px, 9.5dvh, 104px) !important;
+    padding: 20px 24px !important;
   }
 
   /* --------------------------------------------------------------------------
