@@ -926,11 +926,11 @@ html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-de
     color: #34383e !important;
   }
 
-  /* Barberos: 3 tarjetas verticales 4:5 iguales arriba + Elegir más adelante abajo */
+  /* Barberos: grilla 2x2 arriba + Elegir más adelante abajo */
   html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options {
     display: grid !important;
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-    gap: 8px !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
   }
 
   html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options > * {
@@ -947,11 +947,11 @@ html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-de
     flex-direction: column !important;
     align-items: center !important;
     justify-content: center !important;
-    gap: 11px !important;
-    aspect-ratio: 11 / 15 !important;
+    gap: 10px !important;
+    aspect-ratio: auto !important;
     height: auto !important;
-    min-height: 130px !important;
-    padding: 12px 6px !important;
+    min-height: 126px !important;
+    padding: 16px 12px !important;
     text-align: center !important;
     overflow: hidden !important;
   }
@@ -5427,10 +5427,10 @@ html[data-theme] .site-shell .liquid-glass-reservation .calendar-panel::after {
 /* 3. Barberos — Mayor espacio vertical (+12–16 px en mobile), Instagram siempre visible y sin overflow */
 @media (max-width: 767px) {
   html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options > .booking-option:not(.booking-defer-option) {
-    aspect-ratio: 11 / 16.3 !important;
-    min-height: 142px !important;
-    padding: 15px 6px !important;
-    gap: 12px !important;
+    aspect-ratio: auto !important;
+    min-height: 132px !important;
+    padding: 16px 12px !important;
+    gap: 10px !important;
   }
 
   html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options > .booking-option:not(.booking-defer-option) .booking-option-copy {
@@ -5450,9 +5450,9 @@ html[data-theme] .site-shell .liquid-glass-reservation .calendar-panel::after {
 
 @media (max-width: 360px) {
   html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options > .booking-option:not(.booking-defer-option) {
-    min-height: 140px !important;
-    padding: 13px 4px !important;
-    gap: 10px !important;
+    min-height: 124px !important;
+    padding: 14px 10px !important;
+    gap: 8px !important;
   }
 }
 
@@ -7356,10 +7356,10 @@ html[data-theme="light"] .site-shell .liquid-glass-reservation :is(
     height: 18px !important;
   }
 
-  /* 2. Cards de Barberos en 3 columnas verticales + Elegir más adelante abajo */
+  /* 2. Cards de Barberos en grilla 2x2 + Elegir más adelante abajo */
   html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options {
     display: grid !important;
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 16px !important;
   }
 

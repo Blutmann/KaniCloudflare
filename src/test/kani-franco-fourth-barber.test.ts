@@ -89,15 +89,15 @@ describe('KANI Barber Studio — Incorporación de Franco como cuarto barbero', 
     });
   });
 
-  describe('3. Disponibilidad inicial de Franco (lunes a sábados 16:00 a 20:00)', () => {
+  describe('3. Disponibilidad de Franco (lunes a sábados 15:30 a 20:00: 15:30, 16:45, 18:00, 19:15)', () => {
     const availability = initialAvailability();
 
-    it('Franco tiene disponibilidad habilitada de lunes a sábado (días 1 a 6) de 16:00 a 20:00', () => {
+    it('Franco tiene disponibilidad habilitada de lunes a sábado (días 1 a 6) de 15:30 a 20:00', () => {
       // 0 = Domingo cerrado
       expect(availability.Franco[0].enabled).toBe(false);
       for (let day = 1; day <= 6; day++) {
         expect(availability.Franco[day].enabled).toBe(true);
-        expect(availability.Franco[day].start).toBe('16:00');
+        expect(availability.Franco[day].start).toBe('15:30');
         expect(availability.Franco[day].end).toBe('20:00');
       }
     });
@@ -114,20 +114,17 @@ describe('KANI Barber Studio — Incorporación de Franco como cuarto barbero', 
       }
     });
 
-    it('permite turnos de lunes a sábado a partir de las 16:00 y no antes', () => {
+    it('permite los 4 turnos de lunes a sábado (15:30, 16:45, 18:00, 19:15) y no en domingos', () => {
       const saturdayDate = '2099-11-07'; // Sábado
       expect(parseDate(saturdayDate).getDay()).toBe(6);
 
       const slotsCorteSat = availableSlots('corte', 'Franco', saturdayDate, [], availability);
-      expect(slotsCorteSat).toContain('16:00');
-      expect(slotsCorteSat.some(s => s < '16:00')).toBe(false);
+      expect(slotsCorteSat).toEqual(['15:30', '16:45', '18:00', '19:15']);
 
-      // En lunes también debe haber turnos a partir de las 16:00
       const mondayDate = '2099-11-02';
       expect(parseDate(mondayDate).getDay()).toBe(1);
       const slotsCorteMon = availableSlots('corte', 'Franco', mondayDate, [], availability);
-      expect(slotsCorteMon).toContain('16:00');
-      expect(slotsCorteMon.some(s => s < '16:00')).toBe(false);
+      expect(slotsCorteMon).toEqual(['15:30', '16:45', '18:00', '19:15']);
 
       // En domingos (ej. domingo 2099-11-08), no debe haber turnos para Franco
       const sundayDate = '2099-11-08';
@@ -138,29 +135,27 @@ describe('KANI Barber Studio — Incorporación de Franco como cuarto barbero', 
     it('cumple con el límite de cierre a las 20:00 según la duración del servicio', () => {
       const saturdayDate = '2099-11-07';
 
-      // Corte (45 min): puede iniciar a las 19:15 porque termina exactamente a las 20:00
       const corteSlots = availableSlots('corte', 'Franco', saturdayDate, [], availability);
-      expect(corteSlots).toContain('19:15');
-      expect(corteSlots).not.toContain('19:30'); // 19:30 + 45m = 20:15 > 20:00
+      expect(corteSlots).toEqual(['15:30', '16:45', '18:00', '19:15']);
 
-      // Corte y barba (45 min): puede iniciar a las 19:15 (termina 20:00), pero NO a las 19:30 (terminaría 20:15)
       const cbSlots = availableSlots('corte-barba', 'Franco', saturdayDate, [], availability);
-      expect(cbSlots).toContain('19:15');
-      expect(cbSlots).not.toContain('19:30');
+      expect(cbSlots).toEqual(['15:30', '16:45', '18:00', '19:15']);
 
-      // Barba (30 min): puede iniciar a las 19:30 (termina 20:00)
       const barbaSlots = availableSlots('barba', 'Franco', saturdayDate, [], availability);
-      expect(barbaSlots).toContain('19:30');
+      expect(barbaSlots).toEqual(['15:30', '16:45', '18:00', '19:15']);
     });
 
-    it('isAllowedPublicBookingStart valida los inicios de Franco de lunes a sábados', () => {
+    it('isAllowedPublicBookingStart valida los 4 inicios de Franco de lunes a sábados', () => {
       const saturdayDate = '2026-11-07';
       const mondayDate = '2026-11-02';
-      expect(isAllowedPublicBookingStart(saturdayDate, '16:00:00', false, 'Franco')).toBe(true);
-      expect(isAllowedPublicBookingStart(mondayDate, '16:00:00', false, 'Franco')).toBe(true);
+      expect(isAllowedPublicBookingStart(saturdayDate, '15:30:00', false, 'Franco')).toBe(true);
+      expect(isAllowedPublicBookingStart(mondayDate, '15:30:00', false, 'Franco')).toBe(true);
+      expect(isAllowedPublicBookingStart(saturdayDate, '16:45:00', false, 'Franco')).toBe(true);
+      expect(isAllowedPublicBookingStart(saturdayDate, '18:00:00', false, 'Franco')).toBe(true);
       expect(isAllowedPublicBookingStart(saturdayDate, '19:15:00', false, 'Franco')).toBe(true);
       expect(isAllowedPublicBookingStart(saturdayDate, '15:00:00', false, 'Franco')).toBe(false);
-      expect(isAllowedPublicBookingStart(saturdayDate, '14:20:00', false, 'Franco')).toBe(false);
+      expect(isAllowedPublicBookingStart(saturdayDate, '16:00:00', false, 'Franco')).toBe(false);
+      expect(isAllowedPublicBookingStart(saturdayDate, '19:30:00', false, 'Franco')).toBe(false);
     });
 
     it('availabilityStartTimesForServiceDate filtra correctamente servicios según compatibilidad', () => {
@@ -172,7 +167,7 @@ describe('KANI Barber Studio — Incorporación de Franco como cuarto barbero', 
           barber_id: 'franco-id',
           barber_name: 'Franco',
           slot_date: saturdayDate,
-          start_time: '16:00:00',
+          start_time: '15:30:00',
           is_exception: false,
           compatible_services: ['Corte', 'Corte y barba', 'Corte + barba', 'Barba'],
         },
@@ -180,7 +175,7 @@ describe('KANI Barber Studio — Incorporación de Franco como cuarto barbero', 
           barber_id: 'franco-id',
           barber_name: 'Franco',
           slot_date: saturdayDate,
-          start_time: '19:00:00',
+          start_time: '18:00:00',
           is_exception: false,
           compatible_services: ['Corte', 'Corte y barba', 'Corte + barba', 'Barba'],
         },
@@ -190,17 +185,15 @@ describe('KANI Barber Studio — Incorporación de Franco como cuarto barbero', 
           slot_date: saturdayDate,
           start_time: '19:15:00',
           is_exception: false,
-          compatible_services: ['Corte', 'Barba'], // Corte y barba NO es compatible porque termina a las 20:15
+          compatible_services: ['Corte', 'Barba'],
         },
       ];
 
-      // Para Corte (45m): 15:00, 19:00 y 19:15 disponibles
       const corteStarts = availabilityStartTimesForServiceDate(starts, saturdayDate, 'Corte', now, 'Franco');
-      expect(corteStarts).toEqual(['16:00', '19:00', '19:15']);
+      expect(corteStarts).toEqual(['15:30', '18:00', '19:15']);
 
-      // Para Corte y barba (60m): 15:00 y 19:00 disponibles; 19:15 NO disponible
       const cbStarts = availabilityStartTimesForServiceDate(starts, saturdayDate, 'Corte y barba', now, 'Franco');
-      expect(cbStarts).toEqual(['16:00', '19:00']);
+      expect(cbStarts).toEqual(['15:30', '18:00']);
     });
   });
 });

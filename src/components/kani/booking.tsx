@@ -277,7 +277,7 @@ export function Booking({
   const [transitionFromStep, setTransitionFromStep] = useState(() => initialStep ?? 0);
   const [stepDirection, setStepDirection] = useState<StepDirection>(1);
   const [service, setService] = useState<ServiceId | null>(() => initialService ?? null);
-  const [barber, setBarber] = useState<Barber | null>(() => (initialBarber && initialBarber !== 'Franco' ? initialBarber : null));
+  const [barber, setBarber] = useState<Barber | null>(() => initialBarber ?? null);
   const [barberDeferred, setBarberDeferred] = useState(false);
   const [date, setDate] = useState(() => initialDate ?? '');
   const [time, setTime] = useState(() => initialTime ?? '');
@@ -701,7 +701,6 @@ export function Booking({
   const remainingPaymentArs = appliedBenefit
     ? appliedBenefit.inPersonBalanceArs
     : (selected ? Math.max(0, effectiveServicePrice - depositArs) : 0);
-  const hasSpecialPrice = barber === 'Franco';
   const todayValue = businessToday;
   const bookingEndValue = bookingEndDateFor(todayValue);
   const availabilityBarber = barberDeferred ? null : barber;
@@ -2784,9 +2783,6 @@ export function Booking({
                     <div className="summary-pricing-row flex justify-between items-baseline gap-3 sm:gap-4">
                       <dt className="summary-pricing-label text-muted-foreground">
                         {appliedBenefit ? 'Precio original del servicio' : 'Precio total del servicio'}
-                        {hasSpecialPrice && (
-                          <span className="block text-[11px] text-gold font-medium">Precio especial con Franco</span>
-                        )}
                       </dt>
                       <dd className="summary-pricing-value font-semibold text-foreground text-right">
                         {money(appliedBenefit ? appliedBenefit.originalPriceArs : effectiveServicePrice)}

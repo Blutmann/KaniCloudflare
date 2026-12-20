@@ -37,7 +37,7 @@ export const VALENTIN_TUE_FRI_START_TIMES = [
 ];
 
 export const FRANCO_ALLOWED_START_TIMES = [
-  '16:00', '16:45', '17:30', '18:15', '19:00', '19:15', '19:30'
+  '15:30', '16:45', '18:00', '19:15',
 ];
 
 export const FRANCO_SATURDAY_START_TIMES = FRANCO_ALLOWED_START_TIMES;
@@ -51,11 +51,11 @@ function normalizeBarberScheduleKey(barber?: Barber | string | null): string {
 }
 
 /**
- * Returns the official 45-min base start times for a given barber and calendar date:
+ * Returns the official base start times for a given barber and calendar date:
  * - Lautaro: Mon–Sat 10:00..19:00
  * - Gonzalo: Mon/Wed/Fri/Sat 10:00..19:00; Tue/Thu 11:00..19:15
  * - Valentín: Mon off ([]); Tue–Fri 12:00..19:30; Sat 10:00..19:00
- * - Franco: Sat 16:00..19:30 (working days allowed for compatibility)
+ * - Franco: Mon–Sat 15:30, 16:45, 18:00, 19:15
  * - Sunday: []
  */
 export function baseBookingStartTimesForBarberDate(
