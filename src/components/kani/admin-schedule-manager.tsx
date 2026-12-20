@@ -174,6 +174,75 @@ export function defaultSlotEndTime(startTime: string): string {
   return `${String(endHours).padStart(2, '0')}:${String(endMinutes).padStart(2, '0')}`;
 }
 
+export function suggestManualScheduleTimes(params: {
+  barberId: string;
+  date: string;
+  appointments: RealAppointment[];
+  existingSlots?: AvailabilitySlot[];
+  selectedTime?: string;
+  limit?: number;
+}): string[] {
+  const { barberId, date, appointments, existingSlots = [], selectedTime, limit = 6 } = params;
+  if (!barberId || !date) return [];
+
+  const activeIntervals = appointments
+    .filter((apt) => apt.barberId === barberId && apt.date === date && apt.statusCode !== "CANCELLED")
+    .map((apt) => {
+      const start = minutes(apt.time);
+      let end = apt.endTime
+        ? minutes(apt.endTime)
+        : apt.serviceDuration
+          ? start + apt.serviceDuration
+          : start + 45;
+      if (apt.endTime && end <= start) end += 24 * 60;
+      return { start, end };
+    });
+
+  const availableSlotIntervals = existingSlots
+    .filter((slot) => slot.barber_id === barberId && slot.slot_date === date && slot.status === "AVAILABLE")
+    .map((slot) => {
+      const start = minutes(slot.start_time.slice(0, 5));
+      let end = minutes(slot.end_time.slice(0, 5));
+      if (end <= start) end += 24 * 60;
+      return { start, end };
+    });
+
+  const selectedMinutes = selectedTime ? minutes(selectedTime) : null;
+  const conflictingApt =
+    selectedMinutes !== null
+      ? activeIntervals.find(
+          (interval) => selectedMinutes < interval.end && interval.start < selectedMinutes + 45,
+        )
+      : undefined;
+
+  const earliestActivity = [...activeIntervals, ...availableSlotIntervals].reduce<number | null>(
+    (min, item) => (min === null || item.start < min ? item.start : min),
+    null,
+  );
+
+  const scanStart = conflictingApt
+    ? conflictingApt.end
+    : earliestActivity !== null
+      ? earliestActivity
+      : 10 * 60;
+
+  const suggestions: string[] = [];
+  for (let start = Math.max(8 * 60, scanStart); start <= 22 * 60 + 30; start += 15) {
+    const end = start + 45;
+    const hitsApt = activeIntervals.some((item) => start < item.end && item.start < end);
+    if (hitsApt) continue;
+    const hitsSlot = availableSlotIntervals.some((item) => start < item.end && item.start < end);
+    if (hitsSlot) continue;
+
+    const hh = String(Math.floor(start / 60)).padStart(2, "0");
+    const mm = String(start % 60).padStart(2, "0");
+    suggestions.push(`${hh}:${mm}`);
+    if (suggestions.length >= limit) break;
+  }
+
+  return suggestions;
+}
+
 function errorMessage(cause: unknown, mode: "add" | "modify" = "modify") {
   const error = cause as { code?: unknown; message?: unknown; details?: unknown } | null;
   const message = [
@@ -304,6 +373,8 @@ export function AdminScheduleManager() {
   const [manualError, setManualError] = useState("");
   const [manualChecking, setManualChecking] = useState(false);
   const [checkingNotice, setCheckingNotice] = useState(false);
+  const [manualAppointments, setManualAppointments] = useState<RealAppointment[]>([]);
+  const [manualDaySlots, setManualDaySlots] = useState<AvailabilitySlot[]>([]);
   const validationIdRef = useRef(0);
   const hasLoadedOnceRef = useRef(false);
   const [toastState, setToastState] = useState<{
@@ -326,6 +397,24 @@ export function AdminScheduleManager() {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (!manualOpen || !manualBarberId || !manualDate) {
+      setManualDaySlots([]);
+      return;
+    }
+    let cancelled = false;
+    readAvailabilitySlotsForRange(manualBarberId, { from: manualDate, to: manualDate })
+      .then((rows) => {
+        if (!cancelled) setManualDaySlots(rows);
+      })
+      .catch(() => {
+        if (!cancelled) setManualDaySlots([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [manualOpen, manualBarberId, manualDate]);
 
   useEffect(() => {
     if (!manualOpen) {
@@ -364,9 +453,10 @@ export function AdminScheduleManager() {
     };
 
     readRealAppointments()
-      .then((appointments) => {
+      .then((fetchedAppointments) => {
         if (validationIdRef.current !== currentReqId) return;
-        const conflict = appointments.find((apt) => overlaps(candidateSlot, apt));
+        setManualAppointments(fetchedAppointments);
+        const conflict = fetchedAppointments.find((apt) => overlaps(candidateSlot, apt));
         if (conflict) {
           const barberName = barberById.get(manualBarberId)?.name ?? conflict.barber ?? "El barbero";
           const conflictStart = conflict.time;
@@ -394,6 +484,19 @@ export function AdminScheduleManager() {
       window.clearTimeout(timer);
     };
   }, [manualOpen, manualBarberId, manualDate, manualTime, barberById]);
+
+  const manualSuggestions = useMemo(
+    () =>
+      suggestManualScheduleTimes({
+        barberId: manualBarberId,
+        date: manualDate,
+        appointments: manualAppointments.length ? manualAppointments : appointments,
+        existingSlots: manualDaySlots.length ? manualDaySlots : slots,
+        selectedTime: manualTime,
+        limit: 4,
+      }),
+    [appointments, manualAppointments, manualBarberId, manualDate, manualDaySlots, manualTime, slots],
+  );
 
   useEffect(() => {
     if (profile.role === "BARBER") {
@@ -1296,6 +1399,30 @@ export function AdminScheduleManager() {
                 </select>
               </div>
             </div>
+            {manualSuggestions.length > 0 && (
+              <div className="space-y-1.5" data-testid="schedule-manual-suggestions">
+                <p className="text-xs font-medium text-muted-foreground">
+                  Horarios sugeridos sin solaparse
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {manualSuggestions.map((suggestedTime) => (
+                    <button
+                      key={suggestedTime}
+                      type="button"
+                      onClick={() => setManualTime(suggestedTime)}
+                      className={cn(
+                        "px-2.5 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer",
+                        manualTime === suggestedTime
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-background/70 border-border hover:border-primary/60 text-foreground",
+                      )}
+                    >
+                      {suggestedTime}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {manualError && (
               <div
                 role="alert"
