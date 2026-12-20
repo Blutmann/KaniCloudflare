@@ -37,7 +37,7 @@ export const VALENTIN_TUE_FRI_START_TIMES = [
 ];
 
 export const FRANCO_ALLOWED_START_TIMES = [
-  '15:30', '16:45', '18:00', '19:15',
+  '15:15', '16:00', '16:45', '17:30', '18:15', '19:00', '19:15',
 ];
 
 export const FRANCO_SATURDAY_START_TIMES = FRANCO_ALLOWED_START_TIMES;
@@ -55,7 +55,7 @@ function normalizeBarberScheduleKey(barber?: Barber | string | null): string {
  * - Lautaro: Mon–Sat 10:00..19:00
  * - Gonzalo: Mon/Wed/Fri/Sat 10:00..19:00; Tue/Thu 11:00..19:15
  * - Valentín: Mon off ([]); Tue–Fri 12:00..19:30; Sat 10:00..19:00
- * - Franco: Mon–Sat 15:30, 16:45, 18:00, 19:15
+ * - Franco: Mon–Sat base 15:15, 16:45, 18:15 (manual 45m gaps 16:00, 17:30, 19:00, 19:15 allowed)
  * - Sunday: []
  */
 export function baseBookingStartTimesForBarberDate(

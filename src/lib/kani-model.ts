@@ -218,7 +218,7 @@ export function initialAvailability(): Availability {
       b,
       Array.from({ length: 7 }, (_, day) => {
         if (b === 'Franco') {
-          return { enabled: day >= 1 && day <= 6, start: '15:30', end: '20:00' };
+          return { enabled: day >= 1 && day <= 6, start: '15:15', end: '20:00' };
         }
         return { enabled: day !== 0, start: '10:00', end: '20:00' };
       }),
@@ -243,7 +243,7 @@ export function availableSlots(service: ServiceId, barber: Barber, date: string,
   if (!hours || !hours.enabled || date < demoToday) return [];
   const duration = serviceFor(service).duration;
   const possibleStarts = barber === 'Franco'
-    ? ['15:30', '16:45', '18:00', '19:15']
+    ? ['15:15', '16:45', '18:15']
     : bookingStartTimes;
   return possibleStarts.filter(startTime => {
     const start = minutes(startTime);
