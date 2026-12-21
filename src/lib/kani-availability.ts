@@ -311,7 +311,7 @@ export function availableTimesForServiceDate(
     .filter(slot => slot.slot_date === date && slot.status === 'AVAILABLE')
     .filter(slot => !barber || slot.barber_name === barber)
     .map(slot => slot.start_time.slice(0, 5))
-    .filter(startTime => !baseSet.has(startTime) && isExtraordinaryBookingStart(date, startTime, barber));
+    .filter(startTime => !baseSet.has(startTime) && (minutes(startTime) % 15 === 0 || isExtraordinaryBookingStart(date, startTime, barber)));
   const candidateStarts = [...new Set([...baseStarts, ...extraordinaryStarts])].sort();
   const times: string[] = [];
   for (const startTime of candidateStarts) {
