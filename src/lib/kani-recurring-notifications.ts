@@ -517,8 +517,13 @@ export async function sendRecurringSeriesCreatedNotificationsOnServer(
       // Non-fatal fallback
     }
   }
-  const resolvedBarberContact = resolveBarberContact(payload.barberName, dbBarberPhone, dbBarberEmail);
-  const barberPhone = resolvedBarberContact.phone ?? dbBarberPhone ?? null;
+  const resolvedBarberContact = resolveBarberContact({
+    barberId: payload.barberId,
+    barberName: payload.barberName,
+    dbWhatsapp: dbBarberPhone,
+    dbEmail: dbBarberEmail,
+  });
+  const barberPhone = resolvedBarberContact.whatsapp ?? dbBarberPhone ?? null;
 
   let clientWhatsappSent = false;
   let clientWhatsappStatus = "SKIPPED";
@@ -863,8 +868,13 @@ export async function sendRecurringSeriesCancelledNotificationsOnServer(
       : null;
 
   const barberName = barber?.name?.trim() || "Kani Barber Studio";
-  const resolvedBarber = resolveBarberContact(barberName, barber?.phone ?? null, barber?.email ?? null);
-  const barberPhone = resolvedBarber.phone ?? null;
+  const resolvedBarber = resolveBarberContact({
+    barberId: first.barber_id,
+    barberName,
+    dbWhatsapp: barber?.phone ?? null,
+    dbEmail: barber?.email ?? null,
+  });
+  const barberPhone = resolvedBarber.whatsapp ?? null;
   const barberEmail = resolvedBarber.email ?? null;
   const serviceName = first.custom_service_name?.trim() || service?.name?.trim() || "Servicio";
   const firstStartTime = String(first.start_time || "").slice(0, 5);
