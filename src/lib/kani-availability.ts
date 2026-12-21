@@ -107,7 +107,7 @@ export function isAllowedPublicBookingStart(
   barber?: Barber | null,
 ) {
   const shortTime = startTime.slice(0, 5);
-  if (isException && isExtraordinaryBookingStart(slotDate, shortTime, barber)) {
+  if (isException && (minutes(shortTime) % 15 === 0 || isExtraordinaryBookingStart(slotDate, shortTime, barber))) {
     return true;
   }
 

@@ -156,6 +156,8 @@ describe('KANI Barber Studio — Incorporación de Franco como cuarto barbero', 
       expect(isAllowedPublicBookingStart(saturdayDate, '18:15:00', false, 'Franco')).toBe(true);
       expect(isAllowedPublicBookingStart(saturdayDate, '19:00:00', false, 'Franco')).toBe(true);
       expect(isAllowedPublicBookingStart(saturdayDate, '19:15:00', false, 'Franco')).toBe(true);
+      expect(isAllowedPublicBookingStart(mondayDate, '16:30:00', true, 'Franco')).toBe(true);
+      expect(isAllowedPublicBookingStart(mondayDate, '17:45:00', true, 'Franco')).toBe(true);
       expect(isAllowedPublicBookingStart(saturdayDate, '15:00:00', false, 'Franco')).toBe(false);
       expect(isAllowedPublicBookingStart(saturdayDate, '19:30:00', false, 'Franco')).toBe(false);
     });
