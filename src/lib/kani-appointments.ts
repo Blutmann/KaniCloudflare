@@ -180,8 +180,35 @@ export function formatIncompleteCheckoutDetails(
   let paywaySummaryText: string | null = null;
   if (attempt && attempt.state !== 'APPROVED') {
     const code = attempt.providerCode?.trim() || null;
+    const normalizedProvider = String(attempt.provider ?? '').trim().toUpperCase();
     const normalizedState = String(attempt.state ?? '').trim().toUpperCase();
-    if (code) {
+    const isTalo =
+      normalizedProvider === 'TALO' ||
+      (code ? code.toLowerCase().startsWith('talo_') || code === 'transfer_created' : false);
+    const isMercadoPago =
+      normalizedProvider === 'MERCADO_PAGO' || normalizedProvider === 'MERCADOPAGO';
+
+    if (isTalo) {
+      if (code === 'talo_expired') {
+        paywaySummaryText = 'Talo: La transferencia venció sin acreditarse. (Cód: talo_expired)';
+      } else if (code === 'transfer_created') {
+        paywaySummaryText = 'Talo: Transferencia pendiente de acreditación. (Cód: transfer_created)';
+      } else if (code) {
+        paywaySummaryText = `Talo: La transferencia no se completó. (Cód: ${code})`;
+      } else if (normalizedState === 'REJECTED' || normalizedState === 'TECHNICAL_ERROR') {
+        paywaySummaryText = 'Talo: La transferencia fue rechazada o venció.';
+      } else if (normalizedState === 'PROCESSING' || normalizedState === 'UNKNOWN') {
+        paywaySummaryText = 'Talo: transferencia pendiente de confirmación.';
+      }
+    } else if (isMercadoPago) {
+      if (code) {
+        paywaySummaryText = `Mercado Pago: el pago no se completó. (Cód: ${code})`;
+      } else if (normalizedState === 'REJECTED' || normalizedState === 'TECHNICAL_ERROR') {
+        paywaySummaryText = 'Mercado Pago: el pago fue rechazado o cancelado.';
+      } else if (normalizedState === 'PROCESSING' || normalizedState === 'UNKNOWN') {
+        paywaySummaryText = 'Mercado Pago: intento de pago sin confirmación.';
+      }
+    } else if (code) {
       const described = describePaywayRejectionReason(code);
       const displayCode = code.startsWith('PW-') ? code : `Cód: ${code}`;
       paywaySummaryText = `Payway: ${described.subtitle} (${displayCode})`;
@@ -603,52 +630,129 @@ export function clearAppointmentsReferenceCache() {
   inFlightAppointments = null;
 }
 
+const POSTGREST_PAGE_SIZE = 1000;
+
+function chunkIds(ids: string[], size: number): string[][] {
+  if (ids.length <= size) return ids.length ? [ids] : [];
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += size) {
+    chunks.push(ids.slice(i, i + size));
+  }
+  return chunks;
+}
+
+async function fetchAllAppointmentsPages(
+  buildQuery: () => any,
+): Promise<{ data: AppointmentRow[] | null; error: any }> {
+  const firstQuery = buildQuery();
+  const { data: firstPage, error: firstError } = await firstQuery;
+  if (firstError || !firstPage) {
+    return { data: firstPage ?? null, error: firstError };
+  }
+  const rows = [...(firstPage as AppointmentRow[])];
+  if (firstPage.length < POSTGREST_PAGE_SIZE) {
+    return { data: rows, error: null };
+  }
+  // Paginate remaining rows if PostgREST hit the 1000-row cap
+  let offset = POSTGREST_PAGE_SIZE;
+  while (true) {
+    const nextQuery = buildQuery();
+    if (typeof nextQuery?.range !== 'function') break;
+    const { data: nextPage, error: nextError } = await nextQuery.range(offset, offset + POSTGREST_PAGE_SIZE - 1);
+    if (nextError || !Array.isArray(nextPage) || nextPage.length === 0) break;
+    rows.push(...(nextPage as AppointmentRow[]));
+    if (nextPage.length < POSTGREST_PAGE_SIZE) break;
+    offset += POSTGREST_PAGE_SIZE;
+  }
+  return { data: rows, error: null };
+}
+
+async function fetchInChunks<T = any>(
+  ids: string[],
+  chunkSize: number,
+  buildChunkQuery: (chunk: string[]) => any,
+): Promise<{ data: T[]; error?: any }> {
+  if (!ids.length) return { data: [] };
+  const chunks = chunkIds(ids, chunkSize);
+  const results = await Promise.all(
+    chunks.map(async (chunk) => {
+      const q = buildChunkQuery(chunk);
+      const { data, error } = await q;
+      if (error) return { data: [] as T[], error };
+      const rows = Array.isArray(data) ? [...(data as T[])] : [];
+      if (rows.length >= POSTGREST_PAGE_SIZE && typeof buildChunkQuery(chunk)?.range === 'function') {
+        let offset = POSTGREST_PAGE_SIZE;
+        while (true) {
+          const { data: extra, error: extraErr } = await buildChunkQuery(chunk).range(offset, offset + POSTGREST_PAGE_SIZE - 1);
+          if (extraErr || !Array.isArray(extra) || extra.length === 0) break;
+          rows.push(...(extra as T[]));
+          if (extra.length < POSTGREST_PAGE_SIZE) break;
+          offset += POSTGREST_PAGE_SIZE;
+        }
+      }
+      return { data: rows, error: null };
+    }),
+  );
+  const firstError = results.find((r) => r.error)?.error;
+  return {
+    data: results.flatMap((r) => r.data),
+    ...(firstError ? { error: firstError } : {}),
+  };
+}
+
 async function executeReadRealAppointments(options?: { bypassCache?: boolean; barberId?: string }): Promise<RealAppointment[]> {
   let rows: AppointmentRow[] | null = null;
-  let fullQuery = supabase
-    .from('appointments')
-    .select('*')
-    .order('booking_date', { ascending: true })
-    .order('start_time', { ascending: true });
-  if (options?.barberId) fullQuery = fullQuery.eq('barber_id', options.barberId);
-  const { data: fullRows, error: fullError } = await fullQuery;
-
-  if (!fullError && fullRows) {
-    rows = fullRows as AppointmentRow[];
-  } else if (fullError && fullError.message && (fullError.message.includes('deposit_amount_ars') || fullError.message.includes('is_manual') || fullError.message.includes('booking_client_name') || fullError.code === '42703')) {
-    console.warn('[KANI appointments] Columnas extendidas no detectadas en appointments, ejecutando consulta base:', fullError.message);
-    let fallbackQuery = supabase
+  const buildFullQuery = () => {
+    let q = supabase
       .from('appointments')
       .select('*')
       .order('booking_date', { ascending: true })
       .order('start_time', { ascending: true });
-    if (options?.barberId) fallbackQuery = fallbackQuery.eq('barber_id', options.barberId);
-    const { data: fallbackRows, error: fallbackError } = await fallbackQuery;
+    if (options?.barberId) q = q.eq('barber_id', options.barberId);
+    return q;
+  };
+  const { data: fullRows, error: fullError } = await fetchAllAppointmentsPages(buildFullQuery);
+
+  if (!fullError && fullRows) {
+    rows = fullRows;
+  } else if (fullError && fullError.message && (fullError.message.includes('deposit_amount_ars') || fullError.message.includes('is_manual') || fullError.message.includes('booking_client_name') || fullError.code === '42703')) {
+    console.warn('[KANI appointments] Columnas extendidas no detectadas en appointments, ejecutando consulta base:', fullError.message);
+    const buildFallbackQuery = () => {
+      let q = supabase
+        .from('appointments')
+        .select('*')
+        .order('booking_date', { ascending: true })
+        .order('start_time', { ascending: true });
+      if (options?.barberId) q = q.eq('barber_id', options.barberId);
+      return q;
+    };
+    const { data: fallbackRows, error: fallbackError } = await fetchAllAppointmentsPages(buildFallbackQuery);
 
     if (fallbackError) throw fallbackError;
-    rows = (fallbackRows ?? []) as AppointmentRow[];
+    rows = fallbackRows ?? [];
   } else if (fullError) {
     throw fullError;
   }
 
   const appointments = (rows ?? []) as AppointmentRow[];
+  const appointmentIds = appointments.map(a => a.id);
   const clientIds = [...new Set(appointments.map(row => row.client_id))];
   const barberIds = [...new Set(appointments.map(row => row.barber_id))];
   const serviceIds = [...new Set(appointments.map(row => row.service_id).filter(Boolean))] as string[];
 
   const [clientsResult, barbersResult, servicesResult, exceptionsResult, ordersResult, attemptsResult, dispatchesResult] = await Promise.all([
-    clientIds.length ? supabase.from('clients').select('id, name, email, phone').in('id', clientIds) : { data: [] },
+    fetchInChunks(clientIds, 150, (chunk) => supabase.from('clients').select('id, name, email, phone').in('id', chunk)),
     cachedBarbersMap ? { data: Array.from(cachedBarbersMap.data.values()) } : (barberIds.length ? supabase.from('barbers').select('id, name').in('id', barberIds) : { data: [] }),
     cachedServicesMap ? { data: Array.from(cachedServicesMap.data.values()) } : (serviceIds.length ? supabase.from('services').select('id, name, duration_minutes, price_ars').in('id', serviceIds) : { data: [] }),
-    appointments.length ? (supabase as any).from('appointment_no_show_exceptions').select('appointment_id, decision, refund_amount_ars, reason').in('appointment_id', appointments.map(a => a.id)) : { data: [] },
-    appointments.length ? (supabase as any).from('mercadopago_orders').select('appointment_id, paid_amount_ars').in('appointment_id', appointments.map(a => a.id)).eq('status', 'CONFIRMED') : { data: [] },
-    appointments.length
-      ? (supabase as any)
-          .from('payment_attempts')
-          .select('appointment_id, amount_ars, state, provider, provider_status, provider_code, created_at')
-          .in('appointment_id', appointments.map(a => a.id))
-      : { data: [] },
-    appointments.length ? (supabase as any).from('appointment_notification_dispatches').select('*').in('appointment_id', appointments.map(a => a.id)) : { data: [] },
+    fetchInChunks(appointmentIds, 150, (chunk) => (supabase as any).from('appointment_no_show_exceptions').select('appointment_id, decision, refund_amount_ars, reason').in('appointment_id', chunk)),
+    fetchInChunks(appointmentIds, 150, (chunk) => (supabase as any).from('mercadopago_orders').select('appointment_id, paid_amount_ars').in('appointment_id', chunk).eq('status', 'CONFIRMED')),
+    fetchInChunks(appointmentIds, 150, (chunk) =>
+      (supabase as any)
+        .from('payment_attempts')
+        .select('appointment_id, amount_ars, state, provider, provider_status, provider_code, created_at')
+        .in('appointment_id', chunk),
+    ),
+    fetchInChunks(appointmentIds, 100, (chunk) => (supabase as any).from('appointment_notification_dispatches').select('*').in('appointment_id', chunk)),
   ]);
 
   const clients = clientsResult.data;

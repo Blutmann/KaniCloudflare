@@ -18,5 +18,15 @@ export default definePlugin(app => {
     } catch (err) {
       console.error('[Scheduled Calendar Sync Error]:', err);
     }
+
+    try {
+      const { recoverPendingNotificationEvents } = await import('../../src/lib/kani-notifications.functions');
+      const notifResult = await recoverPendingNotificationEvents({ limit: 10 });
+      if (notifResult && notifResult.processed > 0) {
+        console.log('[Scheduled Notification Recovery]:', JSON.stringify(notifResult));
+      }
+    } catch (err) {
+      console.error('[Scheduled Notification Recovery Error]:', err);
+    }
   });
 });
