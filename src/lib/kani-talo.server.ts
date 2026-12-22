@@ -418,9 +418,9 @@ export async function verifyAndConfirmTaloPayment(
     return { state: 'error', message: 'Referencia externa inválida.', errorCode: 'TALO_EXTERNAL_ID_MISMATCH' };
   }
 
-  if (payment.payment_status === 'SUCCESS') {
+  if (payment.payment_status === 'SUCCESS' || payment.payment_status === 'OVERPAID') {
     const paidAmount = Number(payment.price?.amount ?? attempt.amount_ars);
-    if (paidAmount !== Number(attempt.amount_ars)) {
+    if (paidAmount < Number(attempt.amount_ars)) {
       return {
         state: 'pending',
         paymentStatus: 'UNDERPAID',
@@ -432,8 +432,9 @@ export async function verifyAndConfirmTaloPayment(
       p_attempt_id: attempt.id,
       p_state: 'APPROVED',
       p_provider_id: payment.id,
-      p_provider_status: 'success',
-      p_provider_code: 'talo_transfer_success',
+      p_provider_status: payment.payment_status.toLowerCase(),
+      p_provider_code:
+        payment.payment_status === 'OVERPAID' ? 'talo_transfer_overpaid' : 'talo_transfer_success',
       p_metadata: { talo_status: payment.payment_status },
     });
 
@@ -481,14 +482,6 @@ export async function verifyAndConfirmTaloPayment(
     return {
       state: 'expired',
       message: 'La orden de transferencia venció. Generá una nueva reserva.',
-    };
-  }
-
-  if (payment.payment_status === 'OVERPAID') {
-    return {
-      state: 'pending',
-      paymentStatus: 'OVERPAID',
-      message: 'Se recibió un monto mayor al de la seña. Nuestro equipo lo revisará a la brevedad.',
     };
   }
 
