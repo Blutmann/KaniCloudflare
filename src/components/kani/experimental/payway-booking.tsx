@@ -914,7 +914,7 @@ export function PaywayBooking({
         setTaloError(statusRes.message);
       } else {
         setTaloStatusNotice(
-          'Todavía no detectamos la acreditación de tu transferencia. Si ya transferiste, puede demorar unos segundos; seguimos verificando automáticamente.',
+          'Todavía no impactó. Si ya transferiste, puede demorar unos segundos.',
         );
       }
     } catch {
@@ -2266,94 +2266,94 @@ export function PaywayBooking({
               {isHoldExpired && (
                 <div
                   role="alert"
-                  className="payway-hold-expired space-y-2 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-3 text-xs text-foreground"
+                  className="payway-hold-expired space-y-2.5 rounded-2xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-3 text-xs text-foreground"
                 >
-                  <p className="font-medium">
-                    Venció la reserva temporal de 7 minutos. Podés volver a reservar este mismo horario si sigue libre o elegir otro. (Cód: TL-HOLD-EXP)
+                  <p className="font-medium leading-snug">
+                    Venció tu reserva de 7 min. Podés intentar de nuevo o elegir otro horario.
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <Button
                       type="button"
                       size="sm"
+                      className="rounded-full"
                       disabled={renewingHold || stage !== 'idle'}
                       onClick={() => void handleRenewExpiredHold()}
                     >
-                      {renewingHold ? 'Reservando…' : 'Volver a reservar este horario'}
+                      {renewingHold ? 'Reservando…' : 'Volver a reservar'}
                     </Button>
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
+                      className="rounded-full"
                       disabled={renewingHold}
                       onClick={releaseHoldAndClose}
                     >
-                      Elegir otro horario
+                      Otro horario
                     </Button>
                   </div>
                 </div>
               )}
               {!isHoldExpired && taloPreparing && (
-                <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
-                  <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-                  <span>Generando CVU y Alias para tu transferencia…</span>
+                <div className="flex items-center justify-center gap-2 py-6 text-xs text-muted-foreground">
+                  <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+                  <span>Generando Alias y CVU…</span>
                 </div>
               )}
               {!isHoldExpired && taloError && (
-                <p role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-foreground">
+                <p role="alert" className="rounded-2xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2.5 text-xs leading-snug text-foreground">
                   {taloError}
                 </p>
               )}
               {!isHoldExpired && !taloPreparing && taloCheckout && (
-                <div className="space-y-3 rounded-xl border border-border/70 bg-background/60 p-3.5 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">Monto exacto a transferir</span>
+                <div className="payway-talo-card space-y-2.5 text-xs">
+                  <div className="payway-talo-amount-row flex items-center justify-between rounded-2xl px-3.5 py-2.5">
+                    <span className="text-muted-foreground">Monto a transferir</span>
                     <strong className="text-base tabular-nums text-foreground">{money(taloCheckout.amountArs)}</strong>
                   </div>
                   {taloCheckout.environment === 'sandbox' && (
-                    <span className="inline-block rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
-                      Modo Sandbox Talo (prueba sin dinero real)
+                    <span className="inline-block rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                      Modo Sandbox
                     </span>
                   )}
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-background/80 px-2.5 py-2">
+                    <div className="payway-talo-row flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5">
                       <div className="min-w-0">
                         <p className="text-[11px] text-muted-foreground">Alias</p>
-                        <p className="truncate font-mono text-xs font-medium text-foreground">{taloCheckout.alias}</p>
+                        <p className="truncate font-mono text-[13px] font-medium text-foreground">{taloCheckout.alias}</p>
                       </div>
-                      <Button
+                      <button
                         type="button"
-                        variant="outline"
-                        size="sm"
+                        className="payway-talo-copy-btn inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11.5px] font-medium shrink-0"
                         onClick={() => handleCopyTaloField('alias', taloCheckout.alias)}
                       >
-                        <Copy size={12} className="mr-1" aria-hidden="true" />
-                        {taloCopiedField === 'alias' ? 'Copiado' : 'Copiar'}
-                      </Button>
+                        {taloCopiedField === 'alias' ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+                        <span>{taloCopiedField === 'alias' ? 'Copiado' : 'Copiar'}</span>
+                      </button>
                     </div>
-                    <div className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-background/80 px-2.5 py-2">
+                    <div className="payway-talo-row flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5">
                       <div className="min-w-0">
                         <p className="text-[11px] text-muted-foreground">CVU</p>
-                        <p className="truncate font-mono text-xs font-medium text-foreground">{taloCheckout.cvu}</p>
+                        <p className="truncate font-mono text-[13px] font-medium text-foreground">{taloCheckout.cvu}</p>
                       </div>
-                      <Button
+                      <button
                         type="button"
-                        variant="outline"
-                        size="sm"
+                        className="payway-talo-copy-btn inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11.5px] font-medium shrink-0"
                         onClick={() => handleCopyTaloField('cvu', taloCheckout.cvu)}
                       >
-                        <Copy size={12} className="mr-1" aria-hidden="true" />
-                        {taloCopiedField === 'cvu' ? 'Copiado' : 'Copiar'}
-                      </Button>
+                        {taloCopiedField === 'cvu' ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+                        <span>{taloCopiedField === 'cvu' ? 'Copiado' : 'Copiar'}</span>
+                      </button>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                  <div className="flex items-center gap-2 px-1 text-[11.5px] text-muted-foreground">
                     <Loader2 size={12} className="animate-spin shrink-0" aria-hidden="true" />
-                    <span>Esperando acreditación automática de tu transferencia…</span>
+                    <span>Esperando acreditación automática…</span>
                   </div>
                   {taloStatusNotice && (
                     <p
                       role="status"
-                      className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11.5px] leading-snug text-foreground"
+                      className="rounded-2xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-[11.5px] leading-snug text-foreground"
                     >
                       {taloStatusNotice}
                     </p>
@@ -2364,7 +2364,7 @@ export function PaywayBooking({
                     disabled={taloChecking}
                     onClick={() => void handleVerifyTaloNow()}
                   >
-                    {taloChecking ? 'Verificando transferencia…' : 'Ya transferí, verificar ahora'}
+                    {taloChecking ? 'Verificando…' : 'Ya transferí'}
                   </Button>
                 </div>
               )}

@@ -8480,8 +8480,8 @@ html[data-theme] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .l
   .liquid-glass-reservation .booking-cta:not(.mobile-menu-cta) .booking-back-button:not(:disabled),
   .liquid-glass-reservation .confirmation-secondary:not(:disabled),
   .liquid-glass-reservation .confirmation a[class*="border"]:not(.action-brand):not(.action-positive),
-  .payway-checkout button[type="button"]:not(:disabled):not(.right-4):not(.v2-dialog-close):not(.payway-modal-close):not(.payway-help-trigger):not(.payway-funding-option):not(.payway-gateway-tab):not(.payway-talo-verify-btn),
-  [role="dialog"]:not(.notification-popover) button:not(:disabled):not(.action-positive):not(.v2-primary):not(.v2-destructive):not(.v2-danger):not(.action-brand):not(.action-confirm):not([type="submit"]):not(.right-4):not(.v2-dialog-close):not(.kani-modal-close):not(.payway-modal-close):not(.kani-notif-confirm-cancel):not(.payway-help-trigger):not(.payway-funding-option):not(.payway-gateway-tab):not(.payway-talo-verify-btn):not(.kani-dcode-rotate-btn):not(.smart-confirm-primary-btn):not(.smart-confirm-secondary-btn):not(.smart-confirm-code-btn):not(.v2-reschedule-icon-btn):not(.v2-reschedule-slot-btn):not(.v2-turnos-date-tab):not(.v2-turnos-date-month-btn)
+  .payway-checkout button[type="button"]:not(:disabled):not(.right-4):not(.v2-dialog-close):not(.payway-modal-close):not(.payway-help-trigger):not(.payway-funding-option):not(.payway-gateway-tab):not(.payway-talo-verify-btn):not(.payway-talo-copy-btn),
+  [role="dialog"]:not(.notification-popover) button:not(:disabled):not(.action-positive):not(.v2-primary):not(.v2-destructive):not(.v2-danger):not(.action-brand):not(.action-confirm):not([type="submit"]):not(.right-4):not(.v2-dialog-close):not(.kani-modal-close):not(.payway-modal-close):not(.kani-notif-confirm-cancel):not(.payway-help-trigger):not(.payway-funding-option):not(.payway-gateway-tab):not(.payway-talo-verify-btn):not(.payway-talo-copy-btn):not(.kani-dcode-rotate-btn):not(.smart-confirm-primary-btn):not(.smart-confirm-secondary-btn):not(.smart-confirm-code-btn):not(.v2-reschedule-icon-btn):not(.v2-reschedule-slot-btn):not(.v2-turnos-date-tab):not(.v2-turnos-date-month-btn)
 ) {
   background: var(--lg-sys-btn-secondary-bg) !important;
   background-color: transparent !important;
@@ -8512,8 +8512,8 @@ html[data-theme] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .l
   .liquid-glass-reservation .booking-cta:not(.mobile-menu-cta) .booking-back-button:not(:disabled),
   .liquid-glass-reservation .confirmation-secondary:not(:disabled),
   .liquid-glass-reservation .confirmation a[class*="border"]:not(.action-brand):not(.action-positive),
-  .payway-checkout button[type="button"]:not(:disabled):not(.right-4):not(.v2-dialog-close):not(.payway-modal-close):not(.payway-help-trigger):not(.payway-funding-option):not(.payway-gateway-tab):not(.payway-talo-verify-btn),
-  [role="dialog"]:not(.notification-popover) button:not(:disabled):not(.action-positive):not(.v2-primary):not(.v2-destructive):not(.v2-danger):not(.action-brand):not(.action-confirm):not([type="submit"]):not(.right-4):not(.v2-dialog-close):not(.kani-modal-close):not(.payway-modal-close):not(.kani-notif-confirm-cancel):not(.payway-help-trigger):not(.payway-funding-option):not(.payway-gateway-tab):not(.payway-talo-verify-btn):not(.kani-dcode-rotate-btn):not(.smart-confirm-primary-btn):not(.smart-confirm-secondary-btn):not(.smart-confirm-code-btn):not(.v2-reschedule-icon-btn):not(.v2-reschedule-slot-btn):not(.v2-turnos-date-tab):not(.v2-turnos-date-month-btn)
+  .payway-checkout button[type="button"]:not(:disabled):not(.right-4):not(.v2-dialog-close):not(.payway-modal-close):not(.payway-help-trigger):not(.payway-funding-option):not(.payway-gateway-tab):not(.payway-talo-verify-btn):not(.payway-talo-copy-btn),
+  [role="dialog"]:not(.notification-popover) button:not(:disabled):not(.action-positive):not(.v2-primary):not(.v2-destructive):not(.v2-danger):not(.action-brand):not(.action-confirm):not([type="submit"]):not(.right-4):not(.v2-dialog-close):not(.kani-modal-close):not(.payway-modal-close):not(.kani-notif-confirm-cancel):not(.payway-help-trigger):not(.payway-funding-option):not(.payway-gateway-tab):not(.payway-talo-verify-btn):not(.payway-talo-copy-btn):not(.kani-dcode-rotate-btn):not(.smart-confirm-primary-btn):not(.smart-confirm-secondary-btn):not(.smart-confirm-code-btn):not(.v2-reschedule-icon-btn):not(.v2-reschedule-slot-btn):not(.v2-turnos-date-tab):not(.v2-turnos-date-month-btn)
 ):hover {
   background: var(--lg-sys-btn-secondary-hover) !important;
   border-color: var(--lg-sys-border-strong) !important;
@@ -8523,8 +8523,8 @@ html[data-theme] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .l
 html[data-theme] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .liquid-glass-reservation)) :is(
   .liquid-glass-reservation .booking-back-button:not(:disabled),
   .liquid-glass-reservation .confirmation-secondary:not(:disabled),
-  .payway-checkout button[type="button"]:not(:disabled):not(.right-4):not(.v2-dialog-close):not(.payway-modal-close):not(.payway-help-trigger):not(.payway-funding-option):not(.payway-gateway-tab):not(.payway-talo-verify-btn),
-  [role="dialog"]:not(.notification-popover) button:not(:disabled):not(.action-positive):not(.v2-primary):not(.v2-destructive):not(.v2-danger):not(.action-brand):not(.action-confirm):not([type="submit"]):not(.right-4):not(.v2-dialog-close):not(.kani-modal-close):not(.payway-modal-close):not(.kani-notif-confirm-cancel):not(.payway-help-trigger):not(.payway-funding-option):not(.payway-gateway-tab):not(.payway-talo-verify-btn):not(.kani-dcode-rotate-btn):not(.smart-confirm-primary-btn):not(.smart-confirm-secondary-btn):not(.smart-confirm-code-btn):not(.v2-reschedule-icon-btn):not(.v2-reschedule-slot-btn):not(.v2-turnos-date-tab):not(.v2-turnos-date-month-btn)
+  .payway-checkout button[type="button"]:not(:disabled):not(.right-4):not(.v2-dialog-close):not(.payway-modal-close):not(.payway-help-trigger):not(.payway-funding-option):not(.payway-gateway-tab):not(.payway-talo-verify-btn):not(.payway-talo-copy-btn),
+  [role="dialog"]:not(.notification-popover) button:not(:disabled):not(.action-positive):not(.v2-primary):not(.v2-destructive):not(.v2-danger):not(.action-brand):not(.action-confirm):not([type="submit"]):not(.right-4):not(.v2-dialog-close):not(.kani-modal-close):not(.payway-modal-close):not(.kani-notif-confirm-cancel):not(.payway-help-trigger):not(.payway-funding-option):not(.payway-gateway-tab):not(.payway-talo-verify-btn):not(.payway-talo-copy-btn):not(.kani-dcode-rotate-btn):not(.smart-confirm-primary-btn):not(.smart-confirm-secondary-btn):not(.smart-confirm-code-btn):not(.v2-reschedule-icon-btn):not(.v2-reschedule-slot-btn):not(.v2-turnos-date-tab):not(.v2-turnos-date-month-btn)
 ):active {
   background: var(--lg-sys-btn-secondary-active) !important;
   transform: scale(0.985) !important;
@@ -12233,18 +12233,37 @@ html[data-theme] body.liquid-glass-active .payway-checkout .payway-gateway-tabs 
 }
 
 html[data-theme="light"] body.liquid-glass-active .payway-checkout .payway-gateway-tabs button[aria-selected="true"] {
-  background: linear-gradient(180deg, rgba(28, 25, 23, 0.94), rgba(41, 37, 36, 0.98)) !important;
-  color: #fafaf9 !important;
-  -webkit-text-fill-color: #fafaf9 !important;
-  border-color: rgba(28, 25, 23, 0.95) !important;
-  box-shadow: 0 4px 12px rgba(28, 25, 23, 0.16) !important;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.94), rgba(244, 232, 206, 0.88)) !important;
+  color: #1c1917 !important;
+  -webkit-text-fill-color: #1c1917 !important;
+  border-color: rgba(181, 141, 74, 0.48) !important;
+  box-shadow: 0 3px 10px rgba(181, 141, 74, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.8) !important;
 }
 
 html[data-theme="dark"] body.liquid-glass-active .payway-checkout .payway-gateway-tabs button[aria-selected="true"] {
-  background: linear-gradient(180deg, rgba(245, 236, 218, 0.96), rgba(226, 211, 182, 0.92)) !important;
-  color: #1c1917 !important;
-  -webkit-text-fill-color: #1c1917 !important;
-  border-color: rgba(245, 236, 218, 0.95) !important;
+  background: linear-gradient(135deg, rgba(245, 236, 218, 0.24), rgba(190, 151, 88, 0.22)) !important;
+  color: #fafaf9 !important;
+  -webkit-text-fill-color: #fafaf9 !important;
+  border-color: rgba(226, 211, 182, 0.5) !important;
+}
+
+html[data-theme] body.liquid-glass-active .payway-checkout .payway-talo-amount-row,
+html[data-theme] body.liquid-glass-active .payway-checkout .payway-talo-row {
+  background: var(--lg-sys-input-bg) !important;
+  border: 1px solid var(--lg-sys-border) !important;
+  box-shadow: var(--lg-sys-specular) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(135%) !important;
+  backdrop-filter: blur(14px) saturate(135%) !important;
+}
+
+html[data-theme] body.liquid-glass-active .payway-checkout .payway-talo-copy-btn {
+  background: var(--lg-sys-btn-secondary-bg) !important;
+  color: var(--lg-sys-btn-secondary-text) !important;
+  -webkit-text-fill-color: var(--lg-sys-btn-secondary-text) !important;
+  border: 1px solid var(--lg-sys-border) !important;
+  box-shadow: var(--lg-sys-btn-secondary-shadow) !important;
+  min-height: 32px !important;
+  height: 32px !important;
 }
 
 html[data-theme] body.liquid-glass-active .payway-checkout .payway-talo-verify-btn {
@@ -12256,7 +12275,7 @@ html[data-theme] body.liquid-glass-active .payway-checkout .payway-talo-verify-b
   padding-top: 0 !important;
   padding-bottom: 0 !important;
   line-height: 1.1 !important;
-  border-radius: 14px !important;
+  border-radius: 9999px !important;
   font-weight: 600 !important;
   background: linear-gradient(135deg, #efe0c1 0%, #d4b47c 55%, #be9758 100%) !important;
   color: #1c1917 !important;
@@ -12271,6 +12290,13 @@ html[data-theme] body.liquid-glass-active .payway-checkout .payway-talo-verify-b
 
 html[data-theme] body.liquid-glass-active .payway-checkout .payway-cvv-dni-row .payway-cvv-col .payway-field-label-text {
   white-space: nowrap !important;
+}
+
+html[data-theme] body.liquid-glass-active .payway-checkout:has(.payway-gateway-tabs) {
+  width: min(460px, calc(100vw - 20px)) !important;
+  max-width: min(460px, calc(100vw - 20px)) !important;
+  gap: 8px !important;
+  row-gap: 8px !important;
 }
 
 html[data-theme] body.liquid-glass-active .payway-checkout:has(.payway-gateway-tabs) .payway-card-form {
