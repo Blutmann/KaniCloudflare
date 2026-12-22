@@ -14,7 +14,8 @@ export type PaymentMethod =
   | 'Tarjeta de crédito'
   | 'Tarjeta de débito'
   | 'Payway'
-  | 'Mercado Pago';
+  | 'Mercado Pago'
+  | 'Talo';
 export type ServicePaymentType = 'Corte' | 'Corte de cabello' | 'Corte y barba' | 'Barba' | 'Otros' | 'Anulado';
 export type ServicePaymentOrigin = 'appointment' | 'walk_in' | 'legacy' | 'online_deposit';
 
@@ -569,7 +570,13 @@ export async function fetchServicePayments(
           finalAmountArs: Number(r.amount_ars),
           paymentDate: r.payment_date,
           paymentTime: (r.payment_time || '').slice(0, 5),
-          paymentMethod: (r.provider === 'PAYWAY' ? 'Tarjeta — Payway' : (r.provider === 'MERCADO_PAGO' ? 'Mercado Pago' : r.provider)) as PaymentMethod,
+          paymentMethod: (r.provider === 'PAYWAY'
+            ? 'Tarjeta — Payway'
+            : r.provider === 'MERCADO_PAGO'
+              ? 'Mercado Pago'
+              : r.provider === 'TALO'
+                ? 'Talo'
+                : r.provider) as PaymentMethod,
           onlineDepositPaid: true,
           onlineDepositAmountArs: Number(r.amount_ars),
           collectedAmountArs: Number(r.amount_ars),
@@ -580,7 +587,14 @@ export async function fetchServicePayments(
           appointmentTime: r.appointment_time || null,
           serviceOrigin: 'online_deposit' as ServicePaymentOrigin,
           createdByUserId: null,
-          createdByDisplayName: r.provider || 'Payway',
+          createdByDisplayName:
+            r.provider === 'TALO'
+              ? 'Talo'
+              : r.provider === 'MERCADO_PAGO'
+                ? 'Mercado Pago'
+                : r.provider === 'PAYWAY'
+                  ? 'Payway'
+                  : r.provider || 'Payway',
           createdAt: r.payment_timestamp || r.payment_date,
           isDepositMovement: true,
         }));
@@ -631,7 +645,14 @@ export async function fetchServicePayments(
             const client = clientMap.get(apt.client_id) as any;
             const sName = apt.custom_service_name || srvMap.get(apt.service_id) || 'Servicio';
             const depositArs = Number(attempt?.amount_ars ?? apt.deposit_amount_ars ?? 5000);
-            const prov: PaymentMethod = (attempt?.provider === 'PAYWAY' ? 'Tarjeta — Payway' : (attempt?.provider === 'MERCADO_PAGO' ? 'Mercado Pago' : 'Tarjeta — Payway'));
+            const prov: PaymentMethod =
+              attempt?.provider === 'PAYWAY'
+                ? 'Tarjeta — Payway'
+                : attempt?.provider === 'MERCADO_PAGO'
+                  ? 'Mercado Pago'
+                  : attempt?.provider === 'TALO'
+                    ? 'Talo'
+                    : 'Tarjeta — Payway';
 
             return {
               id: `deposit-${attempt?.id || apt.id}`,
@@ -656,7 +677,14 @@ export async function fetchServicePayments(
               appointmentTime: (apt.start_time || '').slice(0, 5),
               serviceOrigin: 'online_deposit' as ServicePaymentOrigin,
               createdByUserId: null,
-              createdByDisplayName: attempt?.provider || 'Payway',
+              createdByDisplayName:
+                attempt?.provider === 'TALO'
+                  ? 'Talo'
+                  : attempt?.provider === 'MERCADO_PAGO'
+                    ? 'Mercado Pago'
+                    : attempt?.provider === 'PAYWAY'
+                      ? 'Payway'
+                      : attempt?.provider || 'Payway',
               createdAt: rawTimestamp,
               isDepositMovement: true,
             };

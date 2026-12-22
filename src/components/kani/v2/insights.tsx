@@ -512,9 +512,10 @@ export function V2Insights() {
     const normalizeMethod = (raw: string) => {
       if (raw === "Tarjeta — Payway" || raw === "Payway") return "Payway";
       if (raw === "Mercado Pago" || raw === "MercadoPago") return "Mercado Pago";
+      if (/^talo$/i.test(raw.trim())) return "Talo";
       return raw;
     };
-    const canonical = ["Efectivo", "Transferencia", "Payway", "Mercado Pago"];
+    const canonical = ["Efectivo", "Transferencia", "Payway", "Mercado Pago", "Talo"];
     const present = new Set(payments.map((p) => normalizeMethod(p.paymentMethod)).filter(Boolean));
     const methods = [...new Set([...canonical, ...present])];
     const totalCollected = summary.collected;
@@ -534,6 +535,8 @@ export function V2Insights() {
         subtitle = count > 0 ? `${count} Señas de Valen y Lauti · ${share}%` : "Señas de Valen y Lauti";
       } else if (selectedBarberName === "ALL" && name === "Mercado Pago") {
         subtitle = count > 0 ? `${count} Señas de Gonza · ${share}%` : "Señas de Gonza";
+      } else if (selectedBarberName === "ALL" && name === "Talo") {
+        subtitle = count > 0 ? `${count} ${count === 1 ? "cobro" : "cobros"} · ${share}%` : "Señas por transferencia";
       } else {
         let contextHint = "";
         if (name === "Payway") {
@@ -548,6 +551,8 @@ export function V2Insights() {
           } else {
             contextHint = "Señas online";
           }
+        } else if (name === "Talo") {
+          contextHint = "Señas por transferencia";
         }
 
         const activityHint =

@@ -168,7 +168,9 @@ export async function readOnlineDepositMovementsServer(
             ? "Tarjeta — Payway"
             : dep.provider === "MERCADO_PAGO"
               ? "Mercado Pago"
-              : (dep.provider as PaymentMethod);
+              : dep.provider === "TALO"
+                ? "Talo"
+                : (dep.provider as PaymentMethod);
 
         return {
           id: `deposit-${apt.id}`,
@@ -193,7 +195,14 @@ export async function readOnlineDepositMovementsServer(
           appointmentTime: (apt.start_time || "").slice(0, 5),
           serviceOrigin: "online_deposit" as ServicePaymentOrigin,
           createdByUserId: null,
-          createdByDisplayName: dep.provider === "MERCADO_PAGO" ? "Mercado Pago" : dep.provider || "Payway",
+          createdByDisplayName:
+            dep.provider === "MERCADO_PAGO"
+              ? "Mercado Pago"
+              : dep.provider === "TALO"
+                ? "Talo"
+                : dep.provider === "PAYWAY"
+                  ? "Payway"
+                  : dep.provider || "Payway",
           createdAt: rawTimestamp,
           isDepositMovement: true,
         };

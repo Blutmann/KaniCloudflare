@@ -51,7 +51,8 @@ export function formatPaymentMethodLabel(method: string): string {
   if (!method) return "";
   return method
     .replace(/Tarjeta\s*[-—–]{1,3}\s*Payway/i, "Tarjeta - Payway")
-    .replace(/^Payway$/i, "Tarjeta - Payway");
+    .replace(/^Payway$/i, "Tarjeta - Payway")
+    .replace(/^TALO$/i, "Talo");
 }
 
 function formatArsThousands(value: number | null | undefined): string {
@@ -228,7 +229,8 @@ export type PaymentMethodFilter =
   | "Efectivo"
   | "Transferencia"
   | "Payway"
-  | "Mercado Pago";
+  | "Mercado Pago"
+  | "Talo";
 
 const PAYMENTS_QUICKBAR_METHOD_CYCLE: readonly PaymentMethodFilter[] = [
   "ALL",
@@ -236,6 +238,7 @@ const PAYMENTS_QUICKBAR_METHOD_CYCLE: readonly PaymentMethodFilter[] = [
   "Transferencia",
   "Payway",
   "Mercado Pago",
+  "Talo",
 ] as const;
 
 export function nextPaymentsQuickbarMethod(current: PaymentMethodFilter): PaymentMethodFilter {
@@ -258,6 +261,8 @@ export function paymentsQuickbarMethodLabel(current: PaymentMethodFilter): strin
       return "Payway";
     case "Mercado Pago":
       return "MercadoPago";
+    case "Talo":
+      return "Talo";
   }
 }
 
@@ -273,6 +278,8 @@ export function paymentsQuickbarMethodFullLabel(current: PaymentMethodFilter): s
       return "Payway";
     case "Mercado Pago":
       return "Mercado Pago";
+    case "Talo":
+      return "Talo";
   }
 }
 
@@ -497,6 +504,7 @@ export function V2Payments() {
     .reduce((sum, p) => sum + p.collectedAmountArs, 0);
   const isPaywayMethod = (pm: string) => /payway|tarjeta/i.test(pm);
   const isMercadoPagoMethod = (pm: string) => /mercado\s*pago/i.test(pm);
+  const isTaloMethod = (pm: string) => /^talo$/i.test(pm.trim());
   const cashTotal = activeHistory
     .filter((p) => p.paymentMethod === "Efectivo")
     .reduce((sum, p) => sum + p.collectedAmountArs, 0);
@@ -509,6 +517,9 @@ export function V2Payments() {
   const mercadoPagoTotal = activeHistory
     .filter((p) => isMercadoPagoMethod(p.paymentMethod))
     .reduce((sum, p) => sum + p.collectedAmountArs, 0);
+  const taloTotal = activeHistory
+    .filter((p) => isTaloMethod(p.paymentMethod))
+    .reduce((sum, p) => sum + p.collectedAmountArs, 0);
   const filteredHistory =
     methodFilter === "ALL"
       ? history
@@ -516,7 +527,9 @@ export function V2Payments() {
         ? history.filter((p) => isPaywayMethod(p.paymentMethod))
         : methodFilter === "Mercado Pago"
           ? history.filter((p) => isMercadoPagoMethod(p.paymentMethod))
-          : history.filter((p) => p.paymentMethod === methodFilter);
+          : methodFilter === "Talo"
+            ? history.filter((p) => isTaloMethod(p.paymentMethod))
+            : history.filter((p) => p.paymentMethod === methodFilter);
   const quickServiceOptions: Array<{ value: string; label: string }> = [
     { value: "Corte", label: "Corte" },
     { value: "Corte y barba", label: "Corte y barba" },
@@ -761,6 +774,10 @@ export function V2Payments() {
             <div className="v2-cash-metric mercadopago">
               <span>Mercado Pago</span>
               <strong>{money(mercadoPagoTotal)}</strong>
+            </div>
+            <div className="v2-cash-metric talo">
+              <span>Talo</span>
+              <strong>{money(taloTotal)}</strong>
             </div>
           </div>
         </div>
@@ -1346,6 +1363,7 @@ export function V2Payments() {
                 { value: "Transferencia", label: "Transferencia", ariaLabel: "Transferencia" },
                 { value: "Payway", label: "Payway", ariaLabel: "Payway" },
                 { value: "Mercado Pago", label: "Mercado Pago", ariaLabel: "Mercado Pago" },
+                { value: "Talo", label: "Talo", ariaLabel: "Talo" },
               ] as const
             ).map((opt) => (
               <button
