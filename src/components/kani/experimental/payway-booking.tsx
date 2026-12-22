@@ -1924,6 +1924,10 @@ export function PaywayBooking({
       }
       clearActiveAttempt();
       setCheckout(null);
+      setTaloCheckout(null);
+      setTaloError(null);
+      setTaloStatusNotice(null);
+      setSelectedMethod('PAYWAY');
       setHoldExpiresAtMs(null);
       setHoldRemainingSec(null);
       await begin(activeDraft, { suppressSlotConflictThrow: true });
@@ -2171,33 +2175,45 @@ export function PaywayBooking({
           </div>
           )}
           {!isSmartStatusView && checkout && !terminal && supportsTaloTransfer(draftRef.current?.barber) && (
-            <div className="payway-gateway-tabs grid grid-cols-2 gap-1.5 mt-1.5 mb-1" role="tablist" aria-label="Elegí cómo pagar la seña">
+            <div
+              className="payway-gateway-tabs grid grid-cols-2 gap-1.5 rounded-2xl border border-border/60 bg-black/[0.04] dark:bg-white/[0.05] p-1 mt-1.5 mb-1"
+              role="tablist"
+              aria-label="Elegí cómo pagar la seña"
+            >
               <button
                 type="button"
                 role="tab"
                 aria-selected={selectedMethod === 'PAYWAY'}
-                disabled={Boolean(taloCheckout)}
-                onClick={() => setSelectedMethod('PAYWAY')}
-                className={`rounded-xl border px-2.5 py-1.5 text-[11.5px] font-medium transition-colors ${
+                disabled={Boolean(taloCheckout) && !isHoldExpired}
+                onClick={() => {
+                  if (isHoldExpired) {
+                    void handleRenewExpiredHold();
+                    return;
+                  }
+                  setSelectedMethod('PAYWAY');
+                }}
+                className={`payway-gateway-tab rounded-xl border px-2.5 py-1.5 text-[11.5px] font-medium transition-colors flex items-center justify-center gap-1.5 ${
                   selectedMethod === 'PAYWAY'
                     ? 'border-foreground bg-foreground text-background'
-                    : 'border-border/70 bg-background/60 text-foreground hover:bg-background/90 disabled:opacity-50'
+                    : 'border-transparent bg-transparent text-foreground/80 hover:text-foreground disabled:opacity-50'
                 }`}
               >
-                Tarjeta (Payway)
+                {selectedMethod === 'PAYWAY' && <Check size={12} aria-hidden="true" />}
+                <span>Tarjeta (Payway)</span>
               </button>
               <button
                 type="button"
                 role="tab"
                 aria-selected={selectedMethod === 'TALO'}
                 onClick={() => void handleSelectTaloMethod()}
-                className={`rounded-xl border px-2.5 py-1.5 text-[11.5px] font-medium transition-colors ${
+                className={`payway-gateway-tab rounded-xl border px-2.5 py-1.5 text-[11.5px] font-medium transition-colors flex items-center justify-center gap-1.5 ${
                   selectedMethod === 'TALO'
                     ? 'border-foreground bg-foreground text-background'
-                    : 'border-border/70 bg-background/60 text-foreground hover:bg-background/90'
+                    : 'border-transparent bg-transparent text-foreground/80 hover:text-foreground'
                 }`}
               >
-                Transferencia (Talo)
+                {selectedMethod === 'TALO' && <Check size={12} aria-hidden="true" />}
+                <span>Transferencia (Talo)</span>
               </button>
             </div>
           )}
@@ -2247,18 +2263,47 @@ export function PaywayBooking({
                   </span>
                 </div>
               )}
-              {taloPreparing && (
+              {isHoldExpired && (
+                <div
+                  role="alert"
+                  className="payway-hold-expired space-y-2 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-3 text-xs text-foreground"
+                >
+                  <p className="font-medium">
+                    Venció la reserva temporal de 7 minutos. Podés volver a reservar este mismo horario si sigue libre o elegir otro. (Cód: TL-HOLD-EXP)
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={renewingHold || stage !== 'idle'}
+                      onClick={() => void handleRenewExpiredHold()}
+                    >
+                      {renewingHold ? 'Reservando…' : 'Volver a reservar este horario'}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={renewingHold}
+                      onClick={releaseHoldAndClose}
+                    >
+                      Elegir otro horario
+                    </Button>
+                  </div>
+                </div>
+              )}
+              {!isHoldExpired && taloPreparing && (
                 <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
                   <Loader2 size={16} className="animate-spin" aria-hidden="true" />
                   <span>Generando CVU y Alias para tu transferencia…</span>
                 </div>
               )}
-              {taloError && (
+              {!isHoldExpired && taloError && (
                 <p role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-foreground">
                   {taloError}
                 </p>
               )}
-              {!taloPreparing && taloCheckout && (
+              {!isHoldExpired && !taloPreparing && taloCheckout && (
                 <div className="space-y-3 rounded-xl border border-border/70 bg-background/60 p-3.5 text-xs">
                   <div className="flex items-center justify-between">
                     <span className="text-muted-foreground">Monto exacto a transferir</span>
