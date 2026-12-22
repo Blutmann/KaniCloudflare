@@ -12203,33 +12203,6 @@ html[data-theme] body.liquid-glass-active .payway-checkout:has(.payway-card-form
     line-height: 1.1 !important;
   }
 
-  html[data-theme] body.liquid-glass-active .payway-checkout:has(.payway-gateway-tabs) {
-    gap: 6px !important;
-    row-gap: 6px !important;
-  }
-
-  html[data-theme] body.liquid-glass-active .payway-checkout .payway-gateway-tabs {
-    margin: 2px 0 0 !important;
-  }
-
-  html[data-theme] body.liquid-glass-active .payway-checkout:has(.payway-gateway-tabs) .payway-card-form {
-    margin-top: 0 !important;
-  }
-
-  html[data-theme] body.liquid-glass-active .payway-checkout:has(.payway-gateway-tabs) .payway-card-form fieldset {
-    gap: 7px !important;
-  }
-
-  html[data-theme] body.liquid-glass-active .payway-checkout:has(.payway-gateway-tabs) .payway-hold-countdown {
-    margin-bottom: 2px !important;
-    padding-top: 4px !important;
-    padding-bottom: 4px !important;
-  }
-
-  html[data-theme] body.liquid-glass-active .payway-checkout:has(.payway-gateway-tabs) .payway-checkout-footer {
-    padding-top: 4px !important;
-  }
-
   html[data-theme] body.liquid-glass-active .payway-checkout .payway-cvv-dni-row .payway-cvv-col .payway-field-label-text,
   html[data-theme] body.liquid-glass-active .payway-checkout .payway-cvv-dni-row .payway-dni-col .payway-col-label-row {
     align-self: center !important;
@@ -12237,6 +12210,44 @@ html[data-theme] body.liquid-glass-active .payway-checkout:has(.payway-card-form
     display: inline-flex !important;
     align-items: center !important;
   }
+}
+
+html[data-theme] body.liquid-glass-active .payway-checkout:has(.payway-gateway-tabs) {
+  gap: 6px !important;
+  row-gap: 6px !important;
+}
+
+html[data-theme] body.liquid-glass-active .payway-checkout .payway-gateway-tabs {
+  margin: 0 !important;
+}
+
+html[data-theme] body.liquid-glass-active .payway-checkout .payway-gateway-tabs button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-height: 36px !important;
+  height: 36px !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  line-height: 1.1 !important;
+}
+
+html[data-theme] body.liquid-glass-active .payway-checkout:has(.payway-gateway-tabs) .payway-card-form {
+  margin-top: 0 !important;
+}
+
+html[data-theme] body.liquid-glass-active .payway-checkout:has(.payway-gateway-tabs) .payway-card-form fieldset {
+  gap: 8px !important;
+}
+
+html[data-theme] body.liquid-glass-active .payway-checkout:has(.payway-gateway-tabs) .payway-hold-countdown {
+  margin-bottom: 2px !important;
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+}
+
+html[data-theme] body.liquid-glass-active .payway-checkout:has(.payway-gateway-tabs) .payway-checkout-footer {
+  padding-top: 4px !important;
 }
 
 @media (max-width: 380px) {
