@@ -180,8 +180,35 @@ export function formatIncompleteCheckoutDetails(
   let paywaySummaryText: string | null = null;
   if (attempt && attempt.state !== 'APPROVED') {
     const code = attempt.providerCode?.trim() || null;
+    const normalizedProvider = String(attempt.provider ?? '').trim().toUpperCase();
     const normalizedState = String(attempt.state ?? '').trim().toUpperCase();
-    if (code) {
+    const isTalo =
+      normalizedProvider === 'TALO' ||
+      (code ? code.toLowerCase().startsWith('talo_') || code === 'transfer_created' : false);
+    const isMercadoPago =
+      normalizedProvider === 'MERCADO_PAGO' || normalizedProvider === 'MERCADOPAGO';
+
+    if (isTalo) {
+      if (code === 'talo_expired') {
+        paywaySummaryText = 'Talo: La transferencia venció sin acreditarse. (Cód: talo_expired)';
+      } else if (code === 'transfer_created') {
+        paywaySummaryText = 'Talo: Transferencia pendiente de acreditación. (Cód: transfer_created)';
+      } else if (code) {
+        paywaySummaryText = `Talo: La transferencia no se completó. (Cód: ${code})`;
+      } else if (normalizedState === 'REJECTED' || normalizedState === 'TECHNICAL_ERROR') {
+        paywaySummaryText = 'Talo: La transferencia fue rechazada o venció.';
+      } else if (normalizedState === 'PROCESSING' || normalizedState === 'UNKNOWN') {
+        paywaySummaryText = 'Talo: transferencia pendiente de confirmación.';
+      }
+    } else if (isMercadoPago) {
+      if (code) {
+        paywaySummaryText = `Mercado Pago: el pago no se completó. (Cód: ${code})`;
+      } else if (normalizedState === 'REJECTED' || normalizedState === 'TECHNICAL_ERROR') {
+        paywaySummaryText = 'Mercado Pago: el pago fue rechazado o cancelado.';
+      } else if (normalizedState === 'PROCESSING' || normalizedState === 'UNKNOWN') {
+        paywaySummaryText = 'Mercado Pago: intento de pago sin confirmación.';
+      }
+    } else if (code) {
       const described = describePaywayRejectionReason(code);
       const displayCode = code.startsWith('PW-') ? code : `Cód: ${code}`;
       paywaySummaryText = `Payway: ${described.subtitle} (${displayCode})`;
