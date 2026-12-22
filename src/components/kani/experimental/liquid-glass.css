@@ -8345,6 +8345,7 @@ html[data-theme] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .l
   .liquid-glass-reservation .booking-next-button:not(:disabled),
   .liquid-glass-reservation .payway-submit-btn:not(:disabled),
   .payway-checkout .payway-submit-btn:not(:disabled),
+  .payway-checkout .payway-talo-verify-btn:not(:disabled),
   .mobile-menu-cta .booking-menu-return:not(:disabled),
   .mobile-menu--liquid .booking-menu-return:not(:disabled),
   .liquid-glass-reservation .confirmation-home.action-brand:not(:disabled),
@@ -8375,6 +8376,7 @@ html[data-theme] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .l
   .liquid-glass-reservation .booking-next-button:not(:disabled),
   .liquid-glass-reservation .payway-submit-btn:not(:disabled),
   .payway-checkout .payway-submit-btn:not(:disabled),
+  .payway-checkout .payway-talo-verify-btn:not(:disabled),
   .mobile-menu-cta .booking-menu-return:not(:disabled),
   .mobile-menu--liquid .booking-menu-return:not(:disabled),
   .liquid-glass-reservation .confirmation-home.action-brand:not(:disabled),
@@ -8391,6 +8393,7 @@ html[data-theme] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .l
   .liquid-glass-reservation .booking-next-button:not(:disabled),
   .liquid-glass-reservation .payway-submit-btn:not(:disabled),
   .payway-checkout .payway-submit-btn:not(:disabled),
+  .payway-checkout .payway-talo-verify-btn:not(:disabled),
   .mobile-menu-cta .booking-menu-return:not(:disabled),
   .mobile-menu--liquid .booking-menu-return:not(:disabled),
   .liquid-glass-reservation .confirmation-home.action-brand:not(:disabled),
@@ -8409,6 +8412,7 @@ html[data-theme] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .l
   .liquid-glass-reservation .booking-next-button:not(:disabled),
   .liquid-glass-reservation .payway-submit-btn:not(:disabled),
   .payway-checkout .payway-submit-btn:not(:disabled),
+  .payway-checkout .payway-talo-verify-btn:not(:disabled),
   .mobile-menu-cta .booking-menu-return:not(:disabled),
   .mobile-menu--liquid .booking-menu-return:not(:disabled),
   .liquid-glass-reservation .confirmation-home.action-brand:not(:disabled),
@@ -8425,6 +8429,7 @@ html[data-theme] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .l
   .liquid-glass-reservation .booking-next-button,
   .liquid-glass-reservation .payway-submit-btn,
   .payway-checkout .payway-submit-btn,
+  .payway-checkout .payway-talo-verify-btn,
   .mobile-menu-cta .booking-menu-return,
   .mobile-menu--liquid .booking-menu-return,
   .liquid-glass-reservation .confirmation-home.action-brand,
@@ -12276,12 +12281,6 @@ html[data-theme] body.liquid-glass-active .payway-checkout .payway-talo-verify-b
   padding-bottom: 0 !important;
   line-height: 1.1 !important;
   border-radius: 9999px !important;
-  font-weight: 600 !important;
-  background: linear-gradient(135deg, #efe0c1 0%, #d4b47c 55%, #be9758 100%) !important;
-  color: #1c1917 !important;
-  -webkit-text-fill-color: #1c1917 !important;
-  border: 1px solid rgba(181, 141, 74, 0.55) !important;
-  box-shadow: 0 8px 20px rgba(181, 141, 74, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.55) !important;
 }
 
 html[data-theme] body.liquid-glass-active .payway-checkout .payway-talo-verify-btn:disabled {
