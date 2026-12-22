@@ -40,34 +40,77 @@ export const Route = createFileRoute("/membresia/$token")({
 
 const SPANISH_MONTHS = ["ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC"];
 
-/**
- * Formato pasaporte de lujo: DD MMM AA (e.g. 09 NOV 26)
- */
-function formatPassportDate(isoString?: string | null): string {
-  if (!isoString) return "";
-  const clean = isoString.replace("Z", "");
-  const [datePart] = clean.split("T");
-  if (!datePart) return "";
-  const [year, month, day] = datePart.split("-");
-  if (!year || !month || !day) return "";
-  const mIndex = parseInt(month, 10) - 1;
-  const monthStr = SPANISH_MONTHS[mIndex] || month;
-  const shortYear = year.slice(-2);
-  return `${day} ${monthStr} ${shortYear}`;
+function getArgentinaDateTimeParts(isoString: string): {
+  year: string;
+  month: string;
+  day: string;
+  hour: string | null;
+  minute: string | null;
+} | null {
+  const trimmed = isoString.trim();
+  if (!trimmed) return null;
+
+  // Date-only strings (e.g. expires_at "2026-12-31") should not be shifted by UTC offset.
+  const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (dateOnlyMatch) {
+    return {
+      year: dateOnlyMatch[1]!,
+      month: dateOnlyMatch[2]!,
+      day: dateOnlyMatch[3]!,
+      hour: null,
+      minute: null,
+    };
+  }
+
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return null;
+
+  try {
+    const parts = new Intl.DateTimeFormat("es-AR", {
+      timeZone: "America/Argentina/Buenos_Aires",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).formatToParts(parsed);
+    const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "";
+    const year = get("year");
+    const month = get("month");
+    const day = get("day");
+    const rawHour = get("hour");
+    const hour = rawHour === "24" ? "00" : rawHour;
+    const minute = get("minute");
+    if (!year || !month || !day) return null;
+    return { year, month, day, hour: hour || null, minute: minute || null };
+  } catch {
+    return null;
+  }
 }
 
 /**
- * Formato editorial para historial: DD/MM/AAAA · HH:mm hs
+ * Formato pasaporte de lujo: DD MMM AA (e.g. 09 NOV 26)
  */
-function formatArgentinaDateTime(isoString?: string | null): string {
+export function formatPassportDate(isoString?: string | null): string {
   if (!isoString) return "";
-  const clean = isoString.replace("Z", "");
-  const [datePart, timePart] = clean.split("T");
-  if (!datePart) return isoString;
-  const [year, month, day] = datePart.split("-");
-  if (!year || !month || !day) return isoString;
-  const time = timePart ? ` · ${timePart.slice(0, 5)} hs` : "";
-  return `${day}/${month}/${year}${time}`;
+  const ar = getArgentinaDateTimeParts(isoString);
+  if (!ar) return "";
+  const mIndex = parseInt(ar.month, 10) - 1;
+  const monthStr = SPANISH_MONTHS[mIndex] || ar.month;
+  const shortYear = ar.year.slice(-2);
+  return `${ar.day} ${monthStr} ${shortYear}`;
+}
+
+/**
+ * Formato editorial para historial: DD/MM/AAAA · HH:mm hs (en America/Argentina/Buenos_Aires)
+ */
+export function formatArgentinaDateTime(isoString?: string | null): string {
+  if (!isoString) return "";
+  const ar = getArgentinaDateTimeParts(isoString);
+  if (!ar) return isoString;
+  const time = ar.hour && ar.minute ? ` · ${ar.hour}:${ar.minute} hs` : "";
+  return `${ar.day}/${ar.month}/${ar.year}${time}`;
 }
 
 /**
