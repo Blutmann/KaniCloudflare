@@ -363,7 +363,11 @@ html[data-theme] body[data-lg-admin="true"] .v2-payments-page {
 
 html[data-theme] body[data-lg-admin="true"] .v2-cash-summary-card {
   margin: 0 !important;
-  padding: 4px 12px !important;
+  padding: 6px 12px !important;
+}
+
+html[data-theme] body[data-lg-admin="true"] .v2-cash-summary-card:has(.v2-cash-summary-breakdown.is-open) {
+  padding: 8px 12px 14px !important;
 }
 
 html[data-theme] body[data-lg-admin="true"] .v2-cash-summary-toggle {

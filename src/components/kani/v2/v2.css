@@ -1063,6 +1063,9 @@ html[data-theme="dark"] .v2-incomplete-payway,
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.v2-cash-metric.mercadopago {
+  grid-column: 1 / -1;
+}
 .v2-cash-metric strong {
   font-size: 12px;
   font-weight: 700;

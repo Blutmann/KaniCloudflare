@@ -771,13 +771,13 @@ export function V2Payments() {
               <span>Payway</span>
               <strong>{money(paywayTotal)}</strong>
             </div>
-            <div className="v2-cash-metric mercadopago">
-              <span>Mercado Pago</span>
-              <strong>{money(mercadoPagoTotal)}</strong>
-            </div>
             <div className="v2-cash-metric talo">
               <span>Talo</span>
               <strong>{money(taloTotal)}</strong>
+            </div>
+            <div className="v2-cash-metric mercadopago">
+              <span>Mercado Pago</span>
+              <strong>{money(mercadoPagoTotal)}</strong>
             </div>
           </div>
         </div>
