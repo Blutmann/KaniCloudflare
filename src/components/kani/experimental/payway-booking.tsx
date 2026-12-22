@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, CheckCircle2, CircleAlert, Clock, HelpCircle, Instagram, Loader2, MapPin, X } from 'lucide-react';
+import { Check, CheckCircle2, CircleAlert, Clock, Copy, HelpCircle, Instagram, Loader2, MapPin, X } from 'lucide-react';
 import { Booking, getBenefitErrorCode, mapBenefitErrorMessage, type BookingPaymentDraft } from '@/components/kani/booking';
 import { clearBookingDraft } from '@/lib/kani-booking-draft';
 import { validateBenefitCodeQuoteFn } from '@/lib/kani-benefit-codes.functions';
@@ -8,9 +8,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { preparePaywayCheckoutFn, payPaywayDepositFn, checkPaywayPaymentStatusFn, releaseUnpaidBookingHoldFn } from '@/lib/kani-payway.functions';
+import { checkTaloPaymentStatusFn, prepareTaloCheckoutFn } from '@/lib/kani-talo.functions';
+import type { TaloPrepareResult } from '@/lib/kani-talo';
 import { createBookingOrderFn, getAppointmentPaymentStatusFn } from '@/lib/kani-mercadopago.functions';
 import { createRealAppointment, appointmentErrorMessage } from '@/lib/kani-appointments';
-import { resolveBookingPaymentGateway } from '@/lib/kani-payment-routing';
+import { resolveBookingPaymentGateway, supportsTaloTransfer } from '@/lib/kani-payment-routing';
 import { PaywayTokenizationError, tokenizePaywayForm } from '@/lib/kani-payway.browser';
 import { describePaywayRejectionReason, formatUserErrorWithCode, PAYWAY_MESSAGES, type PaywayCheckout, type PaywayDraft, type PaywayResult } from '@/lib/kani-payway';
 import { isAvailabilityConflictError, SlotUnavailableConflictError } from '@/lib/kani-booking-slots';
@@ -284,6 +286,12 @@ export function PaywayBooking({
   const [open, setOpen] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const [checkout, setCheckout] = useState<PaywayCheckout | null>(null);
+  const [selectedMethod, setSelectedMethod] = useState<'PAYWAY' | 'TALO'>('PAYWAY');
+  const [taloCheckout, setTaloCheckout] = useState<Extract<TaloPrepareResult, { ready: true }> | null>(null);
+  const [taloPreparing, setTaloPreparing] = useState(false);
+  const [taloError, setTaloError] = useState<string | null>(null);
+  const [taloChecking, setTaloChecking] = useState(false);
+  const [taloCopiedField, setTaloCopiedField] = useState<'alias' | 'cvu' | null>(null);
   const [result, setResult] = useState<PaywayResult | null>(null);
   const [confirmed, setConfirmed] = useState<ConfirmedPaywayBooking | null>(() => readConfirmedBooking());
   const [configuredServices, setConfiguredServices] = useState<ConfiguredService[]>(() => services.map(s => ({ ...s })));
@@ -799,7 +807,159 @@ export function PaywayBooking({
     setTouched({});
     setSubmitAttempted(false);
     setShowCvvHelp(false);
+    setSelectedMethod('PAYWAY');
+    setTaloCheckout(null);
+    setTaloPreparing(false);
+    setTaloError(null);
+    setTaloChecking(false);
+    setTaloCopiedField(null);
   }
+
+  function applyTaloConfirmed(res: {
+    appointmentId: string;
+    attemptId: string;
+    requestNumber?: number;
+    depositArs: number;
+  }) {
+    const activeDraft = draftRef.current;
+    const confirmedBooking: ConfirmedPaywayBooking = {
+      appointmentId: res.appointmentId,
+      attemptId: res.attemptId,
+      requestNumber: res.requestNumber,
+      serviceName: activeDraft?.serviceName ?? 'Corte',
+      barber: activeDraft?.barber ?? 'Lautaro',
+      date: activeDraft?.date ?? '',
+      time: activeDraft?.time ?? '',
+      clientName: activeDraft?.name?.trim() ?? '',
+      depositArs: res.depositArs,
+      servicePriceArs: resolveServicePrice(activeDraft?.serviceName ?? 'Corte', configuredServices),
+      benefitType: activeDraft?.benefitQuote?.type ?? null,
+      benefitCode: activeDraft?.benefitCode ?? null,
+      originalPriceArs: activeDraft?.benefitQuote?.originalPriceArs ?? null,
+      discountAmountArs: activeDraft?.benefitQuote?.discountAmountArs ?? null,
+      finalPriceArs: activeDraft?.benefitQuote?.finalPriceArs ?? null,
+      onlineDepositArs: activeDraft?.benefitQuote?.onlineDepositArs ?? null,
+      inPersonBalanceArs: activeDraft?.benefitQuote?.inPersonBalanceArs ?? null,
+    };
+    paidAppointmentsRef.current.add(res.appointmentId);
+    persistConfirmedBooking(confirmedBooking);
+    setSmartPhase('idle');
+    setSmartError(null);
+    setConfirmed(confirmedBooking);
+    notifyVerifiedConfirmationSound(confirmedBooking.appointmentId);
+    setOpen(false);
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+  }
+
+  async function handleSelectTaloMethod() {
+    const activeDraft = draftRef.current;
+    if (!activeDraft || !checkout) return;
+    setSelectedMethod('TALO');
+    setTaloError(null);
+    if (taloCheckout && taloCheckout.appointmentId === checkout.appointmentId) {
+      return;
+    }
+    setTaloPreparing(true);
+    try {
+      const res = await prepareTaloCheckoutFn({
+        data: {
+          barber: activeDraft.barber,
+          serviceName: activeDraft.serviceName,
+          date: activeDraft.date,
+          time: activeDraft.time,
+          name: activeDraft.name,
+          phone: activeDraft.phone,
+          email: activeDraft.email,
+          notes: activeDraft.notes ?? '',
+          existingAppointmentId: checkout.appointmentId,
+        },
+      });
+      if (res.ready) {
+        setTaloCheckout(res);
+        setTaloError(null);
+      } else {
+        setTaloError(res.message || 'No pudimos generar el CVU/Alias. Intentá nuevamente o pagá con tarjeta.');
+      }
+    } catch {
+      setTaloError('No pudimos conectar con Talo. Intentá nuevamente o pagá con tarjeta.');
+    } finally {
+      setTaloPreparing(false);
+    }
+  }
+
+  async function handleVerifyTaloNow() {
+    if (!taloCheckout || taloChecking) return;
+    setTaloChecking(true);
+    setTaloError(null);
+    try {
+      const statusRes = await checkTaloPaymentStatusFn({
+        data: {
+          attemptId: taloCheckout.attemptId,
+          appointmentId: taloCheckout.appointmentId,
+        },
+      });
+      if (statusRes.state === 'confirmed') {
+        applyTaloConfirmed(statusRes);
+      } else if (statusRes.state === 'expired') {
+        setTaloError(statusRes.message);
+      } else if (statusRes.state === 'error') {
+        setTaloError(statusRes.message);
+      } else if (statusRes.message) {
+        setTaloError(statusRes.message);
+      }
+    } catch {
+      setTaloError('No pudimos verificar la transferencia en este momento. Reintentá en unos segundos.');
+    } finally {
+      setTaloChecking(false);
+    }
+  }
+
+  function handleCopyTaloField(field: 'alias' | 'cvu', value: string) {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(value);
+      setTaloCopiedField(field);
+      window.setTimeout(() => {
+        setTaloCopiedField(prev => (prev === field ? null : prev));
+      }, 2000);
+    }
+  }
+
+  useEffect(() => {
+    if (!open || selectedMethod !== 'TALO' || !taloCheckout || confirmed || holdRemainingSec === 0) {
+      return;
+    }
+    let active = true;
+    const intervalId = window.setInterval(async () => {
+      if (!active) return;
+      try {
+        const statusRes = await checkTaloPaymentStatusFn({
+          data: {
+            attemptId: taloCheckout.attemptId,
+            appointmentId: taloCheckout.appointmentId,
+          },
+        });
+        if (!active) return;
+        if (statusRes.state === 'confirmed') {
+          window.clearInterval(intervalId);
+          applyTaloConfirmed(statusRes);
+        } else if (statusRes.state === 'expired') {
+          window.clearInterval(intervalId);
+          setTaloError(statusRes.message);
+        } else if (statusRes.state === 'pending' && statusRes.message) {
+          setTaloError(statusRes.message);
+        }
+      } catch {
+        // Non-fatal background poll
+      }
+    }, 4000);
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, [open, selectedMethod, taloCheckout, confirmed, holdRemainingSec]);
 
   function renderFeedback(status: 'idle' | 'valid' | 'invalid') {
     if (status === 'idle') return null;
@@ -1985,7 +2145,9 @@ export function PaywayBooking({
         >
           {!isSmartStatusView && (
           <div className="payway-checkout-header">
-            <DialogTitle className="payway-checkout-title">Pagá la seña con Payway</DialogTitle>
+            <DialogTitle className="payway-checkout-title">
+              {selectedMethod === 'TALO' ? 'Pagá la seña por transferencia' : 'Pagá la seña con Payway'}
+            </DialogTitle>
             <DialogClose
               className="payway-modal-close"
               aria-label="Cerrar"
@@ -1999,6 +2161,37 @@ export function PaywayBooking({
                 : 'Pago seguro de seña · Kani Barber Studio'}
             </DialogDescription>
           </div>
+          )}
+          {!isSmartStatusView && checkout && !terminal && supportsTaloTransfer(draftRef.current?.barber) && (
+            <div className="grid grid-cols-2 gap-2 px-1 mb-3" role="tablist" aria-label="Elegí cómo pagar la seña">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={selectedMethod === 'PAYWAY'}
+                disabled={Boolean(taloCheckout)}
+                onClick={() => setSelectedMethod('PAYWAY')}
+                className={`rounded-xl border px-3 py-2 text-xs font-medium transition-colors ${
+                  selectedMethod === 'PAYWAY'
+                    ? 'border-foreground bg-foreground text-background'
+                    : 'border-border/70 bg-background/60 text-foreground hover:bg-background/90 disabled:opacity-50'
+                }`}
+              >
+                Tarjeta (Payway)
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={selectedMethod === 'TALO'}
+                onClick={() => void handleSelectTaloMethod()}
+                className={`rounded-xl border px-3 py-2 text-xs font-medium transition-colors ${
+                  selectedMethod === 'TALO'
+                    ? 'border-foreground bg-foreground text-background'
+                    : 'border-border/70 bg-background/60 text-foreground hover:bg-background/90'
+                }`}
+              >
+                Transferencia (Talo)
+              </button>
+            </div>
           )}
           {isSmartStatusView && (
             <>
@@ -2031,7 +2224,92 @@ export function PaywayBooking({
               {result.state === 'approved' ? result.message : formatUserErrorWithCode(result.message, result.errorCode)}
             </p>
           )}
-          {checkout && !terminal && (
+          {!isSmartStatusView && checkout && !terminal && selectedMethod === 'TALO' && (
+            <div className="payway-checkout-body space-y-3">
+              {holdRemainingSec !== null && holdRemainingSec > 0 && (
+                <div
+                  role="status"
+                  aria-live="off"
+                  className="payway-hold-countdown flex items-center gap-2 rounded-xl border border-border/70 bg-background/60 px-3 py-1.5 text-xs text-muted-foreground"
+                >
+                  <Clock size={14} className="shrink-0" aria-hidden="true" />
+                  <span>
+                    Tu horario queda reservado por{' '}
+                    <strong className="tabular-nums text-foreground">{formatHoldCountdown(holdRemainingSec)}</strong>
+                  </span>
+                </div>
+              )}
+              {taloPreparing && (
+                <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
+                  <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                  <span>Generando CVU y Alias para tu transferencia…</span>
+                </div>
+              )}
+              {taloError && (
+                <p role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-foreground">
+                  {taloError}
+                </p>
+              )}
+              {!taloPreparing && taloCheckout && (
+                <div className="space-y-3 rounded-xl border border-border/70 bg-background/60 p-3.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Monto exacto a transferir</span>
+                    <strong className="text-base tabular-nums text-foreground">{money(taloCheckout.amountArs)}</strong>
+                  </div>
+                  {taloCheckout.environment === 'sandbox' && (
+                    <span className="inline-block rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                      Modo Sandbox Talo (prueba sin dinero real)
+                    </span>
+                  )}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-background/80 px-2.5 py-2">
+                      <div className="min-w-0">
+                        <p className="text-[11px] text-muted-foreground">Alias</p>
+                        <p className="truncate font-mono text-xs font-medium text-foreground">{taloCheckout.alias}</p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleCopyTaloField('alias', taloCheckout.alias)}
+                      >
+                        <Copy size={12} className="mr-1" aria-hidden="true" />
+                        {taloCopiedField === 'alias' ? 'Copiado' : 'Copiar'}
+                      </Button>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-background/80 px-2.5 py-2">
+                      <div className="min-w-0">
+                        <p className="text-[11px] text-muted-foreground">CVU</p>
+                        <p className="truncate font-mono text-xs font-medium text-foreground">{taloCheckout.cvu}</p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleCopyTaloField('cvu', taloCheckout.cvu)}
+                      >
+                        <Copy size={12} className="mr-1" aria-hidden="true" />
+                        {taloCopiedField === 'cvu' ? 'Copiado' : 'Copiar'}
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                    <Loader2 size={12} className="animate-spin shrink-0" aria-hidden="true" />
+                    <span>Esperando acreditación automática de tu transferencia…</span>
+                  </div>
+                  <Button
+                    type="button"
+                    className="w-full"
+                    disabled={taloChecking}
+                    onClick={() => void handleVerifyTaloNow()}
+                  >
+                    {taloChecking ? 'Verificando…' : 'Ya transferí, verificar ahora'}
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+          {checkout && !terminal && selectedMethod === 'PAYWAY' && (
             <form
               onSubmit={pay}
               autoComplete="on"

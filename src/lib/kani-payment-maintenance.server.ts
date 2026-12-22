@@ -148,6 +148,38 @@ export async function reconcilePendingPayments() {
     /* Payway maintenance continues silently to expiration RPC */
   }
 
+  // Talo reconciliation for pending transfer attempts older than 30s
+  try {
+    const { readTaloConfig, verifyAndConfirmTaloPayment } = await import('./kani-talo.server');
+    const taloConfig = readTaloConfig(getRuntimeEnv);
+    if (taloConfig) {
+      const { data: taloAttempts } = await db
+        .from('payment_attempts')
+        .select('id, appointment_id, provider_transaction_id, created_at')
+        .eq('provider', 'TALO')
+        .in('state', ['PROCESSING', 'UNKNOWN'])
+        .lt('created_at', new Date(Date.now() - 30_000).toISOString())
+        .limit(20);
+
+      const cutoff24h = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
+      for (const att of taloAttempts ?? []) {
+        if (att.created_at && att.created_at < cutoff24h) continue;
+        if (!att.provider_transaction_id) continue;
+        try {
+          await verifyAndConfirmTaloPayment({
+            attemptId: att.id,
+            appointmentId: att.appointment_id,
+            taloPaymentId: att.provider_transaction_id,
+          });
+        } catch {
+          /* Non-fatal per-attempt reconciliation */
+        }
+      }
+    }
+  } catch {
+    /* Talo maintenance continues silently to expiration RPC */
+  }
+
   const expired = await db.rpc('expire_unpaid_appointments');
   if (expired.error) throw new Error('PAYMENT_EXPIRATION_FAILED');
 }
