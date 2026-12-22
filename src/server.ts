@@ -162,6 +162,11 @@ export default {
         return await handleMercadoPagoWebhook(request);
       }
 
+      if (url.pathname === "/api/webhook/talo") {
+        const { handleTaloWebhook } = await import("./lib/kani-talo-webhook.server");
+        return await handleTaloWebhook(request);
+      }
+
       if (url.pathname === "/api/webhook/whatsapp") {
         if (request.method === "GET") {
           const { handleWhatsAppWebhookVerification } = await import("./lib/kani-whatsapp");
