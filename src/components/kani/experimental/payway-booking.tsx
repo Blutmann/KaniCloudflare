@@ -880,7 +880,8 @@ export function PaywayBooking({
         setTaloCheckout(res);
         setTaloError(null);
       } else {
-        setTaloError(res.message || 'No pudimos generar el CVU/Alias. Intentá nuevamente o pagá con tarjeta.');
+        const msg = res.message || 'No pudimos generar el CVU/Alias. Intentá nuevamente o pagá con tarjeta.';
+        setTaloError(res.errorCode ? `${msg} (Cód: ${res.errorCode})` : msg);
       }
     } catch {
       setTaloError('No pudimos conectar con Talo. Intentá nuevamente o pagá con tarjeta.');
@@ -2163,14 +2164,14 @@ export function PaywayBooking({
           </div>
           )}
           {!isSmartStatusView && checkout && !terminal && supportsTaloTransfer(draftRef.current?.barber) && (
-            <div className="grid grid-cols-2 gap-2 px-1 mb-3" role="tablist" aria-label="Elegí cómo pagar la seña">
+            <div className="payway-gateway-tabs grid grid-cols-2 gap-1.5 mt-1.5 mb-1" role="tablist" aria-label="Elegí cómo pagar la seña">
               <button
                 type="button"
                 role="tab"
                 aria-selected={selectedMethod === 'PAYWAY'}
                 disabled={Boolean(taloCheckout)}
                 onClick={() => setSelectedMethod('PAYWAY')}
-                className={`rounded-xl border px-3 py-2 text-xs font-medium transition-colors ${
+                className={`rounded-xl border px-2.5 py-1.5 text-[11.5px] font-medium transition-colors ${
                   selectedMethod === 'PAYWAY'
                     ? 'border-foreground bg-foreground text-background'
                     : 'border-border/70 bg-background/60 text-foreground hover:bg-background/90 disabled:opacity-50'
@@ -2183,7 +2184,7 @@ export function PaywayBooking({
                 role="tab"
                 aria-selected={selectedMethod === 'TALO'}
                 onClick={() => void handleSelectTaloMethod()}
-                className={`rounded-xl border px-3 py-2 text-xs font-medium transition-colors ${
+                className={`rounded-xl border px-2.5 py-1.5 text-[11.5px] font-medium transition-colors ${
                   selectedMethod === 'TALO'
                     ? 'border-foreground bg-foreground text-background'
                     : 'border-border/70 bg-background/60 text-foreground hover:bg-background/90'

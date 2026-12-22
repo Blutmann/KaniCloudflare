@@ -736,6 +736,39 @@
     min-height: 44px;
     height: 44px;
   }
+  .payway-checkout:has(.payway-gateway-tabs) .payway-card-form {
+    margin-top: 4px;
+  }
+  .payway-checkout:has(.payway-gateway-tabs) .payway-hold-countdown {
+    margin-bottom: 4px !important;
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+  .payway-checkout:has(.payway-gateway-tabs) .payway-card-form fieldset {
+    gap: 6px;
+  }
+  .payway-checkout:has(.payway-gateway-tabs) .payway-card-form input,
+  .payway-checkout:has(.payway-gateway-tabs) .payway-card-form select {
+    height: 36px;
+    min-height: 36px;
+  }
+  .payway-checkout:has(.payway-gateway-tabs) .payway-funding-option {
+    min-height: 34px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  .payway-checkout:has(.payway-gateway-tabs) .payway-legal-disclaimer {
+    margin: 2px 0 2px !important;
+    font-size: 10px !important;
+    line-height: 1.25 !important;
+  }
+  .payway-checkout:has(.payway-gateway-tabs) .payway-checkout-footer {
+    padding-top: 4px;
+  }
+  .payway-checkout:has(.payway-gateway-tabs) .payway-submit-btn {
+    min-height: 40px;
+    height: 40px;
+  }
 }
 
 @media (max-width: 360px) {

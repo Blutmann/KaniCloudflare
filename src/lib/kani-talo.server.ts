@@ -237,29 +237,69 @@ export async function prepareTaloCheckout(
   try {
     const db = await createPaymentSupabaseClient();
     const attemptId = crypto.randomUUID();
-    const { data: attemptData, error: prepareError } = await db.rpc('prepare_talo_attempt', {
-      p_attempt_id: attemptId,
-      p_barber_name: draft.barber,
-      p_service_name: draft.serviceName,
-      p_booking_date: draft.date,
-      p_start_time: draft.time,
-      p_client_name: draft.name,
-      p_client_phone: draft.phone,
-      p_client_email: draft.email,
-      p_notes: draft.notes ?? null,
-      p_existing_appointment_id: draft.existingAppointmentId ?? null,
-    });
+    const alternateServiceName = (serviceName: string): string | null => {
+      if (serviceName === 'Corte y barba') return 'Corte + barba';
+      if (serviceName === 'Corte + barba') return 'Corte y barba';
+      if (serviceName === 'Corte') return 'Corte de cabello';
+      if (serviceName === 'Corte de cabello') return 'Corte';
+      return null;
+    };
+
+    const callPrepareRpc = (serviceName: string) =>
+      db.rpc('prepare_talo_attempt', {
+        p_attempt_id: attemptId,
+        p_barber_name: draft.barber,
+        p_service_name: serviceName,
+        p_booking_date: draft.date,
+        p_start_time: draft.time,
+        p_client_name: draft.name,
+        p_client_phone: draft.phone,
+        p_client_email: draft.email,
+        p_notes: draft.notes ?? null,
+        p_existing_appointment_id: draft.existingAppointmentId ?? null,
+      });
+
+    let { data: attemptData, error: prepareError } = await callPrepareRpc(draft.serviceName);
+    const altService = alternateServiceName(draft.serviceName);
+    if (
+      altService &&
+      (prepareError?.message?.includes('BARBER_OR_SERVICE_NOT_FOUND') ||
+        prepareError?.message?.includes('CHECKOUT_RESERVATION_CHANGED'))
+    ) {
+      ({ data: attemptData, error: prepareError } = await callPrepareRpc(altService));
+    }
 
     if (prepareError || !attemptData) {
       const msg = prepareError?.message ?? 'PREPARE_TALO_FAILED';
-      const friendly = msg.includes('SLOT_UNAVAILABLE') || msg.includes('OVERLAP')
+      console.error('[Talo] prepare_talo_attempt failed:', {
+        code: prepareError?.code,
+        message: msg,
+        barber: draft.barber,
+        service: draft.serviceName,
+        existingAppointmentId: draft.existingAppointmentId ?? null,
+      });
+      const isSlot = msg.includes('SLOT_UNAVAILABLE') || msg.includes('OVERLAP');
+      const isExpired = msg.includes('APPOINTMENT_NOT_PAYABLE');
+      const isSvc = msg.includes('CHECKOUT_RESERVATION_CHANGED') || msg.includes('BARBER_OR_SERVICE_NOT_FOUND');
+      const friendly = isSlot
         ? 'Ese horario acaba de ser reservado. Elegí otro horario disponible.'
-        : 'No pudimos preparar la orden de transferencia. Intentá nuevamente.';
+        : isExpired
+          ? 'La reserva temporal venció. Volvé a seleccionar el horario e intentá nuevamente.'
+          : isSvc
+            ? 'Los datos del turno o del servicio cambiaron. Volvé a elegir el horario e intentá nuevamente.'
+            : 'No pudimos preparar la orden de transferencia. Intentá nuevamente.';
+      const errorCode = isSlot
+        ? 'TL-PREP-SLOT'
+        : isExpired
+          ? 'TL-PREP-EXP'
+          : isSvc
+            ? 'TL-PREP-SVC'
+            : 'TL-PREP-ERR';
       return {
         ready: false,
         state: 'recoverable',
         message: friendly,
-        errorCode: 'TALO_PREPARE_FAILED',
+        errorCode,
       };
     }
 
