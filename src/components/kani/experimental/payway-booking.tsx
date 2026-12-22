@@ -290,6 +290,7 @@ export function PaywayBooking({
   const [taloCheckout, setTaloCheckout] = useState<Extract<TaloPrepareResult, { ready: true }> | null>(null);
   const [taloPreparing, setTaloPreparing] = useState(false);
   const [taloError, setTaloError] = useState<string | null>(null);
+  const [taloStatusNotice, setTaloStatusNotice] = useState<string | null>(null);
   const [taloChecking, setTaloChecking] = useState(false);
   const [taloCopiedField, setTaloCopiedField] = useState<'alias' | 'cvu' | null>(null);
   const [result, setResult] = useState<PaywayResult | null>(null);
@@ -811,6 +812,7 @@ export function PaywayBooking({
     setTaloCheckout(null);
     setTaloPreparing(false);
     setTaloError(null);
+    setTaloStatusNotice(null);
     setTaloChecking(false);
     setTaloCopiedField(null);
   }
@@ -894,6 +896,7 @@ export function PaywayBooking({
     if (!taloCheckout || taloChecking) return;
     setTaloChecking(true);
     setTaloError(null);
+    setTaloStatusNotice(null);
     try {
       const statusRes = await checkTaloPaymentStatusFn({
         data: {
@@ -909,6 +912,10 @@ export function PaywayBooking({
         setTaloError(statusRes.message);
       } else if (statusRes.message) {
         setTaloError(statusRes.message);
+      } else {
+        setTaloStatusNotice(
+          'Todavía no detectamos la acreditación de tu transferencia. Si ya transferiste, puede demorar unos segundos; seguimos verificando automáticamente.',
+        );
       }
     } catch {
       setTaloError('No pudimos verificar la transferencia en este momento. Reintentá en unos segundos.');
@@ -2298,13 +2305,21 @@ export function PaywayBooking({
                     <Loader2 size={12} className="animate-spin shrink-0" aria-hidden="true" />
                     <span>Esperando acreditación automática de tu transferencia…</span>
                   </div>
+                  {taloStatusNotice && (
+                    <p
+                      role="status"
+                      className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11.5px] leading-snug text-foreground"
+                    >
+                      {taloStatusNotice}
+                    </p>
+                  )}
                   <Button
                     type="button"
-                    className="w-full"
+                    className="payway-talo-verify-btn w-full"
                     disabled={taloChecking}
                     onClick={() => void handleVerifyTaloNow()}
                   >
-                    {taloChecking ? 'Verificando…' : 'Ya transferí, verificar ahora'}
+                    {taloChecking ? 'Verificando transferencia…' : 'Ya transferí, verificar ahora'}
                   </Button>
                 </div>
               )}

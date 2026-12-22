@@ -12232,6 +12232,36 @@ html[data-theme] body.liquid-glass-active .payway-checkout .payway-gateway-tabs 
   line-height: 1.1 !important;
 }
 
+html[data-theme="light"] body.liquid-glass-active .payway-checkout .payway-gateway-tabs button[aria-selected="true"] {
+  background: linear-gradient(180deg, rgba(28, 25, 23, 0.94), rgba(41, 37, 36, 0.98)) !important;
+  color: #fafaf9 !important;
+  -webkit-text-fill-color: #fafaf9 !important;
+  border-color: rgba(28, 25, 23, 0.95) !important;
+  box-shadow: 0 4px 12px rgba(28, 25, 23, 0.16) !important;
+}
+
+html[data-theme="dark"] body.liquid-glass-active .payway-checkout .payway-gateway-tabs button[aria-selected="true"] {
+  background: linear-gradient(180deg, rgba(245, 236, 218, 0.96), rgba(226, 211, 182, 0.92)) !important;
+  color: #1c1917 !important;
+  -webkit-text-fill-color: #1c1917 !important;
+  border-color: rgba(245, 236, 218, 0.95) !important;
+}
+
+html[data-theme] body.liquid-glass-active .payway-checkout .payway-talo-verify-btn {
+  min-height: 44px !important;
+  height: 44px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  line-height: 1.1 !important;
+}
+
+html[data-theme] body.liquid-glass-active .payway-checkout .payway-cvv-dni-row .payway-cvv-col .payway-field-label-text {
+  white-space: nowrap !important;
+}
+
 html[data-theme] body.liquid-glass-active .payway-checkout:has(.payway-gateway-tabs) .payway-card-form {
   margin-top: 0 !important;
 }
