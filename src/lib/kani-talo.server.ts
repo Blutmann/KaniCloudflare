@@ -81,7 +81,8 @@ export async function getTaloAccessToken(
   });
 
   if (!response.ok) {
-    throw new Error(`TALO_AUTH_FAILED_${response.status}`);
+    const errBody = await response.text().catch(() => '');
+    throw new Error(`TALO_AUTH_FAILED_${response.status}${errBody ? `:${errBody.slice(0, 120)}` : ''}`);
   }
 
   const payload = (await response.json()) as { data?: { token?: string }; token?: string };
@@ -116,7 +117,6 @@ export async function createTaloPaymentOrder(
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      user_id: config.userId,
       price: {
         amount: input.amountArs,
         currency: 'ARS',
@@ -135,7 +135,8 @@ export async function createTaloPaymentOrder(
   });
 
   if (!response.ok) {
-    throw new Error(`TALO_CREATE_PAYMENT_FAILED_${response.status}`);
+    const errBody = await response.text().catch(() => '');
+    throw new Error(`TALO_CREATE_PAYMENT_FAILED_${response.status}${errBody ? `:${errBody.slice(0, 120)}` : ''}`);
   }
 
   const payload = (await response.json()) as { data?: TaloPaymentApiResponse } & Partial<TaloPaymentApiResponse>;
@@ -390,12 +391,14 @@ export async function prepareTaloCheckout(
       environment: config.environment,
     };
   } catch (err) {
-    console.error('[Talo] Error preparing checkout:', err);
+    const rawMsg = err instanceof Error ? err.message : String(err ?? '');
+    console.error('[Talo] Error preparing checkout:', rawMsg);
+    const diagCode = rawMsg.startsWith('TALO_') ? rawMsg.slice(0, 80) : 'TALO_NETWORK_ERROR';
     return {
       ready: false,
       state: 'recoverable',
       message: 'No pudimos conectar con Talo en este momento. Podés reintentar o usar tarjeta con Payway.',
-      errorCode: 'TALO_NETWORK_ERROR',
+      errorCode: diagCode,
     };
   }
 }

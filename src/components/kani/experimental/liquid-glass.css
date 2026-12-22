@@ -12156,6 +12156,30 @@ html[data-theme] body.liquid-glass-active .payway-checkout:has(.payway-card-form
   html[data-theme] body.liquid-glass-active .payway-checkout .payway-funding-option {
     min-height: 36px !important;
     height: 36px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    line-height: 1.1 !important;
+  }
+
+  html[data-theme] body.liquid-glass-active .payway-checkout .payway-gateway-tabs button {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    min-height: 34px !important;
+    height: 34px !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    line-height: 1.1 !important;
+  }
+
+  html[data-theme] body.liquid-glass-active .payway-checkout .payway-card-form input,
+  html[data-theme] body.liquid-glass-active .payway-checkout .payway-card-form select {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    line-height: normal !important;
   }
 
   html[data-theme] body.liquid-glass-active .payway-checkout .payway-legal-disclaimer {
@@ -12171,6 +12195,12 @@ html[data-theme] body.liquid-glass-active .payway-checkout:has(.payway-card-form
   html[data-theme] body.liquid-glass-active .payway-checkout .payway-submit-btn {
     min-height: 44px !important;
     height: 44px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    line-height: 1.1 !important;
   }
 }
 
