@@ -134,6 +134,7 @@ export function AdminV2FilterField({
 export function AdminV2SectionToolbar({
   dateLabel,
   dateAccessory,
+  middleContent,
   actionLabel,
   onAction,
   actionAriaLabel,
@@ -141,6 +142,7 @@ export function AdminV2SectionToolbar({
 }: {
   dateLabel: string;
   dateAccessory?: ReactNode;
+  middleContent?: ReactNode;
   actionLabel: string;
   onAction: () => void;
   actionAriaLabel?: string;
@@ -158,6 +160,7 @@ export function AdminV2SectionToolbar({
       ) : (
         <h2 className="v2-toolbar-date">{dateLabel}</h2>
       )}
+      {middleContent}
       <button
         type="button"
         className="v2-primary v2-toolbar-action v2-add-manual-btn"

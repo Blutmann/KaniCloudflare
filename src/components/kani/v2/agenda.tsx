@@ -1,9 +1,9 @@
 import { isStaffOperator } from "@/lib/kani-permissions";
 import { formatPhoneDisplay, formatPhoneWithCountryAndWhatsApp, getWhatsAppDirectSendUrl } from "@/lib/kani-phone";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
-import { AlertCircle, ArrowLeft, ArrowRight, ArrowUpDown, CalendarDays, Check, ChevronDown, Clock3, Copy, Info, Loader2, Mail, Pencil, Plus, X } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, ArrowUpDown, CalendarDays, Check, ChevronDown, Clock3, Copy, Info, Loader2, Mail, Pencil, Plus, Search, X } from "lucide-react";
 import { useAdminStaff } from "@/lib/kani-admin-context";
 import {
   businessDateToday,
@@ -641,6 +641,7 @@ export function V2Appointments({
     () => initialQuery.appointmentId,
   );
   const [highlightNonce, setHighlightNonce] = useState(0);
+  const [quickSearch, setQuickSearch] = useState("");
   const lastScrolledHighlightNonceRef = useRef(-1);
   const [action, setAction] = useState<{
     appointment: RealAppointment;
@@ -856,6 +857,53 @@ export function V2Appointments({
   const rows = sortV2AgendaAppointments(filteredRows, period);
   const availableMonths = getTurnosAvailableMonths(today);
   const availableYears = getTurnosAvailableYears(today);
+
+  const quickSearchTrimmed = quickSearch.trim();
+  const quickSearchResults = useMemo(() => {
+    const q = quickSearchTrimmed.toLowerCase();
+    if (q.length < 2) return [];
+    const digits = q.replace(/\D/g, "");
+    const numQuery = q.replace(/#/g, "");
+    const scoped = scopeV2(
+      data.appointments,
+      staff.profile.role,
+      staff.profile.barber_id,
+    );
+    return scoped
+      .filter((apt) => {
+        if (!canViewIncomplete && isIncompleteCheckoutAppointment(apt)) return false;
+        const nameMatch = (apt.name || "").toLowerCase().includes(q);
+        const phoneMatch =
+          digits.length >= 2 && (apt.phone || "").replace(/\D/g, "").includes(digits);
+        const numMatch =
+          numQuery.length > 0 && String(apt.requestNumber || "").includes(numQuery);
+        return nameMatch || phoneMatch || numMatch;
+      })
+      .sort((a, b) => {
+        const aFuture = a.date >= today;
+        const bFuture = b.date >= today;
+        if (aFuture !== bFuture) return aFuture ? -1 : 1;
+        const dateCmp = aFuture
+          ? a.date.localeCompare(b.date)
+          : b.date.localeCompare(a.date);
+        if (dateCmp !== 0) return dateCmp;
+        return (a.time || "").localeCompare(b.time || "");
+      })
+      .slice(0, 8);
+  }, [quickSearchTrimmed, data.appointments, staff.profile.role, staff.profile.barber_id, canViewIncomplete, today]);
+
+  function handleSelectQuickSearchAppointment(item: RealAppointment) {
+    setPeriod("DATE");
+    setDate(item.date);
+    setCustomPeriodLabel(null);
+    setStatus("ALL");
+    if (isStaffOperator(staff.profile.role) && data.barberId !== "ALL" && item.barberId !== data.barberId) {
+      data.setBarberId("ALL");
+    }
+    setHighlightedAppointmentId(item.id);
+    setHighlightNonce((n) => n + 1);
+    setQuickSearch("");
+  }
 
   function clearHighlight() {
     setHighlightedAppointmentId(null);
@@ -1727,6 +1775,66 @@ export function V2Appointments({
       </Dialog>
       <AdminV2SectionToolbar
         dateLabel={headerLabel}
+        middleContent={
+          <div className="quick-search-wrap hidden md:flex">
+            <div className="quick-search-input-box">
+              <Search size={14} className="quick-search-icon" aria-hidden="true" />
+              <input
+                type="text"
+                className="quick-search-input"
+                value={quickSearch}
+                onChange={(e) => setQuickSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setQuickSearch("");
+                }}
+                placeholder="Buscar por nombre, celular o #…"
+                aria-label="Buscar turno por nombre, celular o número"
+              />
+              {quickSearch.length > 0 && (
+                <button
+                  type="button"
+                  className="quick-search-clear"
+                  aria-label="Limpiar búsqueda"
+                  onClick={() => setQuickSearch("")}
+                >
+                  <X size={13} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            {quickSearchTrimmed.length >= 2 && (
+              <div
+                className="quick-search-dropdown"
+                role="listbox"
+                aria-label="Turnos encontrados"
+              >
+                {quickSearchResults.length === 0 ? (
+                  <div className="quick-search-empty">
+                    No se encontraron turnos para &quot;{quickSearchTrimmed}&quot;.
+                  </div>
+                ) : (
+                  quickSearchResults.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="option"
+                      aria-selected={highlightedAppointmentId === item.id}
+                      className="quick-search-item"
+                      onClick={() => handleSelectQuickSearchAppointment(item)}
+                    >
+                      <span className="item-main">
+                        <strong>{item.name}</strong>
+                        {item.phone ? <small>{item.phone}</small> : null}
+                      </span>
+                      <span className="item-meta">
+                        {`${formatRescheduleShortDate(item.date)} · ${item.time} hs · ${item.barber}`}
+                      </span>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+        }
         actionLabel="+ Agregar turno"
         onAction={() => setManualDialog({ open: true, mode: "CREATE", appointment: null })}
       />
