@@ -43,7 +43,7 @@ const runtime = globalThis as typeof globalThis & { __env__?: Record<string, str
 function makeWebhookRequest(bodyId = orderId, type = "order") {
   const ts = String(Math.floor(Date.now() / 1000));
   const signature = createHmac("sha256", "dynamic-test-secret")
-    .update(`id:${bodyId};request-id:req-dyn;ts:${ts};`)
+    .update(`id:${bodyId.toLowerCase()};request-id:req-dyn;ts:${ts};`)
     .digest("hex");
   return new Request(`https://www.kanibarber.com/api/webhook/mercadopago?data.id=${bodyId}`, {
     method: "POST",
