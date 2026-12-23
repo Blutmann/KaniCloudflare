@@ -9646,3 +9646,173 @@ html[data-theme="dark"] .v2-day-conflict-time,
 .v2-day-confirm-footer > button.v2-destructive:hover:not(:disabled) {
   background: #b91c1c !important;
 }
+
+/* Desktop-only quick appointment search (>= 768px) */
+.quick-search-wrap {
+  --accent-color: var(--gold, #a96e72);
+  position: relative;
+  flex: 1 1 240px;
+  min-width: 180px;
+  margin-bottom: 0;
+}
+
+@media (max-width: 767px) {
+  .quick-search-wrap {
+    display: none !important;
+  }
+}
+
+.quick-search-input-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.quick-search-icon {
+  position: absolute;
+  left: 12px;
+  color: var(--muted-foreground);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.v2-shell .quick-search-input {
+  width: 100%;
+  height: 42px;
+  padding: 0 36px 0 38px;
+  font-size: 13.5px;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--accent-color, #a96e72) 22%, transparent);
+  background: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 6px 18px rgba(35, 28, 30, 0.05);
+  color: var(--foreground);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.v2-shell .quick-search-input::placeholder {
+  color: var(--muted-foreground);
+}
+
+.v2-shell .quick-search-input:focus,
+.v2-shell .quick-search-input:focus-visible {
+  outline: none;
+  background: rgba(255, 255, 255, 0.74);
+  border-color: color-mix(in srgb, var(--accent-color, #a96e72) 55%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 0 0 3px color-mix(in srgb, var(--accent-color, #a96e72) 14%, transparent);
+}
+
+html[data-theme="dark"] .v2-shell .quick-search-input {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 6px 18px rgba(0, 0, 0, 0.24);
+}
+
+html[data-theme="dark"] .v2-shell .quick-search-input:focus,
+html[data-theme="dark"] .v2-shell .quick-search-input:focus-visible {
+  outline: none;
+  background: rgba(255, 255, 255, 0.1);
+  border-color: color-mix(in srgb, var(--accent-color, #a96e72) 55%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 0 0 3px color-mix(in srgb, var(--accent-color, #a96e72) 14%, transparent);
+}
+
+.quick-search-clear {
+  position: absolute;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  border: none;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.quick-search-clear:hover {
+  color: var(--foreground);
+}
+
+.quick-search-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 70;
+  border-radius: 14px;
+  max-height: 300px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  background: rgba(255, 252, 250, 0.98);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.16);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+html[data-theme="dark"] .quick-search-dropdown {
+  background: rgba(28, 24, 26, 0.98);
+}
+
+.quick-search-empty {
+  padding: 12px 14px;
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+
+.quick-search-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 14px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--foreground);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.quick-search-item:last-child {
+  border-bottom: none;
+}
+
+.quick-search-item:hover,
+.quick-search-item:focus-visible {
+  outline: none;
+  background: color-mix(in srgb, var(--accent-color, #a96e72) 8%, transparent);
+}
+
+.quick-search-item .item-main {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.quick-search-item .item-main strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quick-search-item .item-main small {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.quick-search-item .item-meta {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
