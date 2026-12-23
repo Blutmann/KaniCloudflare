@@ -35,7 +35,7 @@ afterEach(() => { delete runtime.__env__; vi.unstubAllGlobals(); });
 
 function webhook(bodyId = orderId, signatureId = orderId, type = "order") {
   const ts = String(Math.floor(Date.now() / 1000));
-  const signature = createHmac("sha256", "fake-audit-secret").update(`id:${signatureId};request-id:req-audit;ts:${ts};`).digest("hex");
+  const signature = createHmac("sha256", "fake-audit-secret").update(`id:${signatureId.toLowerCase()};request-id:req-audit;ts:${ts};`).digest("hex");
   return new Request(`https://preview.test/api/webhook/mercadopago?data.id=${orderId}`, {
     method: "POST", headers: { "content-type": "application/json", "x-request-id": "req-audit", "x-signature": `ts=${ts},v1=${signature}` },
     body: JSON.stringify({ type, data: { id: bodyId } }),
@@ -414,5 +414,146 @@ describe("Email flow policy: Eliminate 'Abona la sena' email and preserve confir
     await verifyAndConfirmAppointmentPayment({ appointmentId, orderId });
     await handleGetAppointmentPaymentStatus({ appointmentId, orderId });
     expect(mocks.notify).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Late payment recovery on /pago/exito (PAYMENT_EXPIRED / HOLD_ABANDONED)", () => {
+  function mockCancelledAppointment(cancellationReason: string) {
+    mocks.from.mockImplementation((table: string) => ({
+      select: () => ({
+        eq: () => ({
+          single: async () => ({ data: { order_id: orderId, expected_amount_ars: 5000 }, error: null }),
+          maybeSingle: async () => ({
+            data: table === "appointments"
+              ? { id: appointmentId, status: "CANCELLED", cancellation_reason: cancellationReason }
+              : { name: "Fixture" },
+            error: null,
+          }),
+        }),
+      }),
+    }));
+  }
+
+  it("recovers a PAYMENT_EXPIRED appointment when MP confirms the order is accredited", async () => {
+    mockCancelledAppointment("PAYMENT_EXPIRED");
+    const res = await handleGetAppointmentPaymentStatus({ appointmentId, orderId });
+    expect(res.success).toBe(true);
+    expect(res.isConfirmed).toBe(true);
+    expect(res.appointmentStatus).toBe("CONFIRMED");
+    expect(mocks.rpc).toHaveBeenCalledWith("confirm_appointment_from_payment", {
+      p_appointment_id: appointmentId,
+      p_order_id: orderId,
+      p_paid_amount: 5000,
+    });
+    expect(mocks.notify).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports slot collision clearly when a late payment hits an already taken slot", async () => {
+    mockCancelledAppointment("PAYMENT_EXPIRED");
+    mocks.rpc.mockResolvedValueOnce({
+      data: [{ result_code: "SLOT_COLLISION_LATE_PAYMENT", appointment_status: "CANCELLED" }],
+      error: null,
+    });
+    const res = await handleGetAppointmentPaymentStatus({ appointmentId, orderId });
+    expect(res.success).toBe(true);
+    expect(res.isConfirmed).toBe(false);
+    expect(res.appointmentStatus).toBe("CANCELLED");
+    expect(res.message).toMatch(/horario ya fue ocupado/i);
+    expect(mocks.notify).not.toHaveBeenCalled();
+  });
+
+  it("does not attempt recovery for non-expiration cancellations", async () => {
+    mockCancelledAppointment("CANCELLED_BY_CLIENT");
+    const res = await handleGetAppointmentPaymentStatus({ appointmentId, orderId });
+    expect(res.success).toBe(true);
+    expect(res.isConfirmed).toBe(false);
+    expect(res.appointmentStatus).toBe("CANCELLED");
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("2026-12-23 incident regressions: payer surcharge & lowercase webhook manifest", () => {
+  it("approves an order when payer paid extra fee/tax ($5030.00 paid for $5000.00 order)", () => {
+    const orderWithFee = {
+      id: "ORD01MAHE4SY7MCS6X5ASJ525N32W",
+      type: "online",
+      external_reference: "5b7709a0-0808-4c47-999e-c1699a25d912",
+      status: "processed",
+      status_detail: "accredited",
+      currency: "ARS",
+      total_amount: "5000.00",
+      total_paid_amount: "5030.00",
+      transactions: {
+        payments: [
+          {
+            id: "PAY01MAHE54V63186JQZFQ9G4AYD7",
+            amount: "5000",
+            paid_amount: "5030",
+            reference_id: "197023338670",
+            status: "processed",
+            status_detail: "accredited",
+          },
+        ],
+      },
+    };
+    expect(isOrderFullyApproved(orderWithFee, 5000)).toBe(true);
+  });
+
+  it("still rejects underpaid orders even when total_amount matches expected", () => {
+    const underpaid = {
+      ...approved(),
+      total_amount: "5000.00",
+      total_paid_amount: "4999.00",
+      transactions: {
+        payments: [
+          {
+            id: "PAY01",
+            status: "processed",
+            status_detail: "accredited",
+            paid_amount: "4999.00",
+            refunded_amount: "0.00",
+          },
+        ],
+      },
+    };
+    expect(isOrderFullyApproved(underpaid, 5000)).toBe(false);
+  });
+
+  it("still rejects when total_paid_amount disagrees with summed accredited payments", () => {
+    const mismatched = {
+      ...approved(),
+      total_amount: "5000.00",
+      total_paid_amount: "5030.00",
+      transactions: {
+        payments: [
+          {
+            id: "PAY01",
+            status: "processed",
+            status_detail: "accredited",
+            paid_amount: "5000.00",
+            refunded_amount: "0.00",
+          },
+        ],
+      },
+    };
+    expect(isOrderFullyApproved(mismatched, 5000)).toBe(false);
+  });
+
+  it("verifies Mercado Pago webhook signature when alphanumeric data.id is lowercased in manifest", () => {
+    const ts = String(Math.floor(Date.now() / 1000));
+    const upperId = "ORD01MAHE4SY7MCS6X5ASJ525N32W";
+    const v1 = createHmac("sha256", "secret-123")
+      .update(`id:${upperId.toLowerCase()};request-id:req-1;ts:${ts};`)
+      .digest("hex");
+    expect(
+      verifyMercadoPagoWebhookSignature({
+        dataId: upperId,
+        xRequestId: "req-1",
+        secret: "secret-123",
+        xSignature: `ts=${ts},v1=${v1}`,
+        toleranceSeconds: 300,
+      }),
+    ).toBe(true);
   });
 });

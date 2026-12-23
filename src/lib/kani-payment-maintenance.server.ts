@@ -14,24 +14,68 @@ export async function reconcilePendingPayments() {
   // This maintenance is deliberately limited to the authorized Test project.
   if (getRuntimeEnv('SUPABASE_URL') !== 'https://iockpxtkflyjfagkvgnr.supabase.co') return;
   const db = await createPaymentSupabaseClient();
-  const { data, error } = await db.from('appointment_payment_orders')
+  const basePendingQuery = db.from('appointment_payment_orders')
     .select('appointment_id, order_id').eq('reconciliation_status', 'PENDING')
-    .lt('created_at', new Date(Date.now() - 7 * 60_000).toISOString()).limit(100);
+    .lt('created_at', new Date(Date.now() - 7 * 60_000).toISOString());
+  const orderedPendingQuery =
+    typeof (basePendingQuery as { order?: (col: string, opts: { ascending: boolean }) => typeof basePendingQuery }).order === 'function'
+      ? (basePendingQuery as { order: (col: string, opts: { ascending: boolean }) => typeof basePendingQuery }).order('created_at', { ascending: false })
+      : basePendingQuery;
+  const { data, error } = await orderedPendingQuery.limit(100);
   if (error) throw new Error('PAYMENT_MAINTENANCE_READ_FAILED');
   for (const intent of data ?? []) {
     if (!intent.order_id) continue;
     try {
-      const { order, success } = await getMercadoPagoOrder({ orderId: intent.order_id, accessToken: getRuntimeEnv('MERCADOPAGO_ACCESS_TOKEN') });
-      if (!success || !order || order.id !== intent.order_id || order.external_reference !== intent.appointment_id) continue;
+      const { order, success, error: mpError } = await getMercadoPagoOrder({
+        orderId: intent.order_id,
+        accessToken: getRuntimeEnv('MERCADOPAGO_ACCESS_TOKEN'),
+      });
+      if (!success || !order) {
+        console.warn('[Kani maintenance] MP order fetch failed', {
+          appointmentId: intent.appointment_id,
+          orderId: intent.order_id,
+          error: mpError ?? 'ORDER_UNAVAILABLE',
+        });
+        continue;
+      }
+      if (order.id !== intent.order_id || order.external_reference !== intent.appointment_id) {
+        console.warn('[Kani maintenance] MP order mismatch', {
+          appointmentId: intent.appointment_id,
+          expectedOrderId: intent.order_id,
+          receivedOrderId: order.id,
+          externalReference: order.external_reference ?? null,
+        });
+        continue;
+      }
       if (isUnpaidTerminalOrder(order)) {
         // Do not overwrite an approval recorded by a concurrent webhook.
         const result = await db.from('appointment_payment_orders').update({ reconciliation_status: 'UNPAID_TERMINAL' })
           .eq('appointment_id', intent.appointment_id).eq('reconciliation_status', 'PENDING').is('paid_amount_ars', null);
         if (result.error) throw new Error('PAYMENT_MAINTENANCE_WRITE_FAILED');
       } else {
-        await verifyAndConfirmAppointmentPayment({ appointmentId: intent.appointment_id, orderId: intent.order_id });
+        const confirmResult = await verifyAndConfirmAppointmentPayment({
+          appointmentId: intent.appointment_id,
+          orderId: intent.order_id,
+        });
+        if (!confirmResult.success) {
+          console.warn('[Kani maintenance] MP order not confirmed', {
+            appointmentId: intent.appointment_id,
+            orderId: intent.order_id,
+            resultCode: confirmResult.resultCode,
+            orderStatus: order.status,
+            orderStatusDetail: order.status_detail ?? null,
+            totalAmount: order.total_amount ?? null,
+            totalPaidAmount: order.total_paid_amount ?? null,
+          });
+        }
       }
-    } catch { console.error('[Kani maintenance] payment requires reconciliation'); }
+    } catch (err) {
+      console.error('[Kani maintenance] payment requires reconciliation', {
+        appointmentId: intent.appointment_id,
+        orderId: intent.order_id,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
   }
 
   // Payway reconciliation for stranded UNKNOWN or PROCESSING attempts

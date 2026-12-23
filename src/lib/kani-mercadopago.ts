@@ -134,8 +134,9 @@ export function verifyMercadoPagoWebhookSignature({
 
   if (toleranceSeconds !== undefined && Math.abs(Date.now() / 1000 - Number(ts)) > toleranceSeconds) return false;
 
-  // Construir el manifest exactamente según la especificación: id:{data.id};request-id:{x-request-id};ts:{ts};
-  const manifest = `id:${dataId};request-id:${xRequestId};ts:${ts};`;
+  // Construir el manifest exactamente según la especificación oficial de Mercado Pago:
+  // id:{data.id en minúsculas si es alfanumérico};request-id:{x-request-id};ts:{ts};
+  const manifest = `id:${dataId.toLowerCase()};request-id:${xRequestId};ts:${ts};`;
 
   try {
     const computedHmac = createHmac("sha256", secret.trim())
@@ -469,8 +470,9 @@ export function isOrderFullyApproved(order: MercadoPagoOrderDetails, expectedAmo
     return Number.isFinite(number) ? Math.round(number * 100) : NaN;
   };
   const expected = cents(expectedAmount);
+  const totalPaid = cents(order.total_paid_amount);
   if (expected <= 0 || !Number.isFinite(expected) || cents(order.total_amount) !== expected ||
-      cents(order.total_paid_amount) !== expected) return false;
+      !Number.isFinite(totalPaid) || totalPaid < expected) return false;
   const payments = order.transactions?.payments;
   if (!payments?.length) return false;
   let paid = 0;
@@ -481,7 +483,7 @@ export function isOrderFullyApproved(order: MercadoPagoOrderDetails, expectedAmo
     if (!Number.isFinite(amount) || amount <= 0 || refunded !== 0) return false;
     paid += amount;
   }
-  return paid === expected;
+  return paid >= expected && paid === totalPaid;
 }
 
 export { getDynamicDownPayment } from "./kani-down-payment";
