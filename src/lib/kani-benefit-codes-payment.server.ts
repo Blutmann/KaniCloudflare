@@ -108,6 +108,12 @@ export async function prepareBenefitCodeForPaymentAttempt(
           throw new Error(`${bookingWindowCheck.error}: ${bookingWindowCheck.message}`);
         }
 
+        const maxUses = Number(row.max_uses ?? (meta as any)?.maxUses ?? 0);
+        const timesUsed = Number(row.times_used ?? meta?.timesUsed ?? 0);
+        if (usageMode === "LIMITED_USE" && maxUses > 0 && timesUsed >= maxUses) {
+          throw new Error("BENEFIT_CODE_LOCKED_OR_INVALID");
+        }
+
         if (usageMode === "REUSABLE") {
           if (row.status !== "ACTIVE") {
             await db
@@ -208,11 +214,18 @@ export async function consumeBenefitCodeForPaymentAttempt(
 
     const nowIso = new Date().toISOString();
     const isReusable = usageMode === "REUSABLE";
+    const isLimited = usageMode === "LIMITED_USE";
+    const maxUses = Number(codeRow.max_uses ?? (meta as any)?.maxUses ?? 0);
     const prevTimesUsed = Number(codeRow.times_used ?? meta?.timesUsed ?? 0);
     const nextTimesUsed = prevTimesUsed + 1;
+    const nextStatus = isReusable
+      ? "ACTIVE"
+      : isLimited && maxUses > 0 && nextTimesUsed < maxUses
+        ? "ACTIVE"
+        : "CONSUMED";
 
     const codeUpdate: Record<string, any> = {
-      status: isReusable ? "ACTIVE" : "CONSUMED",
+      status: nextStatus,
       consumed_at: nowIso,
       consumed_appointment_id: appointmentId,
       consumed_client_id: appt.client_id ?? null,

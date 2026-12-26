@@ -1217,8 +1217,9 @@ export async function retryNotificationChannel(input: {
 
     if (currentAptStatus === "CONFIRMED") {
       targetNotificationType = "CONFIRMED";
-      // Turnos pasados: no enviar confirmaciones obsoletas a menos que lo autorice un administrador o se solicite reenvío manual explícito
-      if (!input.forceResend && input.channel === "EMAIL" && aptData.booking_date && isAppointmentPast(aptData.booking_date, aptData.start_time) && !isStaffOperator(staffProfile?.role ?? "")) {
+      const isOperator = isStaffOperator(staffProfile?.role ?? "");
+      // Turnos pasados: no enviar confirmaciones obsoletas a menos que lo autorice un administrador/manager
+      if (input.channel === "EMAIL" && aptData.booking_date && isAppointmentPast(aptData.booking_date, aptData.start_time) && !isOperator) {
         return {
           success: false,
           channel: input.channel,
@@ -3808,16 +3809,31 @@ export const sendMembershipActivatedNotificationServerFn = createServerFn({ meth
       return { sent: false, error: "AUTH_INVALID" };
     }
 
+    const { data: staffProfile, error: profileErr } = await supabase
+      .from("staff_profiles")
+      .select("role, barber_id, active")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    const { validStaffScope, isStaffOperator } = await import("./kani-permissions");
+    if (profileErr || !staffProfile || !staffProfile.active || !validStaffScope(staffProfile)) {
+      return { sent: false, error: "STAFF_REQUIRED" };
+    }
+
     const { data: row, error: fetchErr } = await supabase
       .from("client_memberships")
       .select(
-        "id, public_token, expires_at, total_sessions, clients(name, phone, email), barbers(name), client_membership_items(service_name, total_quantity)",
+        "id, barber_id, public_token, expires_at, total_sessions, clients(name, phone, email), barbers(name), client_membership_items(service_name, total_quantity)",
       )
       .eq("id", data.membershipId)
       .maybeSingle();
 
     if (fetchErr || !row) {
-      return { sent: false, error: fetchErr?.message || "MEMBERSHIP_NOT_FOUND" };
+      return { sent: false, error: "MEMBERSHIP_NOT_FOUND" };
+    }
+
+    if (!isStaffOperator(staffProfile.role) && (row as any).barber_id !== staffProfile.barber_id) {
+      return { sent: false, error: "FORBIDDEN" };
     }
 
     const clientObj = Array.isArray((row as any).clients) ? (row as any).clients[0] : (row as any).clients;

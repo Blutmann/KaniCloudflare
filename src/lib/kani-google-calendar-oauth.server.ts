@@ -29,6 +29,7 @@ import {
   getGoogleCalendarAuthConfig,
   GOOGLE_CALENDAR_DEFAULT_SCOPE,
 } from './kani-google-calendar-auth';
+import { escapeHtml, isTestRuntime } from './kani-security.server';
 
 function getRuntimeSecret(name: string): string | undefined {
   const env = (typeof process !== 'undefined' ? process.env : {}) as Record<string, string | undefined>;
@@ -54,12 +55,14 @@ function resolveRedirectUri(request: Request): string {
 }
 
 function getHmacSigningSecret(): string {
-  return (
+  const secret =
+    getRuntimeSecret('KANI_GCAL_OAUTH_STATE_SECRET') ||
     getRuntimeSecret('SUPABASE_SERVICE_ROLE_KEY') ||
     getRuntimeSecret('SESSION_SECRET') ||
-    getRuntimeSecret('GOOGLE_CLIENT_SECRET') ||
-    'kani_google_oauth_fallback_hmac_secret_2026'
-  );
+    getRuntimeSecret('GOOGLE_CLIENT_SECRET');
+  if (secret) return secret;
+  if (isTestRuntime()) return 'kani_google_oauth_test_only_hmac_secret_2026';
+  throw new Error('GCAL_OAUTH_STATE_SECRET_NOT_CONFIGURED');
 }
 
 function extractCookie(cookieHeader: string | null, cookieName: string): string | null {
@@ -1004,7 +1007,7 @@ function renderAdminSuccessHtml(data: {
     <div class="details">
       <div class="row">
         <span class="label">Permiso otorgado:</span>
-        <span class="val">${data.scope}</span>
+        <span class="val">${escapeHtml(data.scope)}</span>
       </div>
       <div class="row">
         <span class="label">Modo:</span>
@@ -1102,8 +1105,8 @@ function renderAdminErrorHtml(title: string, message: string): string {
 <body>
   <div class="card">
     <div class="badge">✕ Error de Autorización</div>
-    <h1>${title}</h1>
-    <p>${message}</p>
+    <h1>${escapeHtml(title)}</h1>
+    <p>${escapeHtml(message)}</p>
     <a href="/panel-administracion" class="btn">Volver al Panel de Administración</a>
   </div>
 </body>

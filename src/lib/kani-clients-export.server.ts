@@ -146,20 +146,42 @@ async function fetchAllPaginated(
 }
 
 export async function staffExportClients(authToken?: string): Promise<ClientExportRow[]> {
-  await assertStaffReadSession(authToken);
+  const { profile } = await assertStaffReadSession(authToken);
+  const { isStaffOperator } = await import('./kani-permissions');
+  const isOperator = isStaffOperator(profile.role);
+  const scopedBarberId = isOperator ? null : profile.barber_id;
+  if (!isOperator && !scopedBarberId) {
+    throw new Error('UNAUTHORIZED_STAFF_ONLY: Acceso denegado.');
+  }
+
   const db = await createPaymentSupabaseClient();
 
-  const [clients, barbersRes, appointments, servicePayments] = await Promise.all([
-    fetchAllPaginated((from, to) =>
-      db.from('clients').select('*').order('created_at', { ascending: false }).range(from, to),
-    ),
+  const [barbersRes, appointments] = await Promise.all([
     db.from('barbers').select('id, name'),
-    fetchAllPaginated((from, to) =>
-      db
+    fetchAllPaginated((from, to) => {
+      let query = db
         .from('appointments')
         .select('id, client_id, barber_id, booking_date, start_time, status, created_at')
-        .order('booking_date', { ascending: true })
-        .range(from, to),
+        .order('booking_date', { ascending: true });
+      if (scopedBarberId) {
+        query = query.eq('barber_id', scopedBarberId);
+      }
+      return query.range(from, to);
+    }),
+  ]);
+
+  if (barbersRes.error) throw barbersRes.error;
+
+  const allowedClientIds = scopedBarberId
+    ? new Set(appointments.map((a: any) => a?.client_id).filter(Boolean))
+    : null;
+  const allowedAppointmentIds = scopedBarberId
+    ? new Set(appointments.map((a: any) => a?.id).filter(Boolean))
+    : null;
+
+  const [allClients, allServicePayments] = await Promise.all([
+    fetchAllPaginated((from, to) =>
+      db.from('clients').select('*').order('created_at', { ascending: false }).range(from, to),
     ),
     fetchAllPaginated((from, to) =>
       db
@@ -170,7 +192,12 @@ export async function staffExportClients(authToken?: string): Promise<ClientExpo
     ),
   ]);
 
-  if (barbersRes.error) throw barbersRes.error;
+  const clients = allowedClientIds
+    ? allClients.filter((c: any) => allowedClientIds.has(c?.id))
+    : allClients;
+  const servicePayments = allowedAppointmentIds
+    ? allServicePayments.filter((p: any) => allowedAppointmentIds.has(p?.appointment_id))
+    : allServicePayments;
 
   return buildClientExportRows({
     clients,

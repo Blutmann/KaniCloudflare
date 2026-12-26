@@ -517,8 +517,9 @@ export async function assertStaffReadSession(explicitToken?: string): Promise<{
     .eq('user_id', user.id)
     .maybeSingle();
 
+  const { validStaffScope } = await import('./kani-permissions');
   const allowedRole = profile?.role === 'ADMIN' || profile?.role === 'MANAGER' || profile?.role === 'BARBER';
-  if (profileError || !profile || !profile.active || !allowedRole) {
+  if (profileError || !profile || !profile.active || !allowedRole || !validStaffScope(profile)) {
     throw new Error('UNAUTHORIZED_STAFF_ONLY: Acceso denegado.');
   }
 
@@ -535,7 +536,10 @@ export async function assertStaffReadSession(explicitToken?: string): Promise<{
  * Excludes cancelled bookings and voided payments from effective usage history.
  */
 export async function staffListBenefitCodesReadOnly(authToken?: string): Promise<BenefitCodeItem[]> {
-  const { supabase } = await assertStaffReadSession(authToken);
+  const { supabase, profile } = await assertStaffReadSession(authToken);
+  const { isStaffOperator } = await import('./kani-permissions');
+  const isOperator = isStaffOperator(profile.role);
+  const scopedBarberId = isOperator ? null : profile.barber_id;
 
   let rawList: any[] = [];
   const db = await createPaymentSupabaseClient();
@@ -575,14 +579,19 @@ export async function staffListBenefitCodesReadOnly(authToken?: string): Promise
         }
       }
 
-      const { data: appts } = await db
+      let apptsQuery = db
         .from('appointments')
-        .select('id, request_number, booking_date, start_time, status, created_at, benefit_code_id, benefit_code, benefit_original_price_ars, benefit_discount_amount_ars, benefit_final_price_ars, benefit_online_deposit_ars, benefit_in_person_balance_ars, client_id, clients(id, name, phone, email), services(name), barbers(name)')
+        .select('id, barber_id, request_number, booking_date, start_time, status, created_at, benefit_code_id, benefit_code, benefit_original_price_ars, benefit_discount_amount_ars, benefit_final_price_ars, benefit_online_deposit_ars, benefit_in_person_balance_ars, client_id, clients(id, name, phone, email), services(name), barbers(name)')
         .not('benefit_code', 'is', null)
         .order('created_at', { ascending: false });
+      if (scopedBarberId) {
+        apptsQuery = apptsQuery.eq('barber_id', scopedBarberId);
+      }
+      const { data: appts } = await apptsQuery;
 
       if (Array.isArray(appts)) {
         for (const a of appts as any[]) {
+          if (scopedBarberId && a.barber_id !== scopedBarberId) continue;
           const codeKey = normalizeBenefitCode(a.benefit_code);
           if (!codeKey) continue;
           const isCancelled = a.status === 'CANCELLED' || voidedAppointmentIds.has(String(a.id));
@@ -602,8 +611,8 @@ export async function staffListBenefitCodesReadOnly(authToken?: string): Promise
             barberName: barberObj?.name ?? null,
             clientId: a.client_id ?? clientObj?.id ?? null,
             clientName: clientObj?.name ?? null,
-            clientPhone: clientObj?.phone ?? null,
-            clientEmail: clientObj?.email ?? null,
+            clientPhone: isOperator ? (clientObj?.phone ?? null) : null,
+            clientEmail: isOperator ? (clientObj?.email ?? null) : null,
             usedAt: a.created_at || new Date().toISOString(),
             originalPriceArs: a.benefit_original_price_ars ?? null,
             discountAmountArs: a.benefit_discount_amount_ars ?? null,
@@ -1652,7 +1661,6 @@ export async function confirmZeroDepositBooking(params: {
     success: true,
     appointmentId: res.appointmentId,
     requestNumber: Number(res.requestNumber),
-    notificationClaimToken: res.notificationClaimToken,
     calculation,
     usageMode: res.usageMode || parsedCode?.usageMode,
   };

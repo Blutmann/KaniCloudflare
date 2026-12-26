@@ -13,12 +13,26 @@ export type TurnoIcsData = {
 };
 
 export function getCalendarIcsSecret(): string {
-  return (
+  const secret =
     getRuntimeEnv('KANI_ICS_SECRET') ||
     getRuntimeEnv('SUPABASE_SERVICE_ROLE_KEY') ||
-    getRuntimeEnv('JWT_SECRET') ||
-    'kani-calendar-ics-signing-key-2026'
-  );
+    getRuntimeEnv('JWT_SECRET');
+  if (secret && secret.trim()) return secret.trim();
+  if (
+    typeof process !== 'undefined' &&
+    (process.env?.VITEST === 'true' || Boolean(process.env?.VITEST_WORKER_ID) || process.env?.NODE_ENV === 'test')
+  ) {
+    return 'kani-calendar-ics-test-only-key-2026';
+  }
+  throw new Error('KANI_ICS_SECRET_NOT_CONFIGURED');
+}
+
+function escapeIcsText(value: string): string {
+  return String(value ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/\r\n|\r|\n/g, '\\n')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,');
 }
 
 export function computeTurnoIcsSignature(data: {
@@ -123,9 +137,11 @@ export function generateTurnoIcsContent(data: {
   const dtstamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
 
   const safeId = (data.id || 'turno').replace(/[^a-zA-Z0-9_-]/g, '');
-  const summary = `${data.serviceName} — Kani Barber Studio`;
-  const description = `Turno con ${data.barberName} para ${data.serviceName} en Kani Barber Studio.\\nDirección: San Isidro Labrador 7, Martínez.\\nContacto: kanibarberstudio@gmail.com`;
-  const location = KANI_STUDIO_FULL_ADDRESS;
+  const safeService = escapeIcsText(data.serviceName);
+  const safeBarber = escapeIcsText(data.barberName);
+  const summary = `${safeService} — Kani Barber Studio`;
+  const description = `Turno con ${safeBarber} para ${safeService} en Kani Barber Studio.\\nDirección: San Isidro Labrador 7\\, Martínez.\\nContacto: kanibarberstudio@gmail.com`;
+  const location = escapeIcsText(KANI_STUDIO_FULL_ADDRESS);
 
   // RFC 5545 format with CRLF line endings
   const lines = [
@@ -215,8 +231,9 @@ export function handleTurnoIcsRequest(request: Request): Response {
         'X-Content-Type-Options': 'nosniff',
       },
     });
-  } catch (err: any) {
-    return new Response(`Error generando archivo de calendario: ${err.message}`, {
+  } catch (err) {
+    console.error('[ICS] Error generando archivo de calendario:', err);
+    return new Response('Error generando archivo de calendario.', {
       status: 500,
       headers: { 'Content-Type': 'text/plain; charset=utf-8' },
     });

@@ -6,13 +6,19 @@ import { getRuntimeEnv } from './kani-notifications.server';
  * Falls back to PAYWAY_CHECKOUT_SECRET, SUPABASE_SERVICE_ROLE_KEY or JWT_SECRET.
  */
 export function getCancellationSecret(): string {
-  return (
+  const secret =
     getRuntimeEnv('KANI_CANCELLATION_SECRET') ||
     getRuntimeEnv('PAYWAY_CHECKOUT_SECRET') ||
     getRuntimeEnv('SUPABASE_SERVICE_ROLE_KEY') ||
-    getRuntimeEnv('JWT_SECRET') ||
-    'kani-secure-appointment-cancellation-secret-2026'
-  );
+    getRuntimeEnv('JWT_SECRET');
+  if (secret && secret.trim()) return secret.trim();
+  if (
+    typeof process !== 'undefined' &&
+    (process.env?.VITEST === 'true' || Boolean(process.env?.VITEST_WORKER_ID) || process.env?.NODE_ENV === 'test')
+  ) {
+    return 'kani-secure-appointment-cancellation-test-only-2026';
+  }
+  throw new Error('KANI_CANCELLATION_SECRET_NOT_CONFIGURED');
 }
 
 /**
