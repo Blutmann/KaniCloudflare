@@ -462,8 +462,11 @@ export async function verifyAndConfirmTaloPayment(
   }
 
   if (payment.payment_status === 'SUCCESS' || payment.payment_status === 'OVERPAID') {
-    const paidAmount = Number(payment.price?.amount ?? attempt.amount_ars);
-    if (paidAmount < Number(attempt.amount_ars)) {
+    const expectedAmount = Number(attempt.amount_ars);
+    const rawPaidAmount = payment.price?.amount;
+    const paidAmount = rawPaidAmount === undefined || rawPaidAmount === null ? Number.NaN : Number(rawPaidAmount);
+    const rawCurrency = typeof payment.price?.currency === 'string' ? payment.price.currency.trim().toUpperCase() : 'ARS';
+    if (!Number.isFinite(paidAmount) || !Number.isFinite(expectedAmount) || paidAmount < expectedAmount || (rawCurrency && rawCurrency !== 'ARS')) {
       return {
         state: 'pending',
         paymentStatus: 'UNDERPAID',
@@ -481,14 +484,31 @@ export async function verifyAndConfirmTaloPayment(
       p_metadata: { talo_status: payment.payment_status },
     });
 
-    const { data: confirmData } = await db.rpc('confirm_verified_appointment_payment', {
+    const { data: confirmData, error: confirmError } = await db.rpc('confirm_verified_appointment_payment', {
       p_appointment_id: attempt.appointment_id,
       p_provider: 'TALO',
       p_reference: attempt.id,
-      p_paid_amount: Number(attempt.amount_ars),
+      p_paid_amount: expectedAmount,
     });
 
-    const claimToken = confirmData?.[0]?.notification_claim_token as string | undefined;
+    const confirmRow = Array.isArray(confirmData) ? confirmData[0] : confirmData;
+    const confirmCode = confirmRow?.result_code as string | undefined;
+    if (confirmError || (confirmCode && confirmCode !== 'CONFIRMED' && confirmCode !== 'ALREADY_CONFIRMED')) {
+      console.error('[Talo] confirm_verified_appointment_payment rejected:', confirmError ?? confirmCode);
+      return {
+        state: 'error',
+        appointmentId: attempt.appointment_id,
+        attemptId: attempt.id,
+        taloPaymentId: payment.id,
+        errorCode: confirmCode || 'TALO_CONFIRMATION_FAILED',
+        message:
+          confirmCode === 'SLOT_COLLISION_LATE_PAYMENT'
+            ? 'Recibimos tu transferencia, pero el horario ya fue ocupado. Contactanos para reasignar tu turno.'
+            : 'Recibimos tu pago pero no pudimos confirmar el turno automáticamente. Contactanos.',
+      };
+    }
+
+    const claimToken = confirmRow?.notification_claim_token as string | undefined;
     if (claimToken) {
       try {
         const { dispatchAppointmentNotification } = await import('./kani-notifications.functions');
@@ -510,7 +530,7 @@ export async function verifyAndConfirmTaloPayment(
       attemptId: attempt.id,
       taloPaymentId: payment.id,
       requestNumber: apptRow?.request_number ?? undefined,
-      depositArs: Number(attempt.amount_ars),
+      depositArs: expectedAmount,
     };
   }
 

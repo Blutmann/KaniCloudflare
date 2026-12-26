@@ -40,8 +40,18 @@ export async function handleTaloWebhook(request: Request): Promise<Response> {
   }
 
   const webhookSecret = getRuntimeEnv('TALO_WEBHOOK_SECRET')?.trim();
-  const signatureHeader = request.headers.get('x-talo-signature');
-  if (webhookSecret && signatureHeader) {
+  const taloEnvironment = getRuntimeEnv('TALO_ENVIRONMENT')?.trim().toLowerCase();
+  const signatureHeader = request.headers.get('x-talo-signature')?.trim();
+
+  if (!webhookSecret) {
+    if (taloEnvironment === 'production') {
+      console.error('[Talo Webhook] Rejected: TALO_WEBHOOK_SECRET is not configured in production.');
+      return new Response('Webhook not configured', { status: 503 });
+    }
+  } else {
+    if (!signatureHeader) {
+      return new Response('Invalid signature', { status: 401 });
+    }
     const valid = await verifyTaloHmacSignature(rawBody, signatureHeader, webhookSecret);
     if (!valid) {
       return new Response('Invalid signature', { status: 401 });

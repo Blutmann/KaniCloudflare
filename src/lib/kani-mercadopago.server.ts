@@ -259,9 +259,15 @@ export async function handleCreateBookingOrder(data: CreateBookingOrderInput): P
   } catch (error) {
     const errorMsg = error instanceof Error ? error.message : (typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string') ? error.message : String(error);
     console.error("[Mercado Pago] Error en handleCreateBookingOrder:", errorMsg);
+    const safeError =
+      errorMsg.startsWith("BENEFIT_CODE_") ||
+      errorMsg === "BARBER_NOT_PUBLICLY_BOOKABLE" ||
+      errorMsg === "BOOKING_ORDER_INPUT_INVALID"
+        ? errorMsg
+        : "ORDER_CREATION_FAILED";
     return {
       success: false,
-      error: errorMsg,
+      error: safeError,
     };
   }
 }
@@ -311,11 +317,11 @@ export async function handleGetAppointmentPaymentStatus(data: AppointmentPayment
       };
     }
 
-    // Cargar información descriptiva del turno para la UI
+    // Cargar información descriptiva mínima del turno para la UI (sin exponer PII sensible como email/teléfono)
     const [barberRes, serviceRes, clientRes] = await Promise.all([
       supabase.from("barbers").select("name").eq("id", appt.barber_id).maybeSingle(),
       supabase.from("services").select("name, price_ars").eq("id", appt.service_id).maybeSingle(),
-      appt.client_id ? supabase.from("clients").select("name, email, phone").eq("id", appt.client_id).maybeSingle() : Promise.resolve({ data: null }),
+      appt.client_id ? supabase.from("clients").select("name").eq("id", appt.client_id).maybeSingle() : Promise.resolve({ data: null }),
     ]);
 
     const servicePriceArs = serviceRes.data?.price_ars ? Number(serviceRes.data.price_ars) : 28000;
@@ -329,8 +335,6 @@ export async function handleGetAppointmentPaymentStatus(data: AppointmentPayment
       date: appt.booking_date,
       time: appt.start_time,
       clientName: clientRes.data?.name ?? "",
-      clientEmail: clientRes.data?.email ?? "",
-      clientPhone: clientRes.data?.phone ?? "",
       depositAmountArs: typeof rawDepositAmount === 'number' ? rawDepositAmount : ((appt as any).benefit_online_deposit_ars ?? 5000),
       servicePriceArs,
       benefitType: (appt as any).benefit_type ?? null,
@@ -431,7 +435,7 @@ export async function handleGetAppointmentPaymentStatus(data: AppointmentPayment
     return {
       success: false,
       isConfirmed: false,
-      error: errorMsg,
+      error: "PAYMENT_STATUS_UNAVAILABLE",
     };
   }
 }
@@ -543,10 +547,33 @@ export async function verifyAndConfirmAppointmentPayment(data: AppointmentPaymen
 }
 
 
-export async function handleGetConfirmedPaymentOrders() {
+export async function handleGetConfirmedPaymentOrders(request?: Request) {
   try {
+    if (!request) {
+      throw new Error("AUTH_REQUIRED");
+    }
+    const { authenticateStaffRequest } = await import("./kani-staff-request.server");
+    const { isStaffOperator } = await import("./kani-permissions");
+    const auth = await authenticateStaffRequest(request);
+    if (!auth.ok) {
+      throw new Error(auth.error);
+    }
+
     const { createPaymentSupabaseClient } = await import("./kani-payment-db.server");
     const db = await createPaymentSupabaseClient();
+
+    let allowedAppointmentIds: Set<string> | null = null;
+    if (!isStaffOperator(auth.profile.role)) {
+      if (!auth.profile.barber_id) return [];
+      const { data: ownApts, error: ownAptsError } = await db
+        .from("appointments")
+        .select("id")
+        .eq("barber_id", auth.profile.barber_id);
+      if (ownAptsError || !ownApts) return [];
+      allowedAppointmentIds = new Set(ownApts.map((row: { id: string }) => row.id));
+      if (allowedAppointmentIds.size === 0) return [];
+    }
+
     const { data, error } = await db
       .from("appointment_payment_orders")
       .select("appointment_id, order_id, expected_amount_ars, paid_amount_ars, reconciliation_status, created_at")
@@ -558,7 +585,11 @@ export async function handleGetConfirmedPaymentOrders() {
       return [];
     }
 
-    return data.map((r) => ({
+    const scoped = allowedAppointmentIds
+      ? data.filter((r) => allowedAppointmentIds.has(r.appointment_id))
+      : data;
+
+    return scoped.map((r) => ({
       appointmentId: r.appointment_id,
       orderId: r.order_id,
       expectedAmountArs: r.expected_amount_ars,
@@ -567,6 +598,9 @@ export async function handleGetConfirmedPaymentOrders() {
       createdAt: r.created_at,
     }));
   } catch (err) {
+    if (err instanceof Error && (err.message === "AUTH_REQUIRED" || err.message === "SESSION_INVALID" || err.message === "STAFF_REQUIRED")) {
+      throw err;
+    }
     console.error("[handleGetConfirmedPaymentOrders Error]:", err);
     return [];
   }

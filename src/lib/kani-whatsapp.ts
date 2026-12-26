@@ -22,6 +22,50 @@ export function formatPhoneForWhatsApp(phone: string): string {
   return digits;
 }
 
+function constantTimeEqualStrings(a: string, b: string): boolean {
+  const maxLen = Math.max(a.length, b.length);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < maxLen; i++) {
+    const ca = i < a.length ? a.charCodeAt(i) : 0;
+    const cb = i < b.length ? b.charCodeAt(i) : 0;
+    diff |= ca ^ cb;
+  }
+  return diff === 0;
+}
+
+/**
+ * Valida la firma HMAC-SHA256 (`X-Hub-Signature-256`) de los webhooks POST de Meta/WhatsApp.
+ */
+export async function verifyWhatsAppWebhookSignature(
+  rawBody: string,
+  signatureHeader: string | null | undefined,
+  appSecret: string | null | undefined,
+): Promise<boolean> {
+  if (!appSecret?.trim() || !signatureHeader?.trim()) return false;
+  const normalized = signatureHeader.trim();
+  if (!normalized.toLowerCase().startsWith("sha256=")) return false;
+  const providedHex = normalized.slice(7).trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(providedHex)) return false;
+
+  try {
+    const encoder = new TextEncoder();
+    const key = await crypto.subtle.importKey(
+      "raw",
+      encoder.encode(appSecret.trim()),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"],
+    );
+    const mac = await crypto.subtle.sign("HMAC", key, encoder.encode(rawBody));
+    const expectedHex = Array.from(new Uint8Array(mac))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+    return constantTimeEqualStrings(providedHex, expectedHex);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Valida la llamada GET de verificación de Webhook de Meta/Facebook Developers.
  * Retorna un Response con el challenge en texto plano si es válido, o null si no corresponde.
@@ -34,7 +78,12 @@ export function handleWhatsAppWebhookVerification(
   const token = url.searchParams.get("hub.verify_token");
   const challenge = url.searchParams.get("hub.challenge");
 
-  if (mode === "subscribe" && token && verifyToken && token.trim() === verifyToken.trim()) {
+  if (
+    mode === "subscribe" &&
+    token &&
+    verifyToken &&
+    constantTimeEqualStrings(token.trim(), verifyToken.trim())
+  ) {
     console.log("[WhatsApp Webhook] Verificación exitosa de Meta/Facebook");
     return new Response(challenge ?? "", {
       status: 200,

@@ -104,13 +104,31 @@ export function formatFriendlyDateEs(ymd: string): string {
  * Asunto oficial: «[KANI] Tus próximos turnos»
  * Incluye la lista de fechas y horarios generados y el link individual de cancelación para cada ocurrencia.
  */
+function sanitizeEmailAppUrl(rawUrl?: string): string {
+  const fallback = "https://www.kanibarber.com";
+  if (!rawUrl || typeof rawUrl !== "string") return fallback;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    const host = parsed.hostname.toLowerCase();
+    const isTrusted =
+      host === "kanibarber.com" ||
+      host === "www.kanibarber.com" ||
+      host.endsWith(".kanibarber.workers.dev");
+    if (parsed.protocol !== "https:" || !isTrusted) return fallback;
+    return parsed.origin;
+  } catch {
+    return fallback;
+  }
+}
+
 export function buildRecurringSeriesGroupedEmail(payload: GroupedSeriesEmailPayload): {
   subject: string;
   html: string;
   text: string;
 } {
   const subject = "[KANI] Tus próximos turnos";
-  const logoUrl = confirmationEmailLogo(payload.appUrl);
+  const safeAppUrl = sanitizeEmailAppUrl(payload.appUrl);
+  const logoUrl = escapeHtml(confirmationEmailLogo(safeAppUrl));
   const safeClient = escapeHtml(payload.clientName || "Cliente");
   const safeBarber = escapeHtml(payload.barberName || "Kani Barber Studio");
   const safeService = escapeHtml(formatServiceNameForEmail(payload.serviceName || "Corte"));
@@ -123,7 +141,7 @@ export function buildRecurringSeriesGroupedEmail(payload: GroupedSeriesEmailPayl
 
   const rowsHtml = sortedAppointments
     .map((apt) => {
-      const cancelUrl = buildCancellationUrl(apt.id, payload.appUrl);
+      const cancelUrl = escapeHtml(buildCancellationUrl(apt.id, safeAppUrl));
       const dateStr = escapeHtml(formatFriendlyDateEs(apt.bookingDate));
       const timeStr = escapeHtml((apt.startTime || "").slice(0, 5));
       return `
@@ -142,7 +160,7 @@ export function buildRecurringSeriesGroupedEmail(payload: GroupedSeriesEmailPayl
 
   const rowsText = sortedAppointments
     .map((apt) => {
-      const cancelUrl = buildCancellationUrl(apt.id, payload.appUrl);
+      const cancelUrl = buildCancellationUrl(apt.id, safeAppUrl);
       const dateStr = formatFriendlyDateEs(apt.bookingDate);
       const timeStr = (apt.startTime || "").slice(0, 5);
       return `• ${dateStr} — ${timeStr} hs\n  Cancelar este turno: ${cancelUrl}`;
@@ -247,8 +265,9 @@ export function buildAppointmentReminderEmail(payload: ReminderEmailPayload): {
   text: string;
 } {
   const subject = "[KANI] Recordatorio de tu turno de mañana";
-  const logoUrl = confirmationEmailLogo(payload.appUrl);
-  const cancelUrl = buildCancellationUrl(payload.appointmentId, payload.appUrl);
+  const safeAppUrl = sanitizeEmailAppUrl(payload.appUrl);
+  const logoUrl = escapeHtml(confirmationEmailLogo(safeAppUrl));
+  const cancelUrl = escapeHtml(buildCancellationUrl(payload.appointmentId, safeAppUrl));
   const safeClient = escapeHtml(payload.clientName || "Cliente");
   const safeBarber = escapeHtml(payload.barberName || "Kani Barber Studio");
   const safeService = escapeHtml(formatServiceNameForEmail(payload.serviceName || "Corte"));
@@ -446,8 +465,18 @@ export async function sendRecurringSeriesGroupedEmailOnServer(
 }
 
 export const sendRecurringSeriesGroupedEmailServerFn = createServerFn({ method: "POST" })
-  .validator((data: GroupedSeriesEmailPayload & { ruleId?: string }) => data)
-  .handler(async ({ data }) => sendRecurringSeriesGroupedEmailOnServer(data));
+  .validator((data: GroupedSeriesEmailPayload & { ruleId?: string; token?: string }) => data)
+  .handler(async ({ data }) => {
+    const staff = await authenticateRecurringStaffRequest(data.token);
+    const { isStaffOperator } = await import("./kani-permissions");
+    if (!isStaffOperator(staff.profile.role)) {
+      throw new Error("FORBIDDEN");
+    }
+    return sendRecurringSeriesGroupedEmailOnServer({
+      ...data,
+      appUrl: sanitizeEmailAppUrl(data.appUrl),
+    });
+  });
 
 export interface RecurringSeriesCreatedNotificationPayload {
   ruleId: string;
@@ -821,6 +850,7 @@ export interface RecurringSeriesCancelledNotificationPayload {
 
 export async function sendRecurringSeriesCancelledNotificationsOnServer(
   payload: RecurringSeriesCancelledNotificationPayload,
+  scopedBarberId?: string | null,
 ): Promise<{
   clientWhatsappSent: boolean;
   barberWhatsappSent: boolean;
@@ -835,15 +865,25 @@ export async function sendRecurringSeriesCancelledNotificationsOnServer(
 
   const { createPaymentSupabaseClient } = await import("./kani-payment-db.server");
   const db = await createPaymentSupabaseClient();
-  const { data: apts, error: aptsError } = await (db as any)
+  let query = (db as any)
     .from("appointments")
     .select(
       "id, booking_date, start_time, end_time, custom_service_name, booking_client_name, client_id, barber_id, service_id",
     )
     .in("id", ids);
+  if (scopedBarberId) {
+    query = query.eq("barber_id", scopedBarberId);
+  }
+  const { data: apts, error: aptsError } = await query;
 
   if (aptsError || !Array.isArray(apts) || apts.length === 0) {
+    if (scopedBarberId) {
+      throw new Error("FORBIDDEN");
+    }
     return { clientWhatsappSent: false, barberWhatsappSent: false, emailSent: false, warnings };
+  }
+  if (scopedBarberId && apts.some((a: any) => a.barber_id !== scopedBarberId)) {
+    throw new Error("FORBIDDEN");
   }
 
   const sorted = [...apts].sort((a, b) =>
@@ -1097,10 +1137,14 @@ export const sendRecurringSeriesCancelledNotificationsServerFn = createServerFn(
   .handler(async ({ data }) => {
     const staff = await authenticateRecurringStaffRequest(data.token);
     const { isStaffOperator } = await import("./kani-permissions");
-    if (!isStaffOperator(staff.profile.role) && !staff.profile.barber_id) {
+    const operator = isStaffOperator(staff.profile.role);
+    if (!operator && !staff.profile.barber_id) {
       throw new Error("FORBIDDEN");
     }
-    return sendRecurringSeriesCancelledNotificationsOnServer(data);
+    return sendRecurringSeriesCancelledNotificationsOnServer(
+      data,
+      operator ? null : staff.profile.barber_id,
+    );
   });
 
 /**
