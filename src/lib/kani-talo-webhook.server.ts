@@ -39,16 +39,13 @@ export async function handleTaloWebhook(request: Request): Promise<Response> {
     return new Response('Bad Request', { status: 400 });
   }
 
+  // Talo's Transfers API webhooks carry only IDs and are verified server-side against our DB
+  // (`payment_attempts`) + authenticated `GET /payments/{id}`. If a `TALO_WEBHOOK_SECRET` is
+  // configured, enforce HMAC verification strictly (never allow omitting `x-talo-signature`).
   const webhookSecret = getRuntimeEnv('TALO_WEBHOOK_SECRET')?.trim();
-  const taloEnvironment = getRuntimeEnv('TALO_ENVIRONMENT')?.trim().toLowerCase();
   const signatureHeader = request.headers.get('x-talo-signature')?.trim();
 
-  if (!webhookSecret) {
-    if (taloEnvironment === 'production') {
-      console.error('[Talo Webhook] Rejected: TALO_WEBHOOK_SECRET is not configured in production.');
-      return new Response('Webhook not configured', { status: 503 });
-    }
-  } else {
+  if (webhookSecret) {
     if (!signatureHeader) {
       return new Response('Invalid signature', { status: 401 });
     }

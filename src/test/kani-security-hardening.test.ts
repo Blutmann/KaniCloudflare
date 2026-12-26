@@ -191,16 +191,16 @@ describe("Security Hardening Regression Suite", () => {
       expect(res.status).toBe(401);
     });
 
-    it("fails closed on Talo webhook in production when TALO_WEBHOOK_SECRET is missing", async () => {
-      delete process.env["TALO_WEBHOOK_SECRET"];
-      process.env["TALO_ENVIRONMENT"] = "production";
+    it("rejects Talo webhook when TALO_WEBHOOK_SECRET is set and x-talo-signature is invalid", async () => {
+      process.env["TALO_WEBHOOK_SECRET"] = "talo_secret_123";
       const res = await handleTaloWebhook(
-        new Request("https://www.kanibarber.com/api/webhook/talo", {
+        new Request("https://kani.test/api/webhook/talo", {
           method: "POST",
+          headers: { "x-talo-signature": "sha256=deadbeef" },
           body: JSON.stringify({ paymentId: "pay-1" }),
         }),
       );
-      expect(res.status).toBe(503);
+      expect(res.status).toBe(401);
     });
   });
 
