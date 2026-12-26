@@ -3091,8 +3091,22 @@ html[data-theme] body[data-lg-admin="true"] .v2-memberships-count {
   }
 
   html[data-theme] body[data-lg-admin="true"] .v2-memberships-unified-card {
+    display: flex;
+    flex-direction: column;
     padding: 0 !important;
     overflow: hidden;
+  }
+
+  html[data-theme] body[data-lg-admin="true"] .v2-memberships-unified-card > .v2-memberships-filter-panel--embedded {
+    order: 1;
+  }
+
+  html[data-theme] body[data-lg-admin="true"] .v2-memberships-unified-card > .v2-memberships-card-divider {
+    order: 2;
+  }
+
+  html[data-theme] body[data-lg-admin="true"] .v2-memberships-unified-card > .v2-memberships-summary-card {
+    order: 3;
   }
 
   html[data-theme] body[data-lg-admin="true"] .v2-memberships-unified-card .v2-memberships-summary-card,
