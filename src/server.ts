@@ -1138,6 +1138,19 @@ export default {
       } catch (err) {
         console.error("[Cron Scheduled Notification Recovery Error]:", err);
       }
+
+      try {
+        const { runScheduledRecurrencesAndReminders } = await import("./lib/kani-recurring-notifications");
+        const recResult = await runScheduledRecurrencesAndReminders();
+        if (
+          recResult &&
+          (recResult.remindersSent > 0 || recResult.generatedOccurrences > 0 || recResult.groupedEmailsSent > 0)
+        ) {
+          console.log("[Cron Scheduled Recurrences & Reminders]:", JSON.stringify(recResult));
+        }
+      } catch (err) {
+        console.error("[Cron Scheduled Recurrences & Reminders Error]:", err);
+      }
     };
 
     const task = run();

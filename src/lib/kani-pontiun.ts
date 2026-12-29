@@ -129,7 +129,7 @@ export type PontiunAppointmentReminderPayload = {
   startTime: string;
   serviceName?: string | null;
   barberName?: string | null;
-  amountArs: number;
+  amountArs?: number;
   cancellationUrl: string;
   idempotencySuffix?: string | null;
 };
@@ -1450,8 +1450,9 @@ export async function sendPontiunRecurringSeriesBarberConfirmation(
 }
 
 /**
- * Envía el WhatsApp de recordatorio 24 hs antes de la cita al CLIENTE (7 parámetros).
+ * Envía el WhatsApp de recordatorio automático (6 hs antes, en franja 08:30-21:00) al CLIENTE (6 parámetros).
  * Plantilla: kani_cliente_recordatorio_turno (es_AR)
+ * {{1}} Nombre, {{2}} Fecha, {{3}} Horario, {{4}} Servicio, {{5}} Barbero, {{6}} Link de cancelación
  */
 export async function sendPontiunAppointmentReminder(
   params: PontiunAppointmentReminderPayload,
@@ -1480,14 +1481,13 @@ export async function sendPontiunAppointmentReminder(
       formatPontiunStartTime(params.startTime),
       normalizePontiunServiceName(params.serviceName),
       barberName,
-      formatPontiunSpacedArsAmount(params.amountArs),
       params.cancellationUrl,
     ],
     idempotencyKey: buildPontiunIdempotencyKey(
       `kani-appointment-${params.appointmentId}-reminder-${params.bookingDate}`,
       params.idempotencySuffix,
     ),
-    logContext: "recordatorio 24h al cliente",
+    logContext: "recordatorio automático al cliente",
   });
 }
 

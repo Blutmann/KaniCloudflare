@@ -1147,11 +1147,107 @@ export const sendRecurringSeriesCancelledNotificationsServerFn = createServerFn(
     );
   });
 
+export const APPOINTMENT_REMINDER_LEAD_HOURS = 6;
+export const APPOINTMENT_REMINDER_MIN_CREATION_ADVANCE_HOURS = 8;
+export const APPOINTMENT_REMINDER_WINDOW_START_MINUTES = 8 * 60 + 30; // 08:30 hs (America/Argentina/Buenos_Aires)
+export const APPOINTMENT_REMINDER_WINDOW_END_MINUTES = 21 * 60; // 21:00 hs (America/Argentina/Buenos_Aires)
+
+export type AppointmentReminderEligibilityReason =
+  | "ELIGIBLE"
+  | "OUTSIDE_QUIET_HOURS"
+  | "INVALID_DATE_OR_TIME"
+  | "ALREADY_STARTED"
+  | "TOO_EARLY"
+  | "CREATED_TOO_CLOSE_TO_APPOINTMENT";
+
+export interface AppointmentReminderEligibilityResult {
+  eligible: boolean;
+  reason: AppointmentReminderEligibilityReason;
+  appointmentStartIso?: string;
+}
+
+function getBuenosAiresClockMinutes(now: Date): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Argentina/Buenos_Aires",
+    hour12: false,
+    hour: "2-digit",
+    minute: "2-digit",
+  }).formatToParts(now);
+
+  const rawHour = Number(parts.find((p) => p.type === "hour")?.value ?? "0");
+  const hour = rawHour === 24 ? 0 : rawHour;
+  const minute = Number(parts.find((p) => p.type === "minute")?.value ?? "0");
+  return hour * 60 + minute;
+}
+
+/**
+ * Evalúa si un turno confirmado debe recibir su recordatorio automático ahora:
+ * - Ventana de envío permitida: 08:30 a 21:00 hs (America/Argentina/Buenos_Aires).
+ * - Anticipación del disparo: <= 6 horas antes del inicio del turno.
+ * - Anti-solapamiento: el turno debe haberse creado al menos 8 horas antes de la cita
+ *   (si reservó sobre la hora, ya recibió la confirmación recién).
+ */
+export function evaluateAppointmentReminderEligibility(params: {
+  bookingDate: string;
+  startTime: string;
+  createdAt?: string | null;
+  now?: Date;
+}): AppointmentReminderEligibilityResult {
+  const now = params.now ?? new Date();
+  const localMinutes = getBuenosAiresClockMinutes(now);
+
+  if (
+    localMinutes < APPOINTMENT_REMINDER_WINDOW_START_MINUTES ||
+    localMinutes > APPOINTMENT_REMINDER_WINDOW_END_MINUTES
+  ) {
+    return { eligible: false, reason: "OUTSIDE_QUIET_HOURS" };
+  }
+
+  const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec((params.bookingDate || "").trim());
+  const timeMatch = /^(\d{2}):(\d{2})/.exec((params.startTime || "").trim());
+  if (!dateMatch || !timeMatch) {
+    return { eligible: false, reason: "INVALID_DATE_OR_TIME" };
+  }
+
+  const hhmm = `${timeMatch[1]}:${timeMatch[2]}`;
+  const appointmentStartMs = Date.parse(`${dateMatch[0]}T${hhmm}:00-03:00`);
+  if (!Number.isFinite(appointmentStartMs)) {
+    return { eligible: false, reason: "INVALID_DATE_OR_TIME" };
+  }
+
+  const nowMs = now.getTime();
+  if (appointmentStartMs <= nowMs) {
+    return { eligible: false, reason: "ALREADY_STARTED" };
+  }
+
+  const msUntilStart = appointmentStartMs - nowMs;
+  if (msUntilStart > APPOINTMENT_REMINDER_LEAD_HOURS * 60 * 60 * 1000) {
+    return { eligible: false, reason: "TOO_EARLY" };
+  }
+
+  if (params.createdAt) {
+    const createdAtMs = Date.parse(params.createdAt);
+    if (
+      Number.isFinite(createdAtMs) &&
+      appointmentStartMs - createdAtMs < APPOINTMENT_REMINDER_MIN_CREATION_ADVANCE_HOURS * 60 * 60 * 1000
+    ) {
+      return { eligible: false, reason: "CREATED_TOO_CLOSE_TO_APPOINTMENT" };
+    }
+  }
+
+  return {
+    eligible: true,
+    reason: "ELIGIBLE",
+    appointmentStartIso: new Date(appointmentStartMs).toISOString(),
+  };
+}
+
 /**
  * Tarea programada (cron):
  * 1. Sincroniza la ventana móvil de 90 días para todas las reglas activas de turnos recurrentes
  *    y envía confirmación agrupada para las nuevas ocurrencias generadas.
- * 2. Envía el recordatorio automático el día anterior a cada turno confirmado (sin duplicar ni enviar a cancelados).
+ * 2. Envía el recordatorio automático 6 hs antes de cada turno confirmado (en franja 08:30-21:00 hs BA,
+ *    sin duplicar ni enviar a cancelados ni a reservas hechas con < 8 hs de anticipación).
  */
 export async function runScheduledRecurrencesAndReminders(): Promise<{
   syncedRules: number;
@@ -1224,15 +1320,15 @@ export async function runScheduledRecurrencesAndReminders(): Promise<{
       }
     }
 
-    // 2. Despachar recordatorios del día anterior (mañana en America/Argentina/Buenos_Aires)
+    // 2. Despachar recordatorios automáticos (6 hs antes, en franja 08:30-21:00 hs BA)
     const today = businessDateToday();
     const tomorrow = addCalendarDays(today, 1);
     const reminderLeaseCutoff = new Date(Date.now() - 10 * 60 * 1000).toISOString();
 
-    const { data: tomorrowAppointments } = await (db as any)
+    const { data: candidateAppointments } = await (db as any)
       .from("appointments")
-      .select("id, client_id, barber_id, service_id, custom_service_name, service_price_ars, booking_date, start_time, end_time, status, reminder_sent_at, reminder_claim_at, booking_client_name")
-      .eq("booking_date", tomorrow)
+      .select("id, client_id, barber_id, service_id, custom_service_name, service_price_ars, booking_date, start_time, end_time, status, created_at, reminder_sent_at, reminder_claim_at, booking_client_name")
+      .in("booking_date", [today, tomorrow])
       .eq("status", "CONFIRMED")
       .is("reminder_sent_at", null)
       .or(`reminder_claim_at.is.null,reminder_claim_at.lt.${reminderLeaseCutoff}`)
@@ -1244,9 +1340,18 @@ export async function runScheduledRecurrencesAndReminders(): Promise<{
       ? rawFrom
       : "Kani Barber <turnos@kanibarber.com>";
 
-    if (tomorrowAppointments && tomorrowAppointments.length > 0) {
-      for (const apt of tomorrowAppointments) {
+    if (candidateAppointments && candidateAppointments.length > 0) {
+      const now = new Date();
+      for (const apt of candidateAppointments) {
         if (apt.status !== "CONFIRMED" || apt.reminder_sent_at) continue;
+
+        const eligibility = evaluateAppointmentReminderEligibility({
+          bookingDate: apt.booking_date,
+          startTime: (apt.start_time || "").slice(0, 5),
+          createdAt: apt.created_at ?? null,
+          now,
+        });
+        if (!eligibility.eligible) continue;
 
         const [{ data: client }, { data: barber }, { data: service }] = await Promise.all([
           db.from("clients").select("name, email, phone").eq("id", apt.client_id).maybeSingle(),

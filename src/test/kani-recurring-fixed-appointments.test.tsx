@@ -10,6 +10,7 @@ import {
   sendPontiunRecurringSeriesBarberConfirmation,
   sendPontiunRecurringSeriesClientConfirmation,
 } from "@/lib/kani-pontiun";
+import { evaluateAppointmentReminderEligibility } from "@/lib/kani-recurring-notifications";
 
 const mockRefresh = vi.fn().mockResolvedValue(undefined);
 const mockCreateRecurringManualSeries = vi.fn();
@@ -333,7 +334,6 @@ describe("Turno fijo (se repite) — UI & Pontiun", () => {
       startTime: "10:00",
       serviceName: "Corte",
       barberName: "Valentín",
-      amountArs: 30000,
       cancellationUrl: "https://www.kanibarber.com/cancelar-turno?id=apt-1",
     });
 
@@ -347,11 +347,84 @@ describe("Turno fijo (se repite) — UI & Pontiun", () => {
       "10:00",
       "Corte de cabello",
       "Valentín",
-      "$ 30.000",
       "https://www.kanibarber.com/cancelar-turno?id=apt-1",
     ]);
     expect(remRes.success).toBe(false);
     expect(remRes.templatePendingOrUnapproved).toBe(true);
     expect(remRes.errorCode).toBe("TEMPLATE_NOT_APPROVED");
+  });
+
+  it("enforces 6h lead time, 08:30-21:00 BA quiet hours, and 8h anti-overlap rule for reminders", () => {
+    // Turno 10:00 hs reservado el día anterior a las 20:00 hs BA
+    const createdPrevDay = "2026-11-26T20:00:00-03:00";
+
+    // 08:29 BA -> fuera de franja horaria
+    expect(
+      evaluateAppointmentReminderEligibility({
+        bookingDate: "2026-11-27",
+        startTime: "10:00",
+        createdAt: createdPrevDay,
+        now: new Date("2026-11-27T08:29:00-03:00"),
+      }),
+    ).toMatchObject({ eligible: false, reason: "OUTSIDE_QUIET_HOURS" });
+
+    // 08:30 BA -> habilitado (primer minuto de la mañana, faltan 1h30 para las 10:00)
+    expect(
+      evaluateAppointmentReminderEligibility({
+        bookingDate: "2026-11-27",
+        startTime: "10:00",
+        createdAt: createdPrevDay,
+        now: new Date("2026-11-27T08:30:00-03:00"),
+      }),
+    ).toMatchObject({ eligible: true, reason: "ELIGIBLE" });
+
+    // 21:01 BA -> fuera de franja horaria nocturna
+    expect(
+      evaluateAppointmentReminderEligibility({
+        bookingDate: "2026-11-27",
+        startTime: "22:00",
+        createdAt: createdPrevDay,
+        now: new Date("2026-11-27T21:01:00-03:00"),
+      }),
+    ).toMatchObject({ eligible: false, reason: "OUTSIDE_QUIET_HOURS" });
+
+    // Turno 18:00 hs: a las 11:59 faltan 6h01 -> TOO_EARLY; a las 12:00 -> ELIGIBLE
+    expect(
+      evaluateAppointmentReminderEligibility({
+        bookingDate: "2026-11-27",
+        startTime: "18:00",
+        createdAt: createdPrevDay,
+        now: new Date("2026-11-27T11:59:00-03:00"),
+      }),
+    ).toMatchObject({ eligible: false, reason: "TOO_EARLY" });
+
+    expect(
+      evaluateAppointmentReminderEligibility({
+        bookingDate: "2026-11-27",
+        startTime: "18:00",
+        createdAt: createdPrevDay,
+        now: new Date("2026-11-27T12:00:00-03:00"),
+      }),
+    ).toMatchObject({ eligible: true, reason: "ELIGIBLE" });
+
+    // Reserva sobre la hora (creado a las 11:00 para las 18:00 = 7h antes < 8h) -> omitido
+    expect(
+      evaluateAppointmentReminderEligibility({
+        bookingDate: "2026-11-27",
+        startTime: "18:00",
+        createdAt: "2026-11-27T11:00:00-03:00",
+        now: new Date("2026-11-27T12:30:00-03:00"),
+      }),
+    ).toMatchObject({ eligible: false, reason: "CREATED_TOO_CLOSE_TO_APPOINTMENT" });
+
+    // Turno ya comenzado
+    expect(
+      evaluateAppointmentReminderEligibility({
+        bookingDate: "2026-11-27",
+        startTime: "18:00",
+        createdAt: createdPrevDay,
+        now: new Date("2026-11-27T18:00:00-03:00"),
+      }),
+    ).toMatchObject({ eligible: false, reason: "ALREADY_STARTED" });
   });
 });

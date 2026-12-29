@@ -28,5 +28,18 @@ export default definePlugin(app => {
     } catch (err) {
       console.error('[Scheduled Notification Recovery Error]:', err);
     }
+
+    try {
+      const { runScheduledRecurrencesAndReminders } = await import('../../src/lib/kani-recurring-notifications');
+      const recResult = await runScheduledRecurrencesAndReminders();
+      if (
+        recResult &&
+        (recResult.remindersSent > 0 || recResult.generatedOccurrences > 0 || recResult.groupedEmailsSent > 0)
+      ) {
+        console.log('[Scheduled Recurrences & Reminders]:', JSON.stringify(recResult));
+      }
+    } catch (err) {
+      console.error('[Scheduled Recurrences & Reminders Error]:', err);
+    }
   });
 });
