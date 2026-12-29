@@ -11,7 +11,7 @@ export const DEFAULT_PONTIUN_CLIENT_RECURRING_CREATED_TEMPLATE_NAME = "kani_clie
 export const DEFAULT_PONTIUN_BARBER_RECURRING_CREATED_TEMPLATE_NAME = "kani_barbero_turno_fijo_creado";
 export const DEFAULT_PONTIUN_CLIENT_RECURRING_CANCELLED_TEMPLATE_NAME = "kani_cliente_turno_fijo_cancelado";
 export const DEFAULT_PONTIUN_BARBER_RECURRING_CANCELLED_TEMPLATE_NAME = "kani_barbero_turno_fijo_cancelado";
-export const DEFAULT_PONTIUN_CLIENT_REMINDER_TEMPLATE_NAME = "kani_cliente_recordatorio_turno";
+export const DEFAULT_PONTIUN_CLIENT_REMINDER_TEMPLATE_NAME = "kani_cliente_recordatorio_turno_v2";
 export const DEFAULT_PONTIUN_TEMPLATE_LANGUAGE = "es_AR";
 
 export type PontiunAppointmentPayload = {
@@ -1451,7 +1451,7 @@ export async function sendPontiunRecurringSeriesBarberConfirmation(
 
 /**
  * Envía el WhatsApp de recordatorio automático (6 hs antes, en franja 08:30-21:00) al CLIENTE (6 parámetros).
- * Plantilla: kani_cliente_recordatorio_turno (es_AR)
+ * Plantilla: kani_cliente_recordatorio_turno_v2 (es_AR)
  * {{1}} Nombre, {{2}} Fecha, {{3}} Horario, {{4}} Servicio, {{5}} Barbero, {{6}} Link de cancelación
  */
 export async function sendPontiunAppointmentReminder(

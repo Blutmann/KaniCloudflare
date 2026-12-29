@@ -340,7 +340,7 @@ describe("Turno fijo (se repite) — UI & Pontiun", () => {
     const remBody = JSON.parse(fetchMock.mock.calls[2]![1].body) as {
       template: { name: string; language: string; components: Array<{ parameters: Array<{ text: string }> }> };
     };
-    expect(remBody.template.name).toBe("kani_cliente_recordatorio_turno");
+    expect(remBody.template.name).toBe("kani_cliente_recordatorio_turno_v2");
     expect(remBody.template.components[0]!.parameters.map((p) => p.text)).toEqual([
       "Lucas Gómez",
       "Viernes 27/11/2026",
