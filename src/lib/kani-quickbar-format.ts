@@ -73,6 +73,34 @@ export function formatLongSpanishDate(iso: string): string {
   return `${weekday} ${parts.day} de ${month}`;
 }
 
+export function formatShortDateWithYear(iso: string): string {
+  const parts = parseIsoParts(iso);
+  if (!parts) return "";
+  const dd = String(parts.day).padStart(2, "0");
+  const mon = QUICKBAR_MONTHS_ES[parts.monthIdx] ?? "";
+  return `${dd} ${mon} ${parts.year}`;
+}
+
+export function formatCompactQuickbarRange(start: string, end: string, today: string): string {
+  const s = parseIsoParts(start);
+  const e = parseIsoParts(end);
+  if (!s || !e) return "Rango";
+  if (start === end) return formatCompactQuickbarDate(start, today);
+  const sd = String(s.day).padStart(2, "0");
+  const ed = String(e.day).padStart(2, "0");
+  const sm = QUICKBAR_MONTHS_ES[s.monthIdx] ?? "";
+  const em = QUICKBAR_MONTHS_ES[e.monthIdx] ?? "";
+  if (s.year === e.year && s.monthIdx === e.monthIdx) {
+    return `${sd}-${ed} ${sm}`;
+  }
+  if (s.year !== e.year) {
+    const sy = String(s.year).slice(-2);
+    const ey = String(e.year).slice(-2);
+    return `${sd} ${sm} ${sy} - ${ed} ${em} ${ey}`;
+  }
+  return `${sd} ${sm} - ${ed} ${em}`;
+}
+
 export function formatQuickbarBarberCode(
   currentBarberId: string,
   barbers: Array<{ id: string; name: string }>,

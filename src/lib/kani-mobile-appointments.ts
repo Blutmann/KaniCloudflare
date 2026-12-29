@@ -155,7 +155,8 @@ export type ScheduleDatePreset =
   | 'NEXT_7_DAYS'
   | 'NEXT_14_DAYS'
   | 'NEXT_21_DAYS'
-  | 'SPECIFIC';
+  | 'SPECIFIC'
+  | 'CUSTOM';
 
 export const schedulePresets: ScheduleDatePreset[] = [
   'TODAY',
@@ -166,6 +167,7 @@ export const schedulePresets: ScheduleDatePreset[] = [
   'NEXT_14_DAYS',
   'NEXT_21_DAYS',
   'SPECIFIC',
+  'CUSTOM',
 ];
 
 export const schedulePresetLabels: Record<ScheduleDatePreset, string> = {
@@ -177,12 +179,14 @@ export const schedulePresetLabels: Record<ScheduleDatePreset, string> = {
   NEXT_14_DAYS: 'Próximos 14 días',
   NEXT_21_DAYS: 'Próximos 21 días',
   SPECIFIC: 'Fecha específica',
+  CUSTOM: 'Rango personalizado',
 };
 
 export function dateRangeForSchedulePreset(
   preset: ScheduleDatePreset,
   today: string,
   specificDate = '',
+  customEndDate = '',
 ): MobileDateRange {
   if (preset === 'TODAY') {
     return { start: today, end: today };
@@ -215,6 +219,12 @@ export function dateRangeForSchedulePreset(
     if (!specificDate) return null;
     const clamped = specificDate < today ? today : specificDate;
     return { start: clamped, end: clamped };
+  }
+  if (preset === 'CUSTOM') {
+    if (!specificDate || !customEndDate) return null;
+    const clampedStart = specificDate < today ? today : specificDate;
+    const clampedEnd = customEndDate < clampedStart ? clampedStart : customEndDate;
+    return { start: clampedStart, end: clampedEnd };
   }
   return null;
 }

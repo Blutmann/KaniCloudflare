@@ -27,8 +27,10 @@ import {
 } from "@/lib/kani-mobile-appointments";
 import {
   formatCompactQuickbarDate,
+  formatCompactQuickbarRange,
   formatLongSpanishDate,
   formatQuickbarBarberCode,
+  formatShortDateWithYear,
 } from "@/lib/kani-quickbar-format";
 import { dateLabel, minutes, formatAdminScheduleDate, type Barber } from "@/lib/kani-model";
 import {
@@ -86,6 +88,7 @@ export function scheduleQuickbarPeriodLabel(
   preset: ScheduleDatePreset,
   today: string,
   specificDate: string,
+  customEndDate = "",
 ): string {
   switch (preset) {
     case "TODAY":
@@ -104,6 +107,10 @@ export function scheduleQuickbarPeriodLabel(
       return "Este mes";
     case "SPECIFIC":
       return formatCompactQuickbarDate(specificDate || today, today);
+    case "CUSTOM":
+      return specificDate && customEndDate
+        ? formatCompactQuickbarRange(specificDate, customEndDate, today)
+        : "Rango";
     default:
       return schedulePresetLabels[preset] ?? "Hoy";
   }
@@ -341,11 +348,14 @@ export function AdminScheduleManager() {
   const [businessToday, setBusinessToday] = useState(() => businessDateToday());
   const [datePreset, setDatePreset] = useState<ScheduleDatePreset>("TODAY");
   const [specificDate, setSpecificDate] = useState(() => businessDateToday());
+  const [customEndDate, setCustomEndDate] = useState(() => businessDateToday());
   const [barberFilter, setBarberFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<ScheduleStatusFilter>("ALL");
   const [dateModalOpen, setDateModalOpen] = useState(false);
-  const [dateModalTab, setDateModalTab] = useState<"DATE" | "PERIOD">("DATE");
+  const [dateModalTab, setDateModalTab] = useState<"DATE" | "RANGE" | "PERIOD">("DATE");
   const [draftSpecificDate, setDraftSpecificDate] = useState(() => businessDateToday());
+  const [draftRangeStart, setDraftRangeStart] = useState(() => businessDateToday());
+  const [draftRangeEnd, setDraftRangeEnd] = useState(() => businessDateToday());
   const [draftModalPreset, setDraftModalPreset] = useState<ScheduleDatePreset | null>(null);
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
@@ -527,8 +537,8 @@ export function AdminScheduleManager() {
   }, []);
 
   const dateRange = useMemo(
-    () => dateRangeForSchedulePreset(datePreset, businessToday, specificDate),
-    [businessToday, datePreset, specificDate],
+    () => dateRangeForSchedulePreset(datePreset, businessToday, specificDate, customEndDate),
+    [businessToday, customEndDate, datePreset, specificDate],
   );
   const selectedRows = useMemo(() => {
     if (profile.role === "BARBER")
@@ -787,16 +797,28 @@ export function AdminScheduleManager() {
     setSpecificDate(
       next === "TOMORROW"
         ? addCalendarDays(businessToday, 1)
-        : next === "SPECIFIC"
+        : next === "SPECIFIC" || next === "CUSTOM"
           ? specificDate || businessToday
           : businessToday,
     );
+    if (next === "CUSTOM") {
+      const nextStart = specificDate && specificDate >= businessToday ? specificDate : businessToday;
+      setCustomEndDate((current) => (current && current >= nextStart ? current : nextStart));
+    }
     setDatePreset(next);
   }
 
   function selectSpecificDate(next: string) {
     setSpecificDate(next && next >= businessToday ? next : businessToday);
     setDatePreset("SPECIFIC");
+  }
+
+  function selectCustomRange(start: string, end: string) {
+    const clampedStart = start && start >= businessToday ? start : businessToday;
+    const clampedEnd = end && end >= clampedStart ? end : clampedStart;
+    setSpecificDate(clampedStart);
+    setCustomEndDate(clampedEnd);
+    setDatePreset("CUSTOM");
   }
 
   async function saveSlot(slot: ScheduleSlot, nextStatus: AvailabilitySlot["status"]) {
@@ -897,8 +919,20 @@ export function AdminScheduleManager() {
   }, [filteredSlots]);
 
   const showBarberToggle = isStaffOperator(profile.role);
-  const periodQuickLabel = scheduleQuickbarPeriodLabel(datePreset, businessToday, specificDate);
+  const periodQuickLabel = scheduleQuickbarPeriodLabel(
+    datePreset,
+    businessToday,
+    specificDate,
+    customEndDate,
+  );
   const isCustomDateActive = !SCHEDULE_QUICKBAR_PERIOD_CYCLE.includes(datePreset);
+  const isDraftRangeInvalid = Boolean(
+    draftRangeStart && draftRangeEnd && draftRangeEnd < draftRangeStart,
+  );
+  const isDraftRangePast = Boolean(
+    (draftRangeStart && draftRangeStart < businessToday) ||
+      (draftRangeEnd && draftRangeEnd < businessToday),
+  );
   const activeBarberRow =
     permittedRows.find((row) => row.name === barberFilter) ?? permittedRows[0];
   const barberQuickInfo = formatQuickbarBarberCode(activeBarberRow?.id ?? "", permittedRows);
@@ -907,9 +941,30 @@ export function AdminScheduleManager() {
     setDraftSpecificDate(
       specificDate && specificDate >= businessToday ? specificDate : businessToday,
     );
+    const initialStart =
+      datePreset === "CUSTOM"
+        ? specificDate && specificDate >= businessToday
+          ? specificDate
+          : businessToday
+        : dateRange?.start && dateRange.start >= businessToday
+          ? dateRange.start
+          : businessToday;
+    const initialEnd =
+      datePreset === "CUSTOM"
+        ? customEndDate && customEndDate >= initialStart
+          ? customEndDate
+          : initialStart
+        : dateRange?.end && dateRange.end >= initialStart
+          ? dateRange.end
+          : initialStart;
+    setDraftRangeStart(initialStart);
+    setDraftRangeEnd(initialEnd);
     if (SCHEDULE_MODAL_PERIOD_PRESETS.includes(datePreset)) {
       setDraftModalPreset(datePreset);
       setDateModalTab("PERIOD");
+    } else if (datePreset === "CUSTOM") {
+      setDraftModalPreset(null);
+      setDateModalTab("RANGE");
     } else {
       setDraftModalPreset(null);
       setDateModalTab("DATE");
@@ -920,6 +975,12 @@ export function AdminScheduleManager() {
   function handleApplyModalDate() {
     if (!draftSpecificDate || draftSpecificDate < businessToday) return;
     selectSpecificDate(draftSpecificDate);
+    setDateModalOpen(false);
+  }
+
+  function handleApplyModalRange() {
+    if (!draftRangeStart || !draftRangeEnd || isDraftRangeInvalid || isDraftRangePast) return;
+    selectCustomRange(draftRangeStart, draftRangeEnd);
     setDateModalOpen(false);
   }
 
@@ -1071,11 +1132,11 @@ export function AdminScheduleManager() {
         >
           <DialogTitle>Elegir fecha o período</DialogTitle>
           <DialogDescription className="sr-only">
-            Seleccioná un día puntual desde hoy en adelante o un período predefinido.
+            Seleccioná un día puntual desde hoy en adelante, un rango personalizado o un período predefinido.
           </DialogDescription>
 
           <div
-            className="v2-turnos-date-tabs is-two-cols"
+            className="v2-turnos-date-tabs"
             role="tablist"
             aria-label="Tipo de selección de fecha en horarios"
           >
@@ -1089,6 +1150,17 @@ export function AdminScheduleManager() {
               onClick={() => setDateModalTab("DATE")}
             >
               Fecha
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="v2-horarios-tab-range"
+              aria-selected={dateModalTab === "RANGE"}
+              aria-controls="v2-horarios-panel-range"
+              className={`v2-turnos-date-tab${dateModalTab === "RANGE" ? " is-active" : ""}`}
+              onClick={() => setDateModalTab("RANGE")}
+            >
+              Rango
             </button>
             <button
               type="button"
@@ -1141,6 +1213,83 @@ export function AdminScheduleManager() {
                 onClick={handleApplyModalDate}
               >
                 Ver este día
+              </button>
+            </div>
+          )}
+
+          {dateModalTab === "RANGE" && (
+            <div
+              id="v2-horarios-panel-range"
+              role="tabpanel"
+              aria-labelledby="v2-horarios-tab-range"
+              className="v2-turnos-date-panel"
+            >
+              <div className="v2-turnos-date-section">
+                <div className="v2-turnos-date-range-grid">
+                  <div className="v2-turnos-date-range-field">
+                    <label htmlFor="schedule-modal-range-start">Fecha desde</label>
+                    <div className="v2-reschedule-date-trigger v2-turnos-date-range-trigger">
+                      <span className="v2-reschedule-date-display">
+                        {draftRangeStart ? formatShortDateWithYear(draftRangeStart) : "Desde"}
+                      </span>
+                      <CalendarDays size={14} className="v2-reschedule-date-icon" aria-hidden="true" />
+                      <input
+                        id="schedule-modal-range-start"
+                        type="date"
+                        min={businessToday}
+                        aria-label="Fecha desde"
+                        className="v2-reschedule-date-native"
+                        value={draftRangeStart}
+                        onClick={(e) => {
+                          try {
+                            (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
+                          } catch {
+                            // Fallback al comportamiento nativo
+                          }
+                        }}
+                        onChange={(e) => setDraftRangeStart(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div className="v2-turnos-date-range-field">
+                    <label htmlFor="schedule-modal-range-end">Fecha hasta</label>
+                    <div className="v2-reschedule-date-trigger v2-turnos-date-range-trigger">
+                      <span className="v2-reschedule-date-display">
+                        {draftRangeEnd ? formatShortDateWithYear(draftRangeEnd) : "Hasta"}
+                      </span>
+                      <CalendarDays size={14} className="v2-reschedule-date-icon" aria-hidden="true" />
+                      <input
+                        id="schedule-modal-range-end"
+                        type="date"
+                        min={draftRangeStart && draftRangeStart >= businessToday ? draftRangeStart : businessToday}
+                        aria-label="Fecha hasta"
+                        className="v2-reschedule-date-native"
+                        value={draftRangeEnd}
+                        onClick={(e) => {
+                          try {
+                            (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
+                          } catch {
+                            // Fallback al comportamiento nativo
+                          }
+                        }}
+                        onChange={(e) => setDraftRangeEnd(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                </div>
+                {isDraftRangeInvalid && (
+                  <p className="v2-range-warning" role="alert">
+                    La fecha &apos;Fecha hasta&apos; debe ser igual o posterior a &apos;Fecha desde&apos;.
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                className="v2-primary v2-turnos-date-apply-btn"
+                disabled={isDraftRangeInvalid || isDraftRangePast || !draftRangeStart || !draftRangeEnd}
+                onClick={handleApplyModalRange}
+              >
+                Aplicar rango
               </button>
             </div>
           )}
