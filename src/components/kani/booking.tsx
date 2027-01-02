@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Check, Clock3, Coffee, CalendarDays, UserRound, Users, ChevronLeft, ChevronRight, ArrowLeft, CircleAlert, MapPin, Instagram, Tag, Loader2, X } from 'lucide-react';
+import { Check, Clock3, Coffee, CalendarDays, UserRound, Users, ChevronLeft, ChevronRight, ChevronDown, ArrowLeft, CircleAlert, MapPin, Instagram, Tag, Loader2, X } from 'lucide-react';
 import { validateBenefitCodeQuoteFn } from '@/lib/kani-benefit-codes.functions';
 import { normalizeBenefitCode, type BenefitQuote } from '@/lib/kani-benefit-codes';
 import { readConfirmationSoundEnabled, unlockConfirmationAudio } from '@/components/kani/experimental/liquid-glass-feedback';
@@ -286,6 +286,7 @@ export function Booking({
   const [month, setMonth] = useState(() => parseDate(initialDate ? initialDate : businessDateToday()));
   const [contact, setContact] = useState(() => initialContact ?? { name: '', email: '', phone: '', notes: '' });
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [summaryExpanded, setSummaryExpanded] = useState(true);
   const [touched, setTouched] = useState<Record<ContactField, boolean>>({ name: false, phone: false, email: false, notes: false });
   const [phoneCountry, setPhoneCountry] = useState<PhoneCountry>('AR');
   const [benefitCodeInput, setBenefitCodeInput] = useState('');
@@ -2359,7 +2360,9 @@ export function Booking({
                             ? 'hoy'
                             : offset === 1
                               ? 'mañana'
-                              : fullWeekdays[d.getDay()];
+                              : offset > 6
+                                ? `el ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`
+                                : fullWeekdays[d.getDay()];
                         return { count, dayLabel };
                       }
                     }
@@ -2974,7 +2977,7 @@ export function Booking({
                 {/* Aceptación obligatoria (2 renglones, pegada al código) */}
                 <label
                   className="booking-summary-card booking-summary-legal-disclaimer flex items-center gap-3 text-xs text-muted-foreground text-left leading-snug cursor-pointer select-none"
-                  style={{ padding: '10px 14px', marginTop: 0, marginBottom: '8px' }}
+                  style={{ padding: '9px 14px', marginTop: 0, marginBottom: 0 }}
                 >
                   <input
                     type="checkbox"
@@ -3006,13 +3009,13 @@ export function Booking({
                 </label>
                 {/* Aviso separado de cancelación <= 2 hs / inasistencia */}
                 <div
-                  className="booking-summary-card summary-pending-notice summary-card-notice flex items-center gap-2.5 text-xs"
+                  className="booking-summary-card booking-summary-policy-notice summary-card-notice flex items-center gap-2 text-[11.5px] sm:text-xs"
                   role="note"
-                  style={{ padding: '10px 14px', marginTop: 0, marginBottom: '8px' }}
+                  style={{ padding: '8px 14px', marginTop: 0, marginBottom: 0 }}
                 >
                   <Clock3 size={14} className="shrink-0" aria-hidden="true" />
-                  <p className="m-0 leading-snug">
-                    Cancelar con <strong>2 hs o menos de anticipación</strong> o faltar genera saldo pendiente.
+                  <p className="m-0 leading-snug truncate">
+                    Cancelar con <strong>≤ 2 hs</strong> o faltar genera saldo pendiente.
                   </p>
                 </div>
                 {/* Card 1: Datos personales compactada */}
@@ -3037,6 +3040,38 @@ export function Booking({
                 </section>}
 
                 <ExperimentalLayout enabled={isV2 || isFiveSteps} className="booking-summary-card booking-v2-unified-summary">
+                <button
+                  type="button"
+                  onClick={() => setSummaryExpanded((prev) => !prev)}
+                  aria-expanded={summaryExpanded}
+                  aria-controls="booking-summary-collapsible-content"
+                  className="booking-summary-toggle w-full flex items-center justify-between gap-3 text-left cursor-pointer"
+                >
+                  <span className="flex items-baseline gap-2 min-w-0">
+                    <span className="text-xs sm:text-sm font-semibold text-foreground tracking-tight">
+                      Resumen del turno
+                    </span>
+                    {!summaryExpanded && (
+                      <span className="text-[11px] sm:text-xs text-muted-foreground truncate">
+                        {money(appliedBenefit ? appliedBenefit.finalPriceArs : effectiveServicePrice)}
+                        {appliedBenefit?.type === 'NO_DEPOSIT'
+                          ? ' · Sin seña'
+                          : appliedBenefit?.type === 'FREE_SERVICE'
+                            ? ' · Bonificado'
+                            : ` · Seña ${money(depositArs)}`}
+                      </span>
+                    )}
+                  </span>
+                  <ChevronDown
+                    size={16}
+                    aria-hidden="true"
+                    className="shrink-0 text-muted-foreground transition-transform duration-200"
+                    style={{ transform: summaryExpanded ? 'rotate(180deg)' : 'rotate(0deg)' }}
+                  />
+                </button>
+
+                {summaryExpanded && (
+                  <div id="booking-summary-collapsible-content" className="booking-summary-collapsible-body">
                 {/* Card 2: Datos del turno compactada */}
                 <section className={`${isV2 || isFiveSteps ? '' : 'booking-summary-card '}summary-appointment-card`} aria-label="Datos del turno">
                   <dl className="summary-details-list flex flex-col gap-1.5 sm:gap-2.5 text-xs sm:text-sm">
@@ -3126,6 +3161,8 @@ export function Booking({
                     <p className="summary-payment-note mt-1.5 text-xs text-muted-foreground">La seña cubre el total del servicio.</p>
                   )}
                 </section>
+                  </div>
+                )}
 
                 </ExperimentalLayout>
 
