@@ -2428,6 +2428,7 @@ export function V2Appointments({
         open={!!action}
         onOpenChange={(open) => {
           if (!open && !busy) {
+            setSendNoShowWhatsApp(false);
             setAction(null);
             setRescheduleTime("");
             setRescheduleSlots([]);
@@ -2471,6 +2472,7 @@ export function V2Appointments({
               const isSundaySelected = Boolean(rescheduleDate) && parseDate(rescheduleDate).getDay() === 0;
               const closeRescheduleDialog = () => {
                 if (busy) return;
+                setSendNoShowWhatsApp(false);
                 setAction(null);
                 setRescheduleTime("");
                 setRescheduleSlots([]);
