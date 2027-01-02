@@ -2451,7 +2451,8 @@ ${isNoDeposit ? `
                 <tr>
                   <td style="padding: 18px 20px;">
                     <p style="margin: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 14px; line-height: 1.55; color: #F5F5F5;">
-                      Se establece una tolerancia de 10 minutos a partir del horario reservado. Transcurrido ese plazo, el turno podrá ser cancelado para respetar la atención de los siguientes clientes.
+                      Se establece una tolerancia de 10 minutos a partir del horario reservado. Transcurrido ese plazo, el turno podrá ser cancelado para respetar la atención de los siguientes clientes.<br><br>
+                      Recordá avisar con al menos <strong style="color: #F5F5F5;">2 horas de anticipación</strong> si no podés asistir. Cancelaciones con 2 hs o menos o inasistencias generan saldo pendiente por el total del servicio (descontando la seña), abonable por transferencia o en tu próxima visita.
                     </p>
                   </td>
                 </tr>
@@ -2570,6 +2571,7 @@ ${instagramUrl}
 PUNTUALIDAD
 
 Se establece una tolerancia de 10 minutos a partir del horario reservado. Transcurrido ese plazo, el turno podrá ser cancelado para respetar la atención de los siguientes clientes.
+Recordá avisar con al menos 2 horas de anticipación si no podés asistir. Cancelaciones con 2 hs o menos o inasistencias generan saldo pendiente por el total del servicio (descontando la seña), abonable por transferencia o en tu próxima visita.
 
 --------------------------------------------------
 © 2026 Kani Barber Studio · San Isidro Labrador 7, Martínez
@@ -3438,7 +3440,8 @@ ${hasAccreditedDeposit && safe.deposit ? `
                 ¿Necesitás cancelar tu turno? Podés hacerlo online hasta 24 hs antes desde
                 <a href="${cancellationUrl}" target="_blank" rel="noopener noreferrer" style="color: #B99A5B; text-decoration: underline;">
                   este enlace de cancelación
-                </a>.
+                </a>.<br />
+                Recordá avisar con al menos 2 horas de anticipación si no podés asistir: cancelaciones tardías o inasistencias generan saldo pendiente por el total del servicio (descontando la seña).
               </p>
             </td>
           </tr>
@@ -3484,6 +3487,8 @@ ACCIONES:
 • Cancelar turno (hasta 24 hs antes): ${cancellationUrl}
 • Ver ubicación: ${mapsUrl}
 • Contactar por WhatsApp: ${whatsAppUrl}
+
+Recordá avisar con al menos 2 horas de anticipación si no podés asistir: cancelaciones tardías o inasistencias generan saldo pendiente por el total del servicio (descontando la seña).
 
 Kani Barber Studio · San Isidro Labrador 7, Martínez
 Lunes a sábados de 10:00 a 20:00 hs`;
@@ -3919,6 +3924,242 @@ export const sendMembershipActivatedNotificationServerFn = createServerFn({ meth
     return {
       sent: whatsappSent || emailSent,
       ...(lastError && !whatsappSent && !emailSent ? { error: lastError } : {}),
+    };
+  });
+
+export function buildNoShowEmail(payload: {
+  clientName: string;
+  bookingDate: string;
+  startTime: string;
+  serviceName: string;
+  pendingAmountArs: number;
+  depositPaidArs: number;
+  totalPriceArs: number;
+  termsUrl?: string;
+}): { subject: string; html: string; text: string } {
+  const safeClient = escapeHtml(payload.clientName || "Cliente");
+  const safeService = escapeHtml(payload.serviceName || "Corte");
+  const safeDate = escapeHtml(formatAppointmentDateCompact(payload.bookingDate));
+  const safeTime = escapeHtml((payload.startTime || "").slice(0, 5));
+  const pendingFormatted = escapeHtml(formatArs(payload.pendingAmountArs));
+  const depositFormatted = escapeHtml(formatArs(payload.depositPaidArs));
+  const totalFormatted = escapeHtml(formatArs(payload.totalPriceArs));
+  const termsUrl = payload.termsUrl || "https://www.kanibarber.com/terminos-y-condiciones#inasistencias";
+  const subject = "[KANI] Aviso de inasistencia y saldo pendiente";
+
+  const html = `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${subject}</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #0D0D0D; color: #F5F5F5; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #0D0D0D; padding: 24px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 600px; background-color: #161616; border: 1px solid #2A2A2A; border-radius: 16px; overflow: hidden;">
+          <tr>
+            <td align="center" style="padding: 28px 24px 16px;">
+              <span style="display: inline-block; padding: 5px 12px; border-radius: 999px; background-color: rgba(185, 154, 91, 0.16); color: #B99A5B; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;">
+                Aviso sobre tu turno
+              </span>
+              <h1 style="margin: 14px 0 8px; font-size: 22px; line-height: 1.25; color: #FFFFFF;">
+                Inasistencia o cancelación tardía
+              </h1>
+              <p style="margin: 0; font-size: 14px; line-height: 1.55; color: #B8B8B8;">
+                Hola ${safeClient}, registramos una inasistencia o cancelación con 2 hs o menos de anticipación en tu turno en Kani Barber Studio.
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 12px 24px;">
+              <div style="background-color: #1E1E1E; border: 1px solid #2E2E2E; border-radius: 12px; padding: 18px; font-size: 14px; color: #E5E5E5; line-height: 1.6;">
+                <p style="margin: 0 0 6px;"><strong>Fecha:</strong> ${safeDate}</p>
+                <p style="margin: 0 0 6px;"><strong>Horario:</strong> ${safeTime} hs</p>
+                <p style="margin: 0 0 6px;"><strong>Servicio:</strong> ${safeService}</p>
+                <p style="margin: 0 0 6px;"><strong>Valor del servicio:</strong> ${totalFormatted}</p>
+                <p style="margin: 0 0 6px;"><strong>Seña descontada:</strong> ${depositFormatted}</p>
+                <p style="margin: 10px 0 0; font-size: 16px; color: #B99A5B;"><strong>Saldo pendiente:</strong> ${pendingFormatted}</p>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 4px 24px 20px;">
+              <div style="padding: 14px 16px; border-radius: 10px; background-color: rgba(185, 154, 91, 0.08); border-left: 3px solid #B99A5B; font-size: 13px; line-height: 1.55; color: #D4D4D4;">
+                Este saldo no se debita automáticamente de tu tarjeta. Podés abonarlo <strong>por transferencia</strong> respondiendo a nuestro WhatsApp o antes de tu próxima atención en el local (ya sea reservando un nuevo turno o concurriendo por orden de llegada).
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding: 0 24px 24px;">
+              <a href="${termsUrl}" target="_blank" rel="noopener noreferrer" style="display: inline-block; padding: 10px 18px; border-radius: 8px; border: 1px solid #B99A5B; color: #B99A5B; text-decoration: none; font-size: 13px; font-weight: 600;">
+                Ver términos y condiciones
+              </a>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding: 8px 24px 28px; font-size: 12px; color: #8C8C8C;">
+              <p style="margin: 0 0 4px; color: #F5F5F5; font-weight: 600;">Kani Barber Studio</p>
+              <p style="margin: 0;">San Isidro Labrador 7, Martínez · Gracias por tu comprensión.</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const text = `${subject}
+
+Hola ${payload.clientName || "Cliente"}, registramos una inasistencia o cancelación con 2 hs o menos de anticipación en tu turno en Kani Barber Studio.
+
+Fecha: ${formatAppointmentDateCompact(payload.bookingDate)}
+Horario: ${(payload.startTime || "").slice(0, 5)} hs
+Servicio: ${payload.serviceName || "Corte"}
+Valor del servicio: ${formatArs(payload.totalPriceArs)}
+Seña descontada: ${formatArs(payload.depositPaidArs)}
+Saldo pendiente: ${formatArs(payload.pendingAmountArs)}
+
+Este saldo no se debita automáticamente de tu tarjeta. Podés abonarlo por transferencia respondiendo a nuestro WhatsApp o antes de tu próxima atención en el local (con turno o por orden de llegada).
+
+Condiciones vigentes: ${termsUrl}
+Gracias por tu comprensión. ¡Te esperamos en Kani!`;
+
+  return { subject, html, text };
+}
+
+export const sendAppointmentNoShowNoticeServerFn = createServerFn({ method: "POST" })
+  .validator((data: { appointmentId: string; token?: string }) => {
+    if (!data?.appointmentId?.trim()) throw new Error("APPOINTMENT_ID_REQUIRED");
+    return { appointmentId: data.appointmentId.trim(), token: data.token };
+  })
+  .handler(async ({ data }): Promise<{ sent: boolean; whatsappSent?: boolean; emailSent?: boolean; pendingAmountArs?: number; templatePendingOrUnapproved?: boolean; error?: string }> => {
+    let token = data.token?.trim();
+    if (!token) {
+      try {
+        const { getRequestAuthToken } = await import("./kani-notifications.server");
+        token = getRequestAuthToken();
+      } catch { /* ignored */ }
+    }
+    if (!token) {
+      return { sent: false, error: "AUTH_REQUIRED" };
+    }
+
+    const supabase = await createRequestSupabaseClient(token);
+    const { data: { user }, error: userError } = await supabase.auth.getUser(token);
+    if (userError || !user) {
+      return { sent: false, error: "AUTH_INVALID" };
+    }
+
+    const { data: apt, error: fetchErr } = await supabase
+      .from("appointments")
+      .select(
+        "id, booking_date, start_time, booking_client_name, service_price_ars, custom_service_name, deposit_amount_ars, deposit_paid, clients(name, phone, email), services(name, price_ars)",
+      )
+      .eq("id", data.appointmentId)
+      .maybeSingle();
+
+    if (fetchErr || !apt) {
+      return { sent: false, error: fetchErr?.message || "APPOINTMENT_NOT_FOUND" };
+    }
+
+    const clientObj = Array.isArray((apt as any).clients) ? (apt as any).clients[0] : (apt as any).clients;
+    const serviceObj = Array.isArray((apt as any).services) ? (apt as any).services[0] : (apt as any).services;
+    const clientName =
+      (typeof (apt as any).booking_client_name === "string" && (apt as any).booking_client_name.trim()) ||
+      (typeof clientObj?.name === "string" && clientObj.name.trim()) ||
+      "Cliente";
+    const clientPhone = typeof clientObj?.phone === "string" ? clientObj.phone.trim() : "";
+    const clientEmail = typeof clientObj?.email === "string" ? clientObj.email.trim() : "";
+
+    const serviceName =
+      (typeof (apt as any).custom_service_name === "string" && (apt as any).custom_service_name.trim()) ||
+      (typeof serviceObj?.name === "string" && serviceObj.name.trim()) ||
+      "Corte";
+    const totalPriceArs = Number((apt as any).service_price_ars ?? serviceObj?.price_ars ?? 0);
+    const depositPaidArs = (apt as any).deposit_paid === true
+      ? Number((apt as any).deposit_amount_ars ?? 0)
+      : 0;
+    const pendingAmountArs = Math.max(0, Math.round(totalPriceArs - depositPaidArs));
+
+    let whatsappSent = false;
+    let templatePendingOrUnapproved = false;
+    let lastError: string | undefined;
+
+    if (clientPhone) {
+      const { sendPontiunClientNoShowNotice } = await import("./kani-pontiun");
+      const result = await sendPontiunClientNoShowNotice({
+        appointmentId: data.appointmentId,
+        clientName,
+        clientPhone,
+        bookingDate: (apt as any).booking_date,
+        startTime: (apt as any).start_time,
+        serviceName,
+        pendingAmountArs,
+      });
+      whatsappSent = result.success;
+      templatePendingOrUnapproved = Boolean(result.templatePendingOrUnapproved);
+      if (!result.success && result.error) lastError = result.error;
+    }
+
+    let emailSent = false;
+    const hasValidEmail =
+      clientEmail &&
+      clientEmail.includes("@") &&
+      !clientEmail.includes("@cliente.kanibarber.internal");
+    if (hasValidEmail) {
+      const resendApiKey = getRuntimeEnv("RESEND_API_KEY")?.trim();
+      const rawFrom = getRuntimeEnv("RESEND_FROM_EMAIL")?.trim();
+      const fromEmail =
+        rawFrom && !rawFrom.includes("noresponder")
+          ? rawFrom
+          : "Kani Barber <turnos@kanibarber.com>";
+      if (resendApiKey) {
+        try {
+          const emailPayload = buildNoShowEmail({
+            clientName,
+            bookingDate: (apt as any).booking_date,
+            startTime: (apt as any).start_time,
+            serviceName,
+            pendingAmountArs,
+            depositPaidArs,
+            totalPriceArs,
+          });
+          const res = await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${resendApiKey}`,
+              "Content-Type": "application/json",
+              "Idempotency-Key": `kani-no-show-email-${data.appointmentId}-${(apt as any).booking_date}`,
+            },
+            body: JSON.stringify({
+              from: fromEmail,
+              to: [clientEmail],
+              subject: emailPayload.subject,
+              html: emailPayload.html,
+              text: emailPayload.text,
+            }),
+          });
+          if (res.ok) {
+            emailSent = true;
+          } else {
+            lastError = lastError || `EMAIL_HTTP_${res.status}`;
+          }
+        } catch {
+          lastError = lastError || "EMAIL_NETWORK_ERROR";
+        }
+      }
+    }
+
+    return {
+      sent: whatsappSent || emailSent,
+      whatsappSent,
+      emailSent,
+      pendingAmountArs,
+      ...(templatePendingOrUnapproved ? { templatePendingOrUnapproved: true } : {}),
+      ...(!whatsappSent && !emailSent && lastError ? { error: lastError } : {}),
     };
   });
 

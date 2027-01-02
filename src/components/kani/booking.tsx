@@ -285,6 +285,7 @@ export function Booking({
   const [businessToday, setBusinessToday] = useState(() => businessDateToday());
   const [month, setMonth] = useState(() => parseDate(initialDate ? initialDate : businessDateToday()));
   const [contact, setContact] = useState(() => initialContact ?? { name: '', email: '', phone: '', notes: '' });
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [touched, setTouched] = useState<Record<ContactField, boolean>>({ name: false, phone: false, email: false, notes: false });
   const [phoneCountry, setPhoneCountry] = useState<PhoneCountry>('AR');
   const [benefitCodeInput, setBenefitCodeInput] = useState('');
@@ -2851,27 +2852,36 @@ export function Booking({
                   <p className="m-0 leading-normal">{appliedBenefit?.skipOnlinePayment ? "Tu turno se confirma directamente. No requiere pago de seña online." : "Tu turno se confirma cuando se acredita la seña."}</p>
                 </div>
 
-                {/* Texto legal informativo antes del pago */}
-                <p className="booking-summary-legal-disclaimer text-xs text-muted-foreground mt-3 px-1 text-left leading-relaxed">
-                  Al confirmar tu reserva, aceptás nuestros{' '}
-                  <a
-                    href={isOldClassic ? '/terminos-y-condiciones-old' : '/terminos-y-condiciones'}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline underline-offset-2 hover:text-foreground text-gold transition-colors"
-                  >
-                    Términos y Condiciones
-                  </a>{' '}
-                  y nuestra{' '}
-                  <a
-                    href={isOldClassic ? '/politica-de-privacidad-old' : '/politica-de-privacidad'}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline underline-offset-2 hover:text-foreground text-gold transition-colors"
-                  >
-                    Política de Privacidad
-                  </a>.
-                </p>
+                {/* Aceptación obligatoria de política de cancelaciones y términos antes del pago */}
+                <label className="booking-summary-legal-disclaimer mt-3 px-1 flex items-start gap-2.5 text-xs text-muted-foreground text-left leading-relaxed cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={termsAccepted}
+                    onChange={(event) => setTermsAccepted(event.target.checked)}
+                    required
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded border border-border accent-[#B99A5B] cursor-pointer"
+                  />
+                  <span>
+                    Al confirmar tu reserva, aceptás nuestros{' '}
+                    <a
+                      href={isOldClassic ? '/terminos-y-condiciones-old' : '/terminos-y-condiciones'}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline underline-offset-2 hover:text-foreground text-gold transition-colors"
+                    >
+                      Términos y Condiciones
+                    </a>{' '}
+                    y nuestra{' '}
+                    <a
+                      href={isOldClassic ? '/politica-de-privacidad-old' : '/politica-de-privacidad'}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline underline-offset-2 hover:text-foreground text-gold transition-colors"
+                    >
+                      Política de Privacidad
+                    </a>. Cancelar con <strong>2 hs o menos de anticipación</strong> o no asistir genera saldo pendiente por el total del servicio (descontando la seña).
+                  </span>
+                </label>
                 <p className="booking-datos-whatsapp-help text-xs text-muted-foreground mt-2 px-1 text-left leading-relaxed">
                   ¿Tenés alguna duda con la seña?{' '}
                   <a
@@ -2927,7 +2937,7 @@ export function Booking({
             )}
             {(() => {
               const isFinalStep = step === 5 || (isV2 || isFiveSteps) && step === 4;
-              const nextDisabled = (hasActivePaymentAttempt ? false : !canNext) || submitting || isPaymentChecking;
+              const nextDisabled = (hasActivePaymentAttempt ? false : (!canNext || (isFinalStep && !termsAccepted))) || submitting || isPaymentChecking;
               const nextLabel = isFinalStep
                 ? (isPaymentChecking
                     ? 'Comprobando pago…'

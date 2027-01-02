@@ -92,7 +92,7 @@ describe('Kani Barber Studio — Páginas Legales', () => {
       render(<TerminosYCondicionesPage />);
 
       expect(screen.getByRole('heading', { level: 1, name: 'Términos y Condiciones' })).toBeInTheDocument();
-      expect(screen.getByText(/1 de noviembre de 2026/i)).toBeInTheDocument();
+      expect(screen.getByText(/2 de enero de 2027/i)).toBeInTheDocument();
       expect(screen.getByText(/Los presentes Términos y Condiciones regulan la contratación de servicios/i)).toBeInTheDocument();
     });
 
@@ -103,7 +103,7 @@ describe('Kani Barber Studio — Páginas Legales', () => {
         { id: 'servicios', title: 'Servicios' },
         { id: 'reservas', title: 'Reservas' },
         { id: 'senas', title: 'Señas' },
-        { id: 'cancelaciones', title: 'Cancelaciones' },
+        { id: 'cancelaciones', title: 'Cancelaciones y modificaciones de turnos' },
         { id: 'devoluciones', title: 'Devoluciones' },
         { id: 'reprogramaciones', title: 'Reprogramaciones' },
         { id: 'inasistencias', title: 'Inasistencias' },
@@ -127,9 +127,12 @@ describe('Kani Barber Studio — Páginas Legales', () => {
       expect(screen.getByText(/monto requerido de seña es de/i)).toBeInTheDocument();
       expect(screen.getByText(/\$5\.000 ARS/i)).toBeInTheDocument();
       expect(screen.getByText(/Cancelación con 24 horas o más de anticipación/i)).toBeInTheDocument();
+      expect(screen.getByText(/Cancelación con 2 horas o menos de anticipación/i)).toBeInTheDocument();
       expect(screen.getByText(/10 días hábiles/i)).toBeInTheDocument();
-      expect(screen.getByText(/En ningún supuesto se cobrará automáticamente al cliente el saldo pendiente/i)).toBeInTheDocument();
-      expect(screen.getByText(/Se establece una tolerancia de 10 minutos a partir del horario reservado\. Transcurrido ese plazo, el turno podrá ser cancelado para respetar la atención de los siguientes clientes\./i)).toBeInTheDocument();
+      expect(screen.getByText(/Este saldo no se debitará automáticamente de la tarjeta del cliente/i)).toBeInTheDocument();
+      expect(screen.getByText(/concurriendo por orden de llegada/i)).toBeInTheDocument();
+      expect(screen.getByText(/Se establece una tolerancia de 10 minutos a partir del horario reservado\. Transcurrido ese plazo, el turno podrá ser cancelado para respetar la atención de los siguientes clientes, pudiendo encuadrarse como inasistencia conforme a la sección 07\./i)).toBeInTheDocument();
+      expect(screen.getByText(/Compromiso y respeto por el tiempo profesional/i)).toBeInTheDocument();
       expect(screen.getByText(/Ley N° 24\.240 de Defensa del Consumidor/i)).toBeInTheDocument();
       expect(screen.getByText(/Código Civil y Comercial de la Nación/i)).toBeInTheDocument();
       expect(screen.getAllByText(/República Argentina/i).length).toBeGreaterThan(0);
@@ -167,7 +170,7 @@ describe('Kani Barber Studio — Páginas Legales', () => {
   });
 
   describe('4. Cláusula informativa en el flujo de reservas', () => {
-    it('verifica que los archivos de reservas incluyan la leyenda legal con enlaces independientes sin checkbox obligatorio', () => {
+    it('verifica que los archivos de reservas incluyan la leyenda legal con enlaces independientes y aceptación de la regla de 2 horas', () => {
       const fs = require('fs');
       const bookingContent = fs.readFileSync('src/components/kani/booking.tsx', 'utf8');
       const paywayContent = fs.readFileSync('src/components/kani/experimental/payway-booking.tsx', 'utf8');
@@ -177,13 +180,17 @@ describe('Kani Barber Studio — Páginas Legales', () => {
       expect(bookingContent).toContain(expectedText);
       expect(bookingContent).toContain('/terminos-y-condiciones');
       expect(bookingContent).toContain('/politica-de-privacidad');
+      expect(bookingContent).toContain('2 hs o menos de anticipación');
 
       expect(paywayContent).toContain(expectedText);
       expect(paywayContent).toContain('/terminos-y-condiciones');
       expect(paywayContent).toContain('/politica-de-privacidad');
+      expect(paywayContent).toContain('2 hs o menos de anticipación');
 
-      // Comprobar que no se haya agregado un checkbox obligatorio para la leyenda
-      expect(bookingContent).not.toMatch(/<input[^>]+type="checkbox"[^>]*required/i);
+      // Comprobar que booking.tsx incluya el checkbox obligatorio de aceptación
+      expect(bookingContent).toContain('type="checkbox"');
+      expect(bookingContent).toContain('checked={termsAccepted}');
+      expect(bookingContent).toContain('setTermsAccepted(event.target.checked)');
     });
   });
 

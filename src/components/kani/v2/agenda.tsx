@@ -34,7 +34,10 @@ import { readAvailabilityStartsForRange } from "@/lib/kani-availability";
 import { isAvailabilityConflictError } from "@/lib/kani-booking-slots";
 import { notifyActivityChanged } from "@/lib/kani-admin-activity";
 import { checkRescheduleEligibility, filterRescheduleAvailableTimes } from "@/lib/kani-reschedule";
-import { retryNotificationChannelServerFn } from "@/lib/kani-notifications.functions";
+import {
+  retryNotificationChannelServerFn,
+  sendAppointmentNoShowNoticeServerFn,
+} from "@/lib/kani-notifications.functions";
 import { modifyRecurringAppointmentSeries } from "@/lib/kani-recurrences-memberships";
 import { sendRecurringSeriesCancelledNotificationsServerFn } from "@/lib/kani-recurring-notifications";
 import { supabase } from "@/integrations/supabase/client";
@@ -662,6 +665,7 @@ export function V2Appointments({
     appointment?: RealAppointment | null;
   }>({ open: false, mode: "CREATE", appointment: null });
   const [busy, setBusy] = useState(false);
+  const [sendNoShowWhatsApp, setSendNoShowWhatsApp] = useState(false);
   const [message, setMessage] = useState("");
   const [messageTone, setMessageTone] = useState<"success" | "error">("success");
   const [toastState, setToastState] = useState<{
@@ -966,16 +970,47 @@ export function V2Appointments({
 
   async function updateAppointmentActionStatus(targetStatus: "CANCELLED" | "NO_SHOW") {
     if (!action || busy) return;
+    const appointmentId = action.appointment.id;
+    const shouldSendNoShowWa = targetStatus === "NO_SHOW" && sendNoShowWhatsApp;
     setBusy(true);
     setMessage("");
     try {
-      await updateRealAppointmentStatus(action.appointment.id, targetStatus);
-      setAction(null);
-      await data.refresh({ silent: true });
-      const msg =
+      await updateRealAppointmentStatus(appointmentId, targetStatus);
+      let msg =
         targetStatus === "NO_SHOW"
           ? "Turno marcado como ausente."
           : "Turno actualizado.";
+      if (shouldSendNoShowWa) {
+        try {
+          const {
+            data: { session },
+          } = await supabase.auth.getSession();
+          const token = session?.access_token;
+          if (token) {
+            const waRes = await sendAppointmentNoShowNoticeServerFn({
+              data: { appointmentId, token },
+            });
+            if (waRes.whatsappSent && waRes.emailSent) {
+              msg = "Turno marcado como ausente. Aviso enviado por WhatsApp y email.";
+            } else if (waRes.whatsappSent) {
+              msg = "Turno marcado como ausente. Aviso enviado por WhatsApp.";
+            } else if (waRes.emailSent && waRes.templatePendingOrUnapproved) {
+              msg = "Turno marcado como ausente. Aviso enviado por email (WhatsApp pendiente de aprobación).";
+            } else if (waRes.emailSent) {
+              msg = "Turno marcado como ausente. Aviso enviado por email.";
+            } else if (waRes.templatePendingOrUnapproved) {
+              msg = "Turno marcado como ausente. Plantilla de WhatsApp pendiente de aprobación en Meta/Pontiun.";
+            } else {
+              msg = "Turno marcado como ausente. No se pudo enviar el aviso.";
+            }
+          }
+        } catch {
+          msg = "Turno marcado como ausente. No se pudo enviar el aviso por WhatsApp.";
+        }
+      }
+      setSendNoShowWhatsApp(false);
+      setAction(null);
+      await data.refresh({ silent: true });
       setMessageTone("success");
       setMessage(msg);
       showToast(msg, "success");
@@ -2530,6 +2565,17 @@ export function V2Appointments({
 
                 {action.mode === "CLOSE_PAST" ? (
                   <div className="flex flex-col gap-2">
+                    <label className="flex items-start gap-2 rounded-lg border border-border/50 bg-muted/20 px-3 py-2 text-xs text-muted-foreground cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={sendNoShowWhatsApp}
+                        onChange={(e) => setSendNoShowWhatsApp(e.target.checked)}
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#B99A5B]"
+                      />
+                      <span>
+                        Enviar aviso de inasistencia y saldo pendiente por WhatsApp y email (desactivar en excepciones justificadas).
+                      </span>
+                    </label>
                     {/* Fila 1: grid 2 columnas 50% / 50% */}
                     <div className="v2-reschedule-row-pair">
                       <button

@@ -198,7 +198,8 @@ export function buildRecurringSeriesGroupedEmail(payload: GroupedSeriesEmailPayl
           <tr>
             <td style="padding: 8px 24px 20px;">
               <div style="padding: 14px 16px; border-radius: 10px; background-color: rgba(200, 169, 107, 0.08); border-left: 3px solid #C8A96B; font-size: 13px; line-height: 1.5; color: #D4D4D4;">
-                Se establece una tolerancia de 10 minutos a partir del horario reservado. Transcurrido ese plazo, el turno podrá ser cancelado para respetar la atención de los siguientes clientes.
+                Se establece una tolerancia de 10 minutos a partir del horario reservado. Transcurrido ese plazo, el turno podrá ser cancelado para respetar la atención de los siguientes clientes.<br /><br />
+                Recordá avisar con al menos <strong>2 horas de anticipación</strong> si no podés asistir. Cancelaciones con 2 hs o menos o inasistencias generan saldo pendiente por el total del servicio (descontando la seña), abonable por transferencia o en tu próxima visita.
               </div>
             </td>
           </tr>
@@ -230,6 +231,7 @@ ${rowsText}
 
 IMPORTANTE:
 Se establece una tolerancia de 10 minutos a partir del horario reservado. Transcurrido ese plazo, el turno podrá ser cancelado para respetar la atención de los siguientes clientes.
+Recordá avisar con al menos 2 horas de anticipación si no podés asistir. Cancelaciones con 2 hs o menos o inasistencias generan saldo pendiente por el total del servicio (descontando la seña), abonable por transferencia o en tu próxima visita.
 
 Dirección: ${KANI_STUDIO_FULL_ADDRESS}
 Ubicación: ${KANI_MAPS_URL}
@@ -246,7 +248,9 @@ export function buildAppointmentReminderEmail(payload: ReminderEmailPayload): {
   html: string;
   text: string;
 } {
-  const subject = "[KANI] Recordatorio de tu turno de mañana";
+  const isToday = payload.bookingDate === businessDateToday();
+  const whenLabel = isToday ? "hoy" : "mañana";
+  const subject = `[KANI] Recordatorio de tu turno de ${whenLabel}`;
   const logoUrl = confirmationEmailLogo(payload.appUrl);
   const cancelUrl = buildCancellationUrl(payload.appointmentId, payload.appUrl);
   const safeClient = escapeHtml(payload.clientName || "Cliente");
@@ -274,10 +278,10 @@ export function buildAppointmentReminderEmail(payload: ReminderEmailPayload): {
                 Recordatorio de turno
               </span>
               <h1 style="margin: 14px 0 8px; font-size: 24px; line-height: 1.25; color: #FFFFFF;">
-                ¡Te esperamos mañana en KANI!
+                ¡Te esperamos ${whenLabel} en KANI!
               </h1>
               <p style="margin: 0; font-size: 14px; line-height: 1.55; color: #B8B8B8;">
-                Hola ${safeClient}, te recordamos los datos de tu turno reservado para mañana:
+                Hola ${safeClient}, te recordamos los datos de tu turno reservado para ${whenLabel}:
               </p>
             </td>
           </tr>
@@ -294,7 +298,8 @@ export function buildAppointmentReminderEmail(payload: ReminderEmailPayload): {
           <tr>
             <td style="padding: 4px 24px 20px;">
               <div style="padding: 14px 16px; border-radius: 10px; background-color: rgba(200, 169, 107, 0.08); border-left: 3px solid #C8A96B; font-size: 13px; line-height: 1.5; color: #D4D4D4;">
-                Se establece una tolerancia de 10 minutos a partir del horario reservado. Transcurrido ese plazo, el turno podrá ser cancelado para respetar la atención de los siguientes clientes.
+                Se establece una tolerancia de 10 minutos a partir del horario reservado. Transcurrido ese plazo, el turno podrá ser cancelado para respetar la atención de los siguientes clientes.<br /><br />
+                Recordá avisar con al menos <strong>2 horas de anticipación</strong> si no podés asistir. Cancelaciones con 2 hs o menos o inasistencias generan saldo pendiente por el total del servicio (descontando la seña), abonable por transferencia o en tu próxima visita.
               </div>
             </td>
           </tr>
@@ -320,7 +325,7 @@ export function buildAppointmentReminderEmail(payload: ReminderEmailPayload): {
 
   const text = `${subject}
 
-Hola ${payload.clientName || "Cliente"}, te recordamos los datos de tu turno de mañana en KANI Barber Studio:
+Hola ${payload.clientName || "Cliente"}, te recordamos los datos de tu turno de ${whenLabel} en KANI Barber Studio:
 
 Fecha: ${formatFriendlyDateEs(payload.bookingDate)}
 Hora: ${(payload.startTime || "").slice(0, 5)} hs
@@ -328,6 +333,7 @@ Servicio: ${formatServiceNameForEmail(payload.serviceName || "Corte")}
 Barbero: ${payload.barberName}
 
 Se establece una tolerancia de 10 minutos a partir del horario reservado. Transcurrido ese plazo, el turno podrá ser cancelado para respetar la atención de los siguientes clientes.
+Recordá avisar con al menos 2 horas de anticipación si no podés asistir. Cancelaciones con 2 hs o menos o inasistencias generan saldo pendiente por el total del servicio (descontando la seña), abonable por transferencia o en tu próxima visita.
 
 Cancelar turno: ${cancelUrl}
 Dirección: ${KANI_STUDIO_FULL_ADDRESS}`;
@@ -1170,19 +1176,45 @@ export async function runScheduledRecurrencesAndReminders(): Promise<{
       }
     }
 
-    // 2. Despachar recordatorios del día anterior (mañana en America/Argentina/Buenos_Aires)
+    // 2. Despachar recordatorios (mañana y, si reservaron tarde/madrugada sin aviso previo, turnos de hoy aún por delante)
+    // Horario de respeto (sin molestar de noche): solo entre las 08:00 y las 20:59 hs ART
+    const now = new Date();
+    const argParts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/Argentina/Buenos_Aires",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).formatToParts(now);
+    const argentinaHour = Number(argParts.find((p) => p.type === "hour")?.value ?? 0);
+    const argentinaMinute = Number(argParts.find((p) => p.type === "minute")?.value ?? 0);
+    const currentMinutesArt = argentinaHour * 60 + argentinaMinute;
+
+    const isWithinQuietAllowedWindow = argentinaHour >= 8 && argentinaHour < 21;
+    if (!isWithinQuietAllowedWindow) {
+      return { syncedRules, generatedOccurrences, groupedEmailsSent, remindersSent };
+    }
+
     const today = businessDateToday();
     const tomorrow = addCalendarDays(today, 1);
     const reminderLeaseCutoff = new Date(Date.now() - 10 * 60 * 1000).toISOString();
 
-    const { data: tomorrowAppointments } = await (db as any)
+    const { data: candidateAppointments } = await (db as any)
       .from("appointments")
       .select("id, client_id, barber_id, service_id, custom_service_name, service_price_ars, booking_date, start_time, end_time, status, reminder_sent_at, reminder_claim_at, booking_client_name")
-      .eq("booking_date", tomorrow)
+      .in("booking_date", [today, tomorrow])
       .eq("status", "CONFIRMED")
       .is("reminder_sent_at", null)
       .or(`reminder_claim_at.is.null,reminder_claim_at.lt.${reminderLeaseCutoff}`)
       .limit(50);
+
+    const tomorrowAppointments = Array.isArray(candidateAppointments)
+      ? candidateAppointments.filter((apt: any) => {
+          if (apt.booking_date !== today) return true;
+          const [hStr, mStr] = String(apt.start_time || "").slice(0, 5).split(":");
+          const aptMinutes = Number(hStr) * 60 + Number(mStr);
+          return Number.isFinite(aptMinutes) && aptMinutes > currentMinutesArt;
+        })
+      : [];
 
     const apiKey = getRuntimeEnv("RESEND_API_KEY")?.trim();
     const rawFrom = getRuntimeEnv("RESEND_FROM_EMAIL")?.trim();
@@ -1190,7 +1222,7 @@ export async function runScheduledRecurrencesAndReminders(): Promise<{
       ? rawFrom
       : "Kani Barber <turnos@kanibarber.com>";
 
-    if (tomorrowAppointments && tomorrowAppointments.length > 0) {
+    if (tomorrowAppointments.length > 0) {
       for (const apt of tomorrowAppointments) {
         if (apt.status !== "CONFIRMED" || apt.reminder_sent_at) continue;
 
