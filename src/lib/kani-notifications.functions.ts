@@ -583,6 +583,38 @@ export const dispatchAppointmentNotification = createServerOnlyFn(async (data: {
               barberWaIncrement = true;
               failureDetails.push(`Barbero WhatsApp: ${barberWaResult.error ?? barberWaErrorCode}`);
             }
+
+            if (event.notification_type === "CONFIRMED" && snapshot.barberPhone) {
+              try {
+                const { data: aptClientRow } = await (supabase as any)
+                  .from("appointments")
+                  .select("client_id")
+                  .eq("id", data.appointmentId)
+                  .maybeSingle();
+                const clientId = aptClientRow?.client_id as string | undefined;
+                if (clientId) {
+                  const { data: pendingTotal } = await (supabase as any).rpc(
+                    "get_client_pending_balance_total",
+                    { p_client_id: clientId },
+                  );
+                  const numericPending = Number(pendingTotal ?? 0);
+                  if (Number.isFinite(numericPending) && numericPending > 0) {
+                    await pontiunModule.sendPontiunBarberPendingBalanceAlert({
+                      appointmentId: data.appointmentId,
+                      barberName: snapshot.barberName,
+                      barberPhone: snapshot.barberPhone,
+                      clientName: event.client_name,
+                      bookingDate: event.booking_date,
+                      startTime: event.start_time,
+                      serviceName: event.service_name,
+                      pendingBalanceArs: numericPending,
+                    });
+                  }
+                }
+              } catch {
+                // Best-effort: no bloquea la confirmación ni falla si la migración aún no está aplicada
+              }
+            }
           } catch (barberWaErr) {
             const msg = barberWaErr instanceof Error ? barberWaErr.message : String(barberWaErr);
             barberWaStatus = "FAILED";
@@ -4113,7 +4145,7 @@ export const sendAppointmentNoShowNoticeServerFn = createServerFn({ method: "POS
     const { data: apt, error: fetchErr } = await supabase
       .from("appointments")
       .select(
-        "id, booking_date, start_time, booking_client_name, service_price_ars, custom_service_name, deposit_amount_ars, deposit_paid, clients(name, phone, email), services(name, price_ars)",
+        "id, client_id, booking_date, start_time, booking_client_name, service_price_ars, custom_service_name, deposit_amount_ars, deposit_paid, clients(name, phone, email), services(name, price_ars)",
       )
       .eq("id", data.appointmentId)
       .maybeSingle();
@@ -4140,6 +4172,27 @@ export const sendAppointmentNoShowNoticeServerFn = createServerFn({ method: "POS
       ? Number((apt as any).deposit_amount_ars ?? 0)
       : 0;
     const pendingAmountArs = Math.max(0, Math.round(totalPriceArs - depositPaidArs));
+
+    // Registrar saldo pendiente de forma idempotente (best-effort si la migración aún no corrió)
+    if (pendingAmountArs > 0 && (apt as any).client_id) {
+      try {
+        await (supabase as any)
+          .from("client_pending_balances")
+          .upsert(
+            {
+              client_id: (apt as any).client_id,
+              appointment_id: data.appointmentId,
+              amount_ars: pendingAmountArs,
+              reason: "NO_SHOW",
+              status: "PENDING",
+              created_by_user_id: user.id,
+            },
+            { onConflict: "appointment_id", ignoreDuplicates: true },
+          );
+      } catch {
+        // Migración pendiente: no interrumpe el envío del aviso
+      }
+    }
 
     let whatsappSent = false;
     let templatePendingOrUnapproved = false;

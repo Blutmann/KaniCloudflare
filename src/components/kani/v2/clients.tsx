@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, KaniModalClose }
 import { useV2, type V2Client } from "./data";
 import { Empty, Metric, Status } from "./shared";
 import { isStaffOperator } from "@/lib/kani-permissions";
+import { ClientPendingBalancesCard } from "./ClientPendingBalancesCard";
 import { useClientDialogViewport } from "./use-client-dialog-viewport";
 import "./client-dialog.css";
 import "./client-cards-mobile.css";
@@ -460,6 +461,8 @@ export function V2Clients() {
                     </div>
                   </div>
                 </section>
+
+                <ClientPendingBalancesCard clientId={selected.id} />
 
                 <h3 className="v2-client-history-heading">Membresías</h3>
                 {!(data.memberships ?? []).filter((m) => m.clientId === selected.id).length ? (
