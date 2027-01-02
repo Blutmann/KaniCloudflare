@@ -13403,4 +13403,72 @@ html[data-theme="dark"] .site-shell .liquid-glass-reservation .booking-summary-p
   color: #ffffff;
 }
 
+/* Paso Datos Desktop (≥ 1024px): 50/50 misma altura + Términos y confirmación abajo al 100% */
+@media (min-width: 1024px) {
+  html[data-theme] .site-shell .liquid-glass-reservation .booking-v2-final-layout {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    row-gap: 12px !important;
+    column-gap: 28px !important;
+    align-items: stretch !important;
+  }
+
+  html[data-theme] .site-shell .liquid-glass-reservation .booking-v2-final-layout > .booking-contact-form {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    height: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+  }
+
+  html[data-theme] .site-shell .liquid-glass-reservation .booking-v2-final-layout > .booking-summary-cards {
+    display: contents !important;
+  }
+
+  html[data-theme] .site-shell .liquid-glass-reservation .booking-v2-final-layout .booking-v2-unified-summary {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    height: 100% !important;
+    padding: 18px 20px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: flex-start !important;
+  }
+
+  html[data-theme] .site-shell .liquid-glass-reservation .booking-v2-final-layout .booking-summary-collapsible-body {
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 1 auto !important;
+  }
+
+  html[data-theme] .site-shell .liquid-glass-reservation .booking-v2-final-layout .booking-summary-policy-inline {
+    margin-top: auto !important;
+  }
+
+  html[data-theme] .site-shell .liquid-glass-reservation .booking-v2-final-layout .booking-summary-legal-disclaimer {
+    grid-column: 1 / -1 !important;
+    grid-row: 2 !important;
+    width: 100% !important;
+    margin: 4px 0 0 !important;
+    padding: 11px 16px !important;
+  }
+
+  html[data-theme] .site-shell .liquid-glass-reservation .booking-v2-final-layout .summary-pending-notice {
+    grid-column: 1 / -1 !important;
+    grid-row: 3 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 11px 16px !important;
+  }
+
+  html[data-theme] .site-shell .liquid-glass-reservation .booking-v2-final-layout .booking-datos-whatsapp-help {
+    grid-column: 1 / -1 !important;
+    grid-row: 4 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding-inline: 4px !important;
+  }
+}
+
 

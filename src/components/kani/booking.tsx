@@ -3052,14 +3052,14 @@ export function Booking({
                   onClick={() => setSummaryExpanded((prev) => !prev)}
                   aria-expanded={summaryExpanded}
                   aria-controls="booking-summary-collapsible-content"
-                  className="booking-summary-toggle w-full flex items-center justify-between gap-3 text-left cursor-pointer"
+                  className="booking-summary-toggle w-full flex items-center justify-between gap-3 text-left cursor-pointer lg:cursor-default lg:pointer-events-none"
                 >
                   <span className="flex items-baseline gap-2 min-w-0">
                     <span className="text-xs sm:text-sm font-semibold text-foreground tracking-tight">
                       Resumen del turno
                     </span>
                     {!summaryExpanded && (
-                      <span className="text-[11px] sm:text-xs text-muted-foreground truncate">
+                      <span className="text-[11px] sm:text-xs text-muted-foreground truncate lg:hidden">
                         {money(appliedBenefit ? appliedBenefit.finalPriceArs : effectiveServicePrice)}
                         {appliedBenefit?.type === 'NO_DEPOSIT'
                           ? ' · Sin seña'
@@ -3072,13 +3072,15 @@ export function Booking({
                   <ChevronDown
                     size={16}
                     aria-hidden="true"
-                    className="shrink-0 text-muted-foreground transition-transform duration-200"
+                    className="shrink-0 text-muted-foreground transition-transform duration-200 lg:hidden"
                     style={{ transform: summaryExpanded ? 'rotate(180deg)' : 'rotate(0deg)' }}
                   />
                 </button>
 
-                {summaryExpanded && (
-                  <div id="booking-summary-collapsible-content" className="booking-summary-collapsible-body">
+                <div
+                  id="booking-summary-collapsible-content"
+                  className={`booking-summary-collapsible-body ${summaryExpanded ? 'block' : 'hidden lg:block'}`}
+                >
                 {/* Card 2: Datos del turno compactada */}
                 <section className={`${isV2 || isFiveSteps ? '' : 'booking-summary-card '}summary-appointment-card`} aria-label="Datos del turno">
                   <dl className="summary-details-list flex flex-col gap-1.5 sm:gap-2.5 text-xs sm:text-sm">
@@ -3169,16 +3171,20 @@ export function Booking({
                   )}
                 </section>
                 <div
-                  className="booking-summary-policy-inline mt-3 pt-3 border-t border-[var(--lg-glass-border-subtle,rgba(255,255,255,0.14))] flex items-center gap-2 text-[11.5px] sm:text-xs"
+                  className="booking-summary-policy-inline mt-3 pt-3 border-t border-[var(--lg-glass-border-subtle,rgba(255,255,255,0.14))] flex items-start gap-2 text-[11.5px] sm:text-xs"
                   role="note"
                 >
-                  <CircleAlert size={14} className="shrink-0 text-gold" aria-hidden="true" />
-                  <p className="m-0 leading-snug">
-                    Cancelar con <strong>≤ 2 hs</strong> o faltar genera saldo pendiente.
+                  <CircleAlert size={14} className="shrink-0 text-gold mt-0.5" aria-hidden="true" />
+                  <p className="m-0 leading-relaxed">
+                    <span className="lg:hidden">
+                      Cancelar con <strong>≤ 2 hs</strong> o faltar genera saldo pendiente.
+                    </span>
+                    <span className="hidden lg:inline">
+                      Si cancelás con <strong>2 horas o menos de anticipación</strong> o no asistís, se genera un saldo pendiente por el valor restante del servicio.
+                    </span>
                   </p>
                 </div>
-                  </div>
-                )}
+                </div>
 
                 </ExperimentalLayout>
 
