@@ -1050,10 +1050,13 @@ export function Booking({
   useEffect(() => {
     let cancelled = false;
     if (step !== 1 || !service || publicBarbersState.length === 0) return;
-    const key = `${todayValue}|${publicBarbersState.join(',')}`;
+    const endDateObj = parseDate(todayValue);
+    endDateObj.setDate(endDateObj.getDate() + 7);
+    const weekEndValue = isoDate(endDateObj);
+    const key = `${todayValue}|${weekEndValue}|${publicBarbersState.join(',')}`;
     if (lastTodayBarberKeyRef.current === key && todayBarberSlots !== null) return;
     setTodayBarberSlotsLoading(true);
-    readPublicAvailabilityStarts(null, todayValue, todayValue)
+    readPublicAvailabilityStarts(null, todayValue, weekEndValue)
       .then((rows) => {
         if (cancelled) return;
         setTodayBarberSlots(rows.filter((slot) => publicBarbersState.includes(slot.barber_name)));
@@ -2250,34 +2253,51 @@ export function Booking({
                 {!barbersLoading && !barbersError && !publicBarbersState.length && <p role="status" className="text-sm text-muted-foreground">No hay profesionales disponibles para reservas online.</p>}
                 {publicBarbersState.map(b => {
                   const isSelected = barber === b && !barberDeferred;
-                  const todayCount =
-                    todayBarberSlots !== null && service
-                      ? availabilityStartTimesForServiceDate(
-                          todayBarberSlots,
-                          todayValue,
-                          serviceName,
-                          clock,
-                          b,
-                        ).length
-                      : null;
+                  const nextAvailability = (() => {
+                    if (todayBarberSlots === null || !service) return null;
+                    const shortWeekdays = ['dom.', 'lun.', 'mar.', 'mié.', 'jue.', 'vie.', 'sáb.'];
+                    const base = parseDate(todayValue);
+                    for (let offset = 0; offset <= 7; offset++) {
+                      const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + offset);
+                      const targetIso = isoDate(d);
+                      const count = availabilityStartTimesForServiceDate(
+                        todayBarberSlots,
+                        targetIso,
+                        serviceName,
+                        clock,
+                        b,
+                      ).length;
+                      if (count > 0) {
+                        const dayLabel =
+                          offset === 0
+                            ? 'hoy'
+                            : offset === 1
+                              ? 'mañana'
+                              : shortWeekdays[d.getDay()];
+                        return { count, dayLabel };
+                      }
+                    }
+                    return { count: 0, dayLabel: '' };
+                  })();
+                  const nextCount = nextAvailability ? nextAvailability.count : null;
                   const dotColor =
-                    todayCount === null
+                    nextCount === null
                       ? '#9CA3AF'
-                      : todayCount >= 4
+                      : nextCount >= 4
                         ? '#22C55E'
-                        : todayCount > 0
+                        : nextCount > 0
                           ? '#EAB308'
                           : '#EF4444';
                   const availabilityLabel =
-                    todayBarberSlotsLoading && todayCount === null
+                    todayBarberSlotsLoading && nextAvailability === null
                       ? 'Consultando…'
-                      : todayCount === null
+                      : nextAvailability === null
                         ? barberInstagramHandles[b]
-                        : todayCount === 0
-                          ? 'Sin turnos hoy'
-                          : todayCount === 1
-                            ? '1 libre hoy'
-                            : `${todayCount} libres hoy`;
+                        : nextAvailability.count === 0
+                          ? 'Sin turnos próx.'
+                          : nextAvailability.count === 1
+                            ? `1 libre ${nextAvailability.dayLabel}`
+                            : `${nextAvailability.count} libres ${nextAvailability.dayLabel}`;
                   const cardProps = {
                     'aria-pressed': isSelected,
                     'aria-label': `Barbero ${b}, ${availabilityLabel}${isSelected ? ', seleccionado' : ''}`,
