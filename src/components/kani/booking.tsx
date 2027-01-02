@@ -356,6 +356,11 @@ export function Booking({
   const [dynamicDownPayment, setDynamicDownPayment] = useState(5000);
   const [error, setError] = useState('');
   const [publicSlots, setPublicSlots] = useState<PublicAvailabilityStart[]>([]);
+  const [todayBarberSlots, setTodayBarberSlots] = useState<PublicAvailabilityStart[] | null>(null);
+  const [todayBarberSlotsLoading, setTodayBarberSlotsLoading] = useState(false);
+  const lastTodayBarberKeyRef = useRef<string | null>(null);
+  const [stepHint, setStepHint] = useState('');
+  const stepHintTimerRef = useRef<number | null>(null);
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
   const [availabilityRefreshing, setAvailabilityRefreshing] = useState(false);
   const [availabilityError, setAvailabilityError] = useState('');
@@ -1042,6 +1047,34 @@ export function Booking({
     void loadAvailability();
     return () => { cancelled = true; };
   }, [availabilityBarber, hasBarberOrDeferred, barberDeferred, bookingEndValue, todayValue, publicBarbersState]);
+  useEffect(() => {
+    let cancelled = false;
+    if (step !== 1 || !service || publicBarbersState.length === 0) return;
+    const key = `${todayValue}|${publicBarbersState.join(',')}`;
+    if (lastTodayBarberKeyRef.current === key && todayBarberSlots !== null) return;
+    setTodayBarberSlotsLoading(true);
+    readPublicAvailabilityStarts(null, todayValue, todayValue)
+      .then((rows) => {
+        if (cancelled) return;
+        setTodayBarberSlots(rows.filter((slot) => publicBarbersState.includes(slot.barber_name)));
+        lastTodayBarberKeyRef.current = key;
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setTodayBarberSlots([]);
+      })
+      .finally(() => {
+        if (!cancelled) setTodayBarberSlotsLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [step, service, todayValue, publicBarbersState, todayBarberSlots]);
+  useEffect(() => {
+    return () => {
+      if (stepHintTimerRef.current !== null) {
+        window.clearTimeout(stepHintTimerRef.current);
+      }
+    };
+  }, []);
   useEffect(() => {
     if (!service || availabilityLoading) return;
     const todayHasSlots = availableDates.includes(todayValue);
@@ -2093,10 +2126,27 @@ export function Booking({
           <Button
             key={name}
             variant="ghost"
-            disabled={i > visibleStep}
+            aria-disabled={i > visibleStep || undefined}
             aria-current={i === visibleStep ? 'step' : undefined}
-            onClick={() => move(stageOrder[i] ?? 0)}
+            onClick={() => {
+              if (i > visibleStep) {
+                const msg = visibleStep === 0
+                  ? 'Elegí primero un servicio.'
+                  : `Completá «${visibleSteps[visibleStep]}» para avanzar.`;
+                setStepHint(msg);
+                if (stepHintTimerRef.current !== null) {
+                  window.clearTimeout(stepHintTimerRef.current);
+                }
+                stepHintTimerRef.current = window.setTimeout(() => {
+                  setStepHint('');
+                }, 2600);
+                return;
+              }
+              setStepHint('');
+              move(stageOrder[i] ?? 0);
+            }}
             className={i === visibleStep ? 'current' : i < visibleStep ? 'complete' : ''}
+            style={i > visibleStep ? { opacity: 0.48, cursor: 'default' } : undefined}
           >
             {i === visibleStep && StepperLens ? (
               <StepperLens stepKey={step} previousStep={transitionFromStep} direction={stepDirection} />
@@ -2200,9 +2250,37 @@ export function Booking({
                 {!barbersLoading && !barbersError && !publicBarbersState.length && <p role="status" className="text-sm text-muted-foreground">No hay profesionales disponibles para reservas online.</p>}
                 {publicBarbersState.map(b => {
                   const isSelected = barber === b && !barberDeferred;
+                  const todayCount =
+                    todayBarberSlots !== null && service
+                      ? availabilityStartTimesForServiceDate(
+                          todayBarberSlots,
+                          todayValue,
+                          serviceName,
+                          clock,
+                          b,
+                        ).length
+                      : null;
+                  const dotColor =
+                    todayCount === null
+                      ? '#9CA3AF'
+                      : todayCount >= 4
+                        ? '#22C55E'
+                        : todayCount > 0
+                          ? '#EAB308'
+                          : '#EF4444';
+                  const availabilityLabel =
+                    todayBarberSlotsLoading && todayCount === null
+                      ? 'Consultando turnos de hoy…'
+                      : todayCount === null
+                        ? barberInstagramHandles[b]
+                        : todayCount === 0
+                          ? 'Sin turnos disponibles hoy'
+                          : todayCount === 1
+                            ? '1 turno disponible hoy'
+                            : `${todayCount} turnos disponibles hoy`;
                   const cardProps = {
                     'aria-pressed': isSelected,
-                    'aria-label': `Barbero ${b}${isSelected ? ', seleccionado' : ''}`,
+                    'aria-label': `Barbero ${b}, ${availabilityLabel}${isSelected ? ', seleccionado' : ''}`,
                     className: `booking-option ${isSelected ? 'selected' : ''}`,
                     onClick: () => { if (!isSelected) chooseBarber(b); },
                   };
@@ -2211,7 +2289,20 @@ export function Booking({
                       <span className={`barber-avatar avatar-${barbers.indexOf(b)}`}>{b.charAt(0)}</span>
                       <span className={`booking-option-copy flex-1 ${isV5 ? 'text-left' : 'text-center'}`}>
                         <span className="booking-barber-name block text-lg font-medium">{b}</span>
-                        <span className="booking-barber-handle mt-0.5 block text-sm text-muted-foreground">{barberInstagramHandles[b]}</span>
+                        <span className="booking-barber-handle mt-0.5 inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+                          <span
+                            aria-hidden="true"
+                            style={{
+                              width: 8,
+                              height: 8,
+                              borderRadius: '999px',
+                              backgroundColor: dotColor,
+                              flexShrink: 0,
+                              display: 'inline-block',
+                            }}
+                          />
+                          <span>{availabilityLabel}</span>
+                        </span>
                       </span>
                       <span className="selection-circle">{isSelected && <Check size={12} />}</span>
                     </>
@@ -2919,6 +3010,33 @@ export function Booking({
         </div>
       </div>
 
+      {stepHint && (
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            position: 'fixed',
+            left: '50%',
+            bottom: '116px',
+            transform: 'translateX(-50%)',
+            zIndex: 60,
+            maxWidth: 'calc(100vw - 32px)',
+            padding: '8px 14px',
+            borderRadius: '999px',
+            border: '1px solid rgba(200, 169, 107, 0.45)',
+            background: 'rgba(18, 17, 20, 0.94)',
+            color: '#F2E5C6',
+            fontSize: '12.5px',
+            fontWeight: 500,
+            backdropFilter: 'blur(12px)',
+            boxShadow: '0 10px 28px rgba(0, 0, 0, 0.45)',
+            pointerEvents: 'none',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {stepHint}
+        </div>
+      )}
       {(!slotConflict || isV2 || step !== 3) && (
         <div ref={ctaRef} className="booking-cta" aria-hidden={mobileMenuOpen || undefined} inert={mobileMenuOpen} style={mobileMenuOpen ? { visibility: 'hidden' } : undefined}>
           <div className={`booking-cta-inner flex items-center ${step === 0 ? 'booking-cta-inner--single' : ''}`.trim()}>
