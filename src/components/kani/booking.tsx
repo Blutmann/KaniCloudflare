@@ -2549,12 +2549,13 @@ export function Booking({
                               ? '#EAB308'
                               : '#EF4444';
                       return (
-                        <p className="calendar-note flex items-center gap-2 text-xs text-muted-foreground">
+                        <p className="calendar-note flex items-center gap-2.5 text-sm">
                           <span
+                            className="calendar-availability-dot"
                             aria-hidden="true"
                             style={{
-                              width: 7,
-                              height: 7,
+                              width: 9,
+                              height: 9,
                               borderRadius: '999px',
                               backgroundColor: dayDotColor,
                               flexShrink: 0,
@@ -2563,11 +2564,23 @@ export function Booking({
                           />
                           {daySlotsCount !== null ? (
                             <span>
-                              {daySlotsCount === 0
-                                ? 'Sin turnos disponibles para esta fecha.'
-                                : daySlotsCount === 1
-                                  ? '1 turno disponible para esta fecha.'
-                                  : `${daySlotsCount} turnos disponibles para esta fecha.`}
+                              {daySlotsCount === 0 ? (
+                                <>
+                                  <strong className="font-semibold">Sin turnos</strong> para esta fecha · probá otro día.
+                                </>
+                              ) : daySlotsCount === 1 ? (
+                                <>
+                                  <strong className="font-semibold">1 turno libre</strong> · ¡último lugar!
+                                </>
+                              ) : daySlotsCount <= 3 ? (
+                                <>
+                                  <strong className="font-semibold">{daySlotsCount} turnos libres</strong> · ¡quedan pocos!
+                                </>
+                              ) : (
+                                <>
+                                  <strong className="font-semibold">{daySlotsCount} turnos libres</strong> para esta fecha.
+                                </>
+                              )}
                             </span>
                           ) : (
                             <span>
