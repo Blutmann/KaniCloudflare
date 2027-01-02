@@ -13344,3 +13344,19 @@ html[data-theme] .site-shell .liquid-glass-reservation .booking-summary-collapsi
   border-top: 1px solid var(--lg-glass-border-subtle, rgba(255, 255, 255, 0.14));
 }
 
+/* Paso Datos: menos espacio entre código de descuento y cards de resumen en mobile */
+@media (max-width: 1023px) {
+  .booking-v2 .booking-v2-final-layout,
+  .booking-v3 .booking-v2-final-layout {
+    gap: 10px !important;
+  }
+}
+
+html[data-theme] .site-shell .liquid-glass-reservation .booking-v2-unified-summary {
+  padding: 10px 14px !important;
+  min-height: 44px !important;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+

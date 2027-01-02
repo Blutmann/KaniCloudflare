@@ -286,7 +286,7 @@ export function Booking({
   const [month, setMonth] = useState(() => parseDate(initialDate ? initialDate : businessDateToday()));
   const [contact, setContact] = useState(() => initialContact ?? { name: '', email: '', phone: '', notes: '' });
   const [termsAccepted, setTermsAccepted] = useState(false);
-  const [summaryExpanded, setSummaryExpanded] = useState(true);
+  const [summaryExpanded, setSummaryExpanded] = useState(false);
   const [touched, setTouched] = useState<Record<ContactField, boolean>>({ name: false, phone: false, email: false, notes: false });
   const [phoneCountry, setPhoneCountry] = useState<PhoneCountry>('AR');
   const [benefitCodeInput, setBenefitCodeInput] = useState('');
@@ -2987,50 +2987,6 @@ export function Booking({
                     </span>
                   </div>
                 )}
-                {/* Aceptación obligatoria (2 renglones, pegada al código) */}
-                <label
-                  className="booking-summary-card booking-summary-legal-disclaimer flex items-center gap-3 text-xs text-muted-foreground text-left leading-snug cursor-pointer select-none"
-                  style={{ padding: '9px 14px', marginTop: 0, marginBottom: 0 }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={termsAccepted}
-                    onChange={(event) => setTermsAccepted(event.target.checked)}
-                    required
-                    className="h-[18px] w-[18px] shrink-0 rounded border border-border accent-[#B99A5B] cursor-pointer"
-                  />
-                  <span>
-                    Al confirmar tu reserva, aceptás nuestros{' '}
-                    <a
-                      href={isOldClassic ? '/terminos-y-condiciones-old' : '/terminos-y-condiciones'}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="underline underline-offset-2 hover:text-foreground text-gold font-medium transition-colors"
-                    >
-                      Términos y Condiciones
-                    </a>{' '}
-                    y{' '}
-                    <a
-                      href={isOldClassic ? '/politica-de-privacidad-old' : '/politica-de-privacidad'}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="underline underline-offset-2 hover:text-foreground text-gold font-medium transition-colors"
-                    >
-                      Política de Privacidad
-                    </a>.
-                  </span>
-                </label>
-                {/* Aviso separado de cancelación <= 2 hs / inasistencia */}
-                <div
-                  className="booking-summary-card booking-summary-policy-notice summary-card-notice flex items-center gap-2 text-[11.5px] sm:text-xs"
-                  role="note"
-                  style={{ padding: '8px 14px', marginTop: 0, marginBottom: 0 }}
-                >
-                  <Clock3 size={14} className="shrink-0" aria-hidden="true" />
-                  <p className="m-0 leading-snug truncate">
-                    Cancelar con <strong>≤ 2 hs</strong> o faltar genera saldo pendiente.
-                  </p>
-                </div>
                 {/* Card 1: Datos personales compactada */}
                 {isV1 && <section className="booking-summary-card summary-client-card" aria-label="Datos personales">
                   <div className="summary-card-header flex items-center justify-between gap-3">
@@ -3178,6 +3134,52 @@ export function Booking({
                 )}
 
                 </ExperimentalLayout>
+
+                {/* Aceptación obligatoria (2 renglones) */}
+                <label
+                  className="booking-summary-card booking-summary-legal-disclaimer flex items-center gap-3 text-xs text-muted-foreground text-left leading-snug cursor-pointer select-none"
+                  style={{ padding: '9px 14px', marginTop: 0, marginBottom: 0 }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={termsAccepted}
+                    onChange={(event) => setTermsAccepted(event.target.checked)}
+                    required
+                    className="h-[18px] w-[18px] shrink-0 rounded border border-border accent-[#B99A5B] cursor-pointer"
+                  />
+                  <span>
+                    Al confirmar tu reserva, aceptás nuestros{' '}
+                    <a
+                      href={isOldClassic ? '/terminos-y-condiciones-old' : '/terminos-y-condiciones'}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline underline-offset-2 hover:text-foreground text-gold font-medium transition-colors"
+                    >
+                      Términos y Condiciones
+                    </a>{' '}
+                    y{' '}
+                    <a
+                      href={isOldClassic ? '/politica-de-privacidad-old' : '/politica-de-privacidad'}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline underline-offset-2 hover:text-foreground text-gold font-medium transition-colors"
+                    >
+                      Política de Privacidad
+                    </a>.
+                  </span>
+                </label>
+
+                {/* Aviso separado de cancelación <= 2 hs / inasistencia */}
+                <div
+                  className="booking-summary-card booking-summary-policy-notice summary-card-notice flex items-center gap-2 text-[11.5px] sm:text-xs"
+                  role="note"
+                  style={{ padding: '8px 14px', marginTop: 0, marginBottom: 0 }}
+                >
+                  <Clock3 size={14} className="shrink-0" aria-hidden="true" />
+                  <p className="m-0 leading-snug truncate">
+                    Cancelar con <strong>≤ 2 hs</strong> o faltar genera saldo pendiente.
+                  </p>
+                </div>
 
                 {/* 4. Aviso de reserva pendiente en container propio */}
                 <div className="booking-summary-card summary-pending-notice summary-card-notice flex items-center gap-2.5 text-xs sm:text-sm" role="note">
