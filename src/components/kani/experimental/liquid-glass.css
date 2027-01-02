@@ -5310,8 +5310,8 @@ html[data-theme="dark"] .site-shell .liquid-glass-reservation .booking-summary-c
 }
 
 html[data-theme="dark"] .site-shell .liquid-glass-reservation .calendar-footer-info {
-  background: rgba(13, 13, 15, 0.44) !important;
-  border-color: rgba(255, 255, 255, 0.06) !important;
+  background: rgba(24, 25, 30, 0.86) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
 }
 
 /* 3. Servicios — Consolidado en V12.2 (96 px) */
@@ -13322,10 +13322,14 @@ html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-su
 }
 
 html[data-theme="dark"] .site-shell .liquid-glass-reservation .booking-page .booking-summary-policy-notice {
-  background: rgba(24, 25, 30, 0.72) !important;
-  border: 1px solid rgba(255, 255, 255, 0.10) !important;
-  color: rgba(228, 230, 235, 0.78) !important;
+  background: rgba(24, 25, 30, 0.82) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: rgba(244, 243, 239, 0.92) !important;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+}
+
+html[data-theme="dark"] .site-shell .liquid-glass-reservation .booking-page .booking-summary-policy-notice strong {
+  color: #ffffff !important;
 }
 
 html[data-theme] .site-shell .liquid-glass-reservation .booking-summary-toggle {
@@ -13359,4 +13363,21 @@ html[data-theme] .site-shell .liquid-glass-reservation .booking-v2-unified-summa
   flex-direction: column;
   justify-content: center;
 }
+
+/* Dark mode QA: asegurar texto blanco legible en los nuevos elementos */
+html[data-theme="dark"] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options > .booking-option:not(.booking-defer-option) .booking-barber-handle,
+html[data-theme="dark"] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options > .booking-option:not(.booking-defer-option).selected .booking-barber-handle {
+  color: rgba(244, 243, 239, 0.94) !important;
+}
+
+html[data-theme="dark"] .site-shell .liquid-glass-reservation .booking-summary-toggle,
+html[data-theme="dark"] .site-shell .liquid-glass-reservation .booking-summary-toggle span,
+html[data-theme="dark"] .site-shell .liquid-glass-reservation .booking-summary-toggle svg {
+  color: #f4f3ef !important;
+}
+
+html[data-theme="dark"] .site-shell .liquid-glass-reservation .booking-summary-legal-disclaimer {
+  color: rgba(244, 243, 239, 0.9) !important;
+}
+
 
