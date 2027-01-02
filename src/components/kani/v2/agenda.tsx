@@ -2778,6 +2778,17 @@ export function V2Appointments({
                   </div>
                 ) : (
                   <div className="flex flex-col gap-2">
+                    <label className="flex items-start gap-2 rounded-lg border border-border/50 bg-muted/20 px-3 py-2 text-xs text-muted-foreground cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={sendNoShowWhatsApp}
+                        onChange={(e) => setSendNoShowWhatsApp(e.target.checked)}
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#B99A5B]"
+                      />
+                      <span>
+                        Enviar aviso de inasistencia y saldo pendiente por WhatsApp y email (desactivar en excepciones justificadas).
+                      </span>
+                    </label>
                     {canReschedule && (
                       <button
                         type="button"
@@ -2788,6 +2799,14 @@ export function V2Appointments({
                         Reprogramar turno
                       </button>
                     )}
+                    <button
+                      type="button"
+                      className="v2-secondary v2-reschedule-neutral-btn w-full"
+                      disabled={busy}
+                      onClick={() => void updateAppointmentActionStatus("NO_SHOW")}
+                    >
+                      {busy ? "Guardando…" : "Marcar ausente"}
+                    </button>
                     <button
                       type="button"
                       className="v2-destructive action-reject w-full"
