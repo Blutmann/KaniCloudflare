@@ -855,12 +855,9 @@ export function PaywayBooking({
     }
   }
 
-  async function handleSelectTaloMethod() {
-    const activeDraft = draftRef.current;
-    if (!activeDraft || !checkout) return;
-    setSelectedMethod('TALO');
+  async function prepareTaloForHold(activeDraft: BookingPaymentDraft, appointmentId: string) {
     setTaloError(null);
-    if (taloCheckout && taloCheckout.appointmentId === checkout.appointmentId) {
+    if (taloCheckout && taloCheckout.appointmentId === appointmentId) {
       return;
     }
     setTaloPreparing(true);
@@ -875,7 +872,7 @@ export function PaywayBooking({
           phone: activeDraft.phone,
           email: activeDraft.email,
           notes: activeDraft.notes ?? '',
-          existingAppointmentId: checkout.appointmentId,
+          existingAppointmentId: appointmentId,
         },
       });
       if (res.ready) {
@@ -890,6 +887,13 @@ export function PaywayBooking({
     } finally {
       setTaloPreparing(false);
     }
+  }
+
+  async function handleSelectTaloMethod() {
+    const activeDraft = draftRef.current;
+    if (!activeDraft || !checkout) return;
+    setSelectedMethod('TALO');
+    await prepareTaloForHold(activeDraft, checkout.appointmentId);
   }
 
   async function handleVerifyTaloNow() {
@@ -1367,6 +1371,12 @@ export function PaywayBooking({
         setCheckout(response.checkout);
         setHoldExpiresAtMs(effectiveExpiry);
         setHoldRemainingSec(Math.max(0, Math.ceil((effectiveExpiry - Date.now()) / 1000)));
+        if (supportsTaloTransfer(draft.barber)) {
+          setSelectedMethod('TALO');
+          void prepareTaloForHold(draft, response.checkout.appointmentId);
+        } else {
+          setSelectedMethod('PAYWAY');
+        }
       } else if (response.state === 'recoverable' && isAvailabilityConflictError(response.message)) {
         setSmartPhase('idle');
         setSmartError(null);
@@ -2183,8 +2193,22 @@ export function PaywayBooking({
               <button
                 type="button"
                 role="tab"
+                aria-selected={selectedMethod === 'TALO'}
+                onClick={() => void handleSelectTaloMethod()}
+                className={`payway-gateway-tab rounded-xl border px-2.5 py-1.5 text-[11.5px] font-medium transition-colors flex items-center justify-center gap-1.5 ${
+                  selectedMethod === 'TALO'
+                    ? 'border-foreground bg-foreground text-background'
+                    : 'border-transparent bg-transparent text-foreground/80 hover:text-foreground'
+                }`}
+              >
+                {selectedMethod === 'TALO' && <Check size={12} aria-hidden="true" />}
+                <span>Transferencia (Talo)</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
                 aria-selected={selectedMethod === 'PAYWAY'}
-                disabled={Boolean(taloCheckout) && !isHoldExpired}
+                disabled={taloChecking}
                 onClick={() => {
                   if (isHoldExpired) {
                     void handleRenewExpiredHold();
@@ -2200,20 +2224,6 @@ export function PaywayBooking({
               >
                 {selectedMethod === 'PAYWAY' && <Check size={12} aria-hidden="true" />}
                 <span>Tarjeta (Payway)</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={selectedMethod === 'TALO'}
-                onClick={() => void handleSelectTaloMethod()}
-                className={`payway-gateway-tab rounded-xl border px-2.5 py-1.5 text-[11.5px] font-medium transition-colors flex items-center justify-center gap-1.5 ${
-                  selectedMethod === 'TALO'
-                    ? 'border-foreground bg-foreground text-background'
-                    : 'border-transparent bg-transparent text-foreground/80 hover:text-foreground'
-                }`}
-              >
-                {selectedMethod === 'TALO' && <Check size={12} aria-hidden="true" />}
-                <span>Transferencia (Talo)</span>
               </button>
             </div>
           )}
