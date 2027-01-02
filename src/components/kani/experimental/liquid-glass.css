@@ -13281,12 +13281,12 @@ html[data-theme="light"] .booking-step-hint-dot {
   color: #fffdf8;
 }
 
-/* Mobile: cards de barbero compactas, espaciado simétrico y tipografía legible */
+/* Mobile: cards de barbero con aire para el halo de selección y tipografía legible */
 @media (max-width: 767px) {
   html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options > .booking-option:not(.booking-defer-option) {
-    min-height: 140px !important;
-    padding: 13px 12px !important;
-    gap: 7px !important;
+    min-height: 152px !important;
+    padding: 15px 12px 14px !important;
+    gap: 14px !important;
   }
 
   html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options > .booking-option:not(.booking-defer-option) .booking-barber-name {
@@ -13299,7 +13299,7 @@ html[data-theme="light"] .booking-step-hint-dot {
     font-size: 14.5px !important;
     font-weight: 500 !important;
     line-height: 1.25 !important;
-    margin-top: 0 !important;
+    margin-top: 5px !important;
   }
 }
 
@@ -13342,5 +13342,21 @@ html[data-theme] .site-shell .liquid-glass-reservation .booking-summary-collapsi
   margin-top: 12px;
   padding-top: 12px;
   border-top: 1px solid var(--lg-glass-border-subtle, rgba(255, 255, 255, 0.14));
+}
+
+/* Paso Datos: menos espacio entre código de descuento y cards de resumen en mobile */
+@media (max-width: 1023px) {
+  .booking-v2 .booking-v2-final-layout,
+  .booking-v3 .booking-v2-final-layout {
+    gap: 10px !important;
+  }
+}
+
+html[data-theme] .site-shell .liquid-glass-reservation .booking-v2-unified-summary {
+  padding: 10px 14px !important;
+  min-height: 44px !important;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
