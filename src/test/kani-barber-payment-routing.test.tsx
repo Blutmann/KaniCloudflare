@@ -227,7 +227,7 @@ describe("Ruteo de pasarela por barbero (/reservar)", () => {
     });
 
     it.each(["Valentín", "Lautaro"] as const)(
-      "%s con seña > 0 mantiene el flujo de Payway sin invocar Mercado Pago",
+      "%s con seña > 0 abre en Talo por defecto y permite cambiar a Payway sin invocar Mercado Pago",
       async (barber) => {
         mocks.preparePaywayCheckoutFn.mockResolvedValueOnce({
           ready: true,
@@ -256,6 +256,16 @@ describe("Ruteo de pasarela por barbero (/reservar)", () => {
         });
         expect(mocks.createBookingOrderFn).not.toHaveBeenCalled();
         expect(assignMock).not.toHaveBeenCalled();
+
+        await waitFor(() => {
+          expect(screen.getByText(/Pagá la seña por transferencia/i)).toBeInTheDocument();
+        });
+
+        const paywayTab = screen.getByRole("tab", { name: /Tarjeta \(Payway\)/i });
+        expect(paywayTab).toBeEnabled();
+        await act(async () => {
+          paywayTab.click();
+        });
 
         await waitFor(() => {
           expect(screen.getByText(/Pagá la seña con Payway/i)).toBeInTheDocument();
