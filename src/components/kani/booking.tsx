@@ -3017,7 +3017,7 @@ export function Booking({
           style={{
             position: 'fixed',
             left: '50%',
-            bottom: '92px',
+            bottom: '116px',
             transform: 'translateX(-50%)',
             zIndex: 60,
             maxWidth: 'calc(100vw - 32px)',
