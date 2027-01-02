@@ -2333,7 +2333,15 @@ export function Booking({
                   const isSelected = barber === b && !barberDeferred;
                   const nextAvailability = (() => {
                     if (todayBarberSlots === null || !service) return null;
-                    const shortWeekdays = ['dom.', 'lun.', 'mar.', 'mié.', 'jue.', 'vie.', 'sáb.'];
+                    const fullWeekdays = [
+                      'el domingo',
+                      'el lunes',
+                      'el martes',
+                      'el miércoles',
+                      'el jueves',
+                      'el viernes',
+                      'el sábado',
+                    ];
                     const base = parseDate(todayValue);
                     for (let offset = 0; offset <= 7; offset++) {
                       const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + offset);
@@ -2351,7 +2359,7 @@ export function Booking({
                             ? 'hoy'
                             : offset === 1
                               ? 'mañana'
-                              : shortWeekdays[d.getDay()];
+                              : fullWeekdays[d.getDay()];
                         return { count, dayLabel };
                       }
                     }
@@ -2963,10 +2971,10 @@ export function Booking({
                     </span>
                   </div>
                 )}
-                {/* Aceptación obligatoria dentro de card glass (debajo del código, legible sobre la marca de agua) */}
+                {/* Aceptación obligatoria (2 renglones, pegada al código) */}
                 <label
                   className="booking-summary-card booking-summary-legal-disclaimer flex items-center gap-3 text-xs text-muted-foreground text-left leading-snug cursor-pointer select-none"
-                  style={{ padding: '12px 14px', marginTop: '12px', marginBottom: '12px' }}
+                  style={{ padding: '10px 14px', marginTop: 0, marginBottom: '8px' }}
                 >
                   <input
                     type="checkbox"
@@ -2985,7 +2993,7 @@ export function Booking({
                     >
                       Términos y Condiciones
                     </a>{' '}
-                    y nuestra{' '}
+                    y{' '}
                     <a
                       href={isOldClassic ? '/politica-de-privacidad-old' : '/politica-de-privacidad'}
                       target="_blank"
@@ -2993,9 +3001,20 @@ export function Booking({
                       className="underline underline-offset-2 hover:text-foreground text-gold font-medium transition-colors"
                     >
                       Política de Privacidad
-                    </a>. Cancelar con <strong>2 hs o menos de anticipación</strong> o faltar genera saldo pendiente.
+                    </a>.
                   </span>
                 </label>
+                {/* Aviso separado de cancelación <= 2 hs / inasistencia */}
+                <div
+                  className="booking-summary-card summary-pending-notice summary-card-notice flex items-center gap-2.5 text-xs"
+                  role="note"
+                  style={{ padding: '10px 14px', marginTop: 0, marginBottom: '8px' }}
+                >
+                  <Clock3 size={14} className="shrink-0" aria-hidden="true" />
+                  <p className="m-0 leading-snug">
+                    Cancelar con <strong>2 hs o menos de anticipación</strong> o faltar genera saldo pendiente.
+                  </p>
+                </div>
                 {/* Card 1: Datos personales compactada */}
                 {isV1 && <section className="booking-summary-card summary-client-card" aria-label="Datos personales">
                   <div className="summary-card-header flex items-center justify-between gap-3">
