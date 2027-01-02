@@ -13281,12 +13281,12 @@ html[data-theme="light"] .booking-step-hint-dot {
   color: #fffdf8;
 }
 
-/* Mobile: cards de barbero un poco más altas y tipografía más legible */
+/* Mobile: cards de barbero compactas, espaciado simétrico y tipografía legible */
 @media (max-width: 767px) {
   html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options > .booking-option:not(.booking-defer-option) {
-    min-height: 158px !important;
-    padding: 16px 12px 15px !important;
-    gap: 8px !important;
+    min-height: 140px !important;
+    padding: 13px 12px !important;
+    gap: 7px !important;
   }
 
   html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options > .booking-option:not(.booking-defer-option) .booking-barber-name {
@@ -13299,7 +13299,7 @@ html[data-theme="light"] .booking-step-hint-dot {
     font-size: 14.5px !important;
     font-weight: 500 !important;
     line-height: 1.25 !important;
-    margin-top: 6px !important;
+    margin-top: 0 !important;
   }
 }
 
