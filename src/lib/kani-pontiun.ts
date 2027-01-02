@@ -13,6 +13,7 @@ export const DEFAULT_PONTIUN_CLIENT_RECURRING_CANCELLED_TEMPLATE_NAME = "kani_cl
 export const DEFAULT_PONTIUN_BARBER_RECURRING_CANCELLED_TEMPLATE_NAME = "kani_barbero_turno_fijo_cancelado";
 export const DEFAULT_PONTIUN_CLIENT_REMINDER_TEMPLATE_NAME = "kani_cliente_recordatorio_turno_v2";
 export const DEFAULT_PONTIUN_CLIENT_NO_SHOW_TEMPLATE_NAME = "kani_cliente_inasistencia_saldo_pendiente";
+export const DEFAULT_PONTIUN_BARBER_PENDING_BALANCE_TEMPLATE_NAME = "kani_barbero_alerta_saldo_pendiente";
 export const DEFAULT_PONTIUN_TEMPLATE_LANGUAGE = "es_AR";
 
 export type PontiunAppointmentPayload = {
@@ -1531,6 +1532,51 @@ export async function sendPontiunClientNoShowNotice(
       params.idempotencySuffix,
     ),
     logContext: "aviso de inasistencia y saldo pendiente al cliente",
+  });
+}
+
+export type PontiunBarberPendingBalanceAlertPayload = {
+  appointmentId: string;
+  barberName?: string | null;
+  barberPhone?: string | null;
+  clientName: string;
+  bookingDate: string;
+  startTime: string;
+  serviceName?: string | null;
+  pendingBalanceArs: number;
+  idempotencySuffix?: string | null;
+};
+
+/**
+ * Avisa internamente al BARBERO por WhatsApp cuando un cliente con saldo pendiente reserva un nuevo turno (7 parámetros).
+ * Plantilla: kani_barbero_alerta_saldo_pendiente (es_AR)
+ * {{1}} Barbero · {{2}} Cliente · {{3}} Fecha · {{4}} Horario · {{5}} Servicio · {{6}} Saldo pendiente · {{7}} URL panel
+ */
+export async function sendPontiunBarberPendingBalanceAlert(
+  params: PontiunBarberPendingBalanceAlertPayload,
+): Promise<PontiunSendResult> {
+  const templateName =
+    getPontiunRuntimeEnv("PONTIUN_BARBER_PENDING_BALANCE_TEMPLATE_NAME") ??
+    DEFAULT_PONTIUN_BARBER_PENDING_BALANCE_TEMPLATE_NAME;
+
+  return sendPontiunTemplateMessage({
+    appointmentId: params.appointmentId,
+    recipientPhone: params.barberPhone,
+    templateName,
+    parameters: [
+      params.barberName?.trim() || "Barbero",
+      params.clientName?.trim() || "Cliente",
+      formatPontiunFriendlyDateEs(params.bookingDate),
+      formatPontiunStartTime(params.startTime),
+      normalizePontiunServiceName(params.serviceName),
+      formatPontiunSpacedArsAmount(params.pendingBalanceArs),
+      "https://www.kanibarber.com/panel-administracion/clientes",
+    ],
+    idempotencyKey: buildPontiunIdempotencyKey(
+      `kani-appointment-${params.appointmentId}-barber-pending-balance`,
+      params.idempotencySuffix,
+    ),
+    logContext: "alerta de saldo pendiente al barbero",
   });
 }
 

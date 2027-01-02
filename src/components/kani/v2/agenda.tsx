@@ -2672,23 +2672,21 @@ export function V2Appointments({
                 </div>
 
                 {action.mode === "CLOSE_PAST" ? (
-                  <div className="flex flex-col gap-2">
-                    <label className="flex items-start gap-2 rounded-lg border border-border/50 bg-muted/20 px-3 py-2 text-xs text-muted-foreground cursor-pointer select-none">
+                  <div className="flex flex-col gap-3 pt-1">
+                    <label className="flex items-center gap-3 rounded-xl border border-border/60 bg-muted/25 px-3.5 py-3 text-xs leading-snug text-muted-foreground cursor-pointer select-none min-h-[44px]">
                       <input
                         type="checkbox"
                         checked={sendNoShowWhatsApp}
                         onChange={(e) => setSendNoShowWhatsApp(e.target.checked)}
-                        className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#B99A5B]"
+                        className="h-4 w-4 shrink-0 accent-[#B99A5B]"
                       />
-                      <span>
-                        Enviar aviso de inasistencia y saldo pendiente por WhatsApp y email (desactivar en excepciones justificadas).
-                      </span>
+                      <span>Avisar saldo pendiente (WhatsApp y email)</span>
                     </label>
                     {/* Fila 1: grid 2 columnas 50% / 50% */}
-                    <div className="v2-reschedule-row-pair">
+                    <div className="v2-reschedule-row-pair gap-3">
                       <button
                         type="button"
-                        className="v2-secondary v2-reschedule-neutral-btn"
+                        className="v2-secondary v2-reschedule-neutral-btn min-h-[44px] py-2.5"
                         disabled={busy}
                         onClick={() => void updateAppointmentActionStatus("NO_SHOW")}
                       >
@@ -2696,7 +2694,7 @@ export function V2Appointments({
                       </button>
                       <button
                         type="button"
-                        className="v2-primary"
+                        className="v2-primary min-h-[44px] py-2.5"
                         disabled={busy || !canReschedule}
                         title={
                           isRecurring
@@ -2715,36 +2713,38 @@ export function V2Appointments({
                       </p>
                     )}
 
-                    {/* Fila 2: 100% ancho abajo */}
-                    {isRecurring ? (
-                      <>
+                    {/* Fila 2: acción destructiva separada visualmente */}
+                    <div className="border-t border-border/50 pt-3 flex flex-col gap-3">
+                      {isRecurring ? (
+                        <>
+                          <button
+                            type="button"
+                            className="v2-secondary w-full min-h-[44px] py-2.5"
+                            disabled={busy}
+                            onClick={() => void updateAppointmentActionStatus("CANCELLED")}
+                          >
+                            {busy ? "Guardando…" : "Cancelar solo esta fecha"}
+                          </button>
+                          <button
+                            type="button"
+                            className="v2-destructive action-reject w-full min-h-[44px] py-2.5"
+                            disabled={busy}
+                            onClick={() => void cancelRecurringSeries()}
+                          >
+                            {busy ? "Guardando…" : "Finalizar toda la serie fija"}
+                          </button>
+                        </>
+                      ) : (
                         <button
                           type="button"
-                          className="v2-secondary w-full"
+                          className="v2-destructive action-reject w-full min-h-[44px] py-2.5"
                           disabled={busy}
                           onClick={() => void updateAppointmentActionStatus("CANCELLED")}
                         >
-                          {busy ? "Guardando…" : "Cancelar solo esta fecha"}
+                          {busy ? "Guardando…" : "Cancelar turno"}
                         </button>
-                        <button
-                          type="button"
-                          className="v2-destructive action-reject w-full"
-                          disabled={busy}
-                          onClick={() => void cancelRecurringSeries()}
-                        >
-                          {busy ? "Guardando…" : "Finalizar toda la serie fija"}
-                        </button>
-                      </>
-                    ) : (
-                      <button
-                        type="button"
-                        className="v2-destructive action-reject w-full"
-                        disabled={busy}
-                        onClick={() => void updateAppointmentActionStatus("CANCELLED")}
-                      >
-                        {busy ? "Guardando…" : "Cancelar turno"}
-                      </button>
-                    )}
+                      )}
+                    </div>
                   </div>
                 ) : isRecurring ? (
                   <div className="flex flex-col gap-2">
@@ -2777,25 +2777,44 @@ export function V2Appointments({
                     </button>
                   </div>
                 ) : (
-                  <div className="flex flex-col gap-2">
+                  <div className="flex flex-col gap-3 pt-1">
                     {canReschedule && (
                       <button
                         type="button"
-                        className="v2-primary w-full"
+                        className="v2-primary w-full min-h-[44px] py-2.5"
                         disabled={busy}
                         onClick={() => openRescheduleStep()}
                       >
                         Reprogramar turno
                       </button>
                     )}
-                    <button
-                      type="button"
-                      className="v2-destructive action-reject w-full"
-                      disabled={busy}
-                      onClick={() => void updateAppointmentActionStatus("CANCELLED")}
-                    >
-                      {busy ? "Guardando…" : "Cancelar turno"}
-                    </button>
+                    <div className="border-t border-border/50 pt-3 flex flex-col gap-3">
+                      <label className="flex items-center gap-3 rounded-xl border border-border/60 bg-muted/25 px-3.5 py-3 text-xs leading-snug text-muted-foreground cursor-pointer select-none min-h-[44px]">
+                        <input
+                          type="checkbox"
+                          checked={sendNoShowWhatsApp}
+                          onChange={(e) => setSendNoShowWhatsApp(e.target.checked)}
+                          className="h-4 w-4 shrink-0 accent-[#B99A5B]"
+                        />
+                        <span>Avisar saldo pendiente (WhatsApp y email)</span>
+                      </label>
+                      <button
+                        type="button"
+                        className="v2-secondary v2-reschedule-neutral-btn w-full min-h-[44px] py-2.5"
+                        disabled={busy}
+                        onClick={() => void updateAppointmentActionStatus("NO_SHOW")}
+                      >
+                        {busy ? "Guardando…" : "Marcar ausente"}
+                      </button>
+                      <button
+                        type="button"
+                        className="v2-destructive action-reject w-full min-h-[44px] py-2.5"
+                        disabled={busy}
+                        onClick={() => void updateAppointmentActionStatus("CANCELLED")}
+                      >
+                        {busy ? "Guardando…" : "Cancelar turno"}
+                      </button>
+                    </div>
                   </div>
                 )}
               </>
