@@ -2125,31 +2125,108 @@ export function Booking({
         } as CSSProperties}
         aria-label={`Paso ${visibleStep + 1} de ${visibleSteps.length}: ${visibleSteps[visibleStep]}`}
       >
-        {visibleSteps.map((name, i) => (
+        {visibleSteps.map((name, i) => {
+          const isStepComplete = (idx: number): boolean => {
+            const st = stageOrder[idx] ?? idx;
+            if (st === 0) return Boolean(service);
+            if (st === 1) return Boolean(barber || barberDeferred);
+            if (st === 2) {
+              if (isV2) {
+                return (
+                  Boolean(
+                    date &&
+                      availableDatesSet.has(date) &&
+                      time &&
+                      slots.includes(time) &&
+                      barber &&
+                      (!barberDeferred ||
+                        eligibleBarbersForAvailabilityStart(
+                          availabilityStartsByDate.get(date) ?? [],
+                          date,
+                          time,
+                          serviceName,
+                          clock,
+                        ).includes(barber)),
+                  ) && !availabilityLoading
+                );
+              }
+              return Boolean(date && availableDatesSet.has(date)) && !availabilityLoading;
+            }
+            if (st === 3) {
+              return Boolean(
+                time &&
+                  slots.includes(time) &&
+                  barber &&
+                  (!barberDeferred ||
+                    eligibleBarbersForAvailabilityStart(
+                      availabilityStartsByDate.get(date) ?? [],
+                      date,
+                      time,
+                      serviceName,
+                      clock,
+                    ).includes(barber)),
+              );
+            }
+            if (st === 4) return contactReady;
+            return true;
+          };
+          let firstMissingIdx = -1;
+          for (let k = 0; k < i; k++) {
+            if (!isStepComplete(k)) {
+              firstMissingIdx = k;
+              break;
+            }
+          }
+          const isLocked = i > visibleStep && firstMissingIdx !== -1;
+          const isReachableFuture = i > visibleStep && firstMissingIdx === -1;
+          return (
           <Button
             key={name}
             variant="ghost"
-            aria-disabled={i > visibleStep || undefined}
+            aria-disabled={isLocked || undefined}
             aria-current={i === visibleStep ? 'step' : undefined}
             onClick={() => {
               if (i > visibleStep) {
-                const msg = visibleStep === 0
-                  ? 'Elegí primero un servicio.'
-                  : `Completá «${visibleSteps[visibleStep]}» para avanzar.`;
-                setStepHint(msg);
-                if (stepHintTimerRef.current !== null) {
-                  window.clearTimeout(stepHintTimerRef.current);
+                if (firstMissingIdx !== -1) {
+                  const missingStage = stageOrder[firstMissingIdx] ?? firstMissingIdx;
+                  const msg =
+                    missingStage === 0
+                      ? 'Elegí primero un servicio.'
+                      : missingStage === 1
+                        ? 'Elegí primero un barbero.'
+                        : missingStage === 2
+                          ? 'Elegí primero una fecha.'
+                          : missingStage === 3
+                            ? 'Elegí primero un horario.'
+                            : `Completá «${visibleSteps[firstMissingIdx]}» para avanzar.`;
+                  setStepHint(msg);
+                  if (stepHintTimerRef.current !== null) {
+                    window.clearTimeout(stepHintTimerRef.current);
+                  }
+                  stepHintTimerRef.current = window.setTimeout(() => {
+                    setStepHint('');
+                  }, 2600);
+                  return;
                 }
-                stepHintTimerRef.current = window.setTimeout(() => {
-                  setStepHint('');
-                }, 2600);
+                setStepHint('');
+                if (i === visibleStep + 1) {
+                  next();
+                } else {
+                  move(stageOrder[i] ?? 0);
+                }
                 return;
               }
               setStepHint('');
               move(stageOrder[i] ?? 0);
             }}
             className={i === visibleStep ? 'current' : i < visibleStep ? 'complete' : ''}
-            style={i > visibleStep ? { opacity: 0.48, cursor: 'default' } : undefined}
+            style={
+              isLocked
+                ? { opacity: 0.45, cursor: 'default' }
+                : isReachableFuture
+                  ? { opacity: 0.9, cursor: 'pointer' }
+                  : undefined
+            }
           >
             {i === visibleStep && StepperLens ? (
               <StepperLens stepKey={step} previousStep={transitionFromStep} direction={stepDirection} />
@@ -2161,7 +2238,8 @@ export function Booking({
               <span className="booking-v2-step-desktop" aria-hidden="true">{name}</span>
             </> : name}</small>
           </Button>
-        ))}
+          );
+        })}
       </div>
 
       <div ref={scrollContainerRef} className="booking-scroll-content">
