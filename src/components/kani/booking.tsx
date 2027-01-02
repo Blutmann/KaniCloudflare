@@ -2359,7 +2359,9 @@ export function Booking({
                             ? 'hoy'
                             : offset === 1
                               ? 'mañana'
-                              : fullWeekdays[d.getDay()];
+                              : offset > 6
+                                ? `el ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`
+                                : fullWeekdays[d.getDay()];
                         return { count, dayLabel };
                       }
                     }
