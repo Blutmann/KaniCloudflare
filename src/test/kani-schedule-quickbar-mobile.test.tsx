@@ -302,10 +302,11 @@ describe("Horarios Mobile Quickbar (<768px), 2-tab Date Modal, and intact Deskto
     expect(container.querySelector(".v2-quickbar-barber-toggle")).toBeNull();
   });
 
-  it("opens 2-tab Fecha | Período modal without auto-focus, enforces min=businessToday, and applies date or preset", async () => {
+  it("opens 3-tab Fecha | Rango | Período modal without auto-focus, enforces min=businessToday, and applies date, range or preset", async () => {
     const today = businessDateToday();
     const pastDate = addCalendarDays(today, -2);
     const futureDate = addCalendarDays(today, 5);
+    const rangeEnd = addCalendarDays(today, 9);
 
     const { container } = render(<AdminScheduleManager />);
     await waitFor(() => {
@@ -319,9 +320,9 @@ describe("Horarios Mobile Quickbar (<768px), 2-tab Date Modal, and intact Deskto
     expect(dialog).toHaveClass("v2-turnos-date-dialog", "v2-horarios-date-dialog");
     expect(dialog.contains(document.activeElement)).toBe(false);
 
-    // 2 tabs: Fecha | Período
+    // 3 tabs: Fecha | Rango | Período
     const tabs = within(dialog).getAllByRole("tab");
-    expect(tabs.map((t) => t.textContent)).toEqual(["Fecha", "Período"]);
+    expect(tabs.map((t) => t.textContent)).toEqual(["Fecha", "Rango", "Período"]);
     expect(tabs[0]).toHaveAttribute("aria-selected", "true");
 
     // Past date disables "Ver este día"
@@ -338,6 +339,36 @@ describe("Horarios Mobile Quickbar (<768px), 2-tab Date Modal, and intact Deskto
     expect(dateBtn.querySelector(".v2-quickbar-date-dot")).toBeInTheDocument();
     expect((container.querySelector("#schedule-date-preset") as HTMLSelectElement).value).toBe(
       "SPECIFIC",
+    );
+
+    // Tab Rango: invalid range shows alert and disables button; valid range applies CUSTOM preset
+    fireEvent.click(dateBtn);
+    const dialogRange = screen.getByRole("dialog");
+    fireEvent.click(within(dialogRange).getByRole("tab", { name: "Rango" }));
+    const startInput = within(dialogRange).getByLabelText("Fecha desde") as HTMLInputElement;
+    const endInput = within(dialogRange).getByLabelText("Fecha hasta") as HTMLInputElement;
+    const applyRangeBtn = within(dialogRange).getByRole("button", { name: "Aplicar rango" });
+    expect(startInput.min).toBe(today);
+
+    fireEvent.change(startInput, { target: { value: rangeEnd } });
+    fireEvent.change(endInput, { target: { value: futureDate } });
+    expect(within(dialogRange).getByRole("alert")).toHaveTextContent(
+      /Fecha hasta.*Fecha desde/i,
+    );
+    expect(applyRangeBtn).toBeDisabled();
+
+    fireEvent.change(startInput, { target: { value: pastDate } });
+    fireEvent.change(endInput, { target: { value: rangeEnd } });
+    expect(applyRangeBtn).toBeDisabled();
+
+    fireEvent.change(startInput, { target: { value: futureDate } });
+    fireEvent.change(endInput, { target: { value: rangeEnd } });
+    expect(within(dialogRange).queryByRole("alert")).toBeNull();
+    expect(applyRangeBtn).not.toBeDisabled();
+    fireEvent.click(applyRangeBtn);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect((container.querySelector("#schedule-date-preset") as HTMLSelectElement).value).toBe(
+      "CUSTOM",
     );
 
     // Tab Período: select Próximos 7 días + Aplicar período

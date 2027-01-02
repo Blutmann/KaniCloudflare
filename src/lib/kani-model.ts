@@ -6,7 +6,7 @@ export const services = [
 export const barbers = ['Lautaro', 'Gonzalo', 'Valentín', 'Franco'] as const;
 export type Barber = typeof barbers[number];
 
-export const publicBarbers = ['Lautaro', 'Gonzalo', 'Valentín'] as const;
+export const publicBarbers = ['Lautaro', 'Gonzalo', 'Valentín', 'Franco'] as const;
 export type PublicBarber = (typeof publicBarbers)[number];
 
 export function isPublicBookingBarber(name?: string | null): name is PublicBarber {
@@ -133,13 +133,58 @@ export function formatRangeLabel(startIso: string, endIso: string, includeYearAl
   }
   return `${startDay} ${startMonth} ${startYear} – ${endDay} ${endMonth} ${endYear}`;
 }
+const SCHEDULE_WEEKDAYS_ES = [
+  'Domingo',
+  'Lunes',
+  'Martes',
+  'Miércoles',
+  'Jueves',
+  'Viernes',
+  'Sábado',
+] as const;
+const SCHEDULE_MONTHS_ES = [
+  'Enero',
+  'Febrero',
+  'Marzo',
+  'Abril',
+  'Mayo',
+  'Junio',
+  'Julio',
+  'Agosto',
+  'Septiembre',
+  'Octubre',
+  'Noviembre',
+  'Diciembre',
+] as const;
+function parseAdminSpanishDateParts(dateIso: string): {
+  weekday: string;
+  day: number;
+  month: string;
+  year: number;
+} | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateIso);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const monthIdx = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const utc = new Date(Date.UTC(year, monthIdx, day));
+  if (Number.isNaN(utc.getTime()) || monthIdx < 0 || monthIdx > 11) return null;
+  return {
+    weekday: SCHEDULE_WEEKDAYS_ES[utc.getUTCDay()] ?? '',
+    day,
+    month: SCHEDULE_MONTHS_ES[monthIdx] ?? '',
+    year,
+  };
+}
 export function formatAdminV2Date(dateIso: string): string {
-  const d = parseDate(dateIso);
-  const weekday = d.toLocaleDateString('es-AR', { weekday: 'long' });
-  const capW = weekday.charAt(0).toUpperCase() + weekday.slice(1);
-  const rawMonth = d.toLocaleDateString('es-AR', { month: 'short' }).replace(/\./g, '').trim();
-  const capM = rawMonth.charAt(0).toUpperCase() + rawMonth.slice(1);
-  return `${capW}, ${d.getDate()} ${capM}.`;
+  const parts = parseAdminSpanishDateParts(dateIso);
+  if (!parts) return dateIso;
+  return `${parts.weekday} ${parts.day} de ${parts.month} del ${parts.year}`;
+}
+export function formatAdminScheduleDate(dateIso: string): string {
+  const parts = parseAdminSpanishDateParts(dateIso);
+  if (!parts) return dateIso;
+  return `${parts.weekday} ${parts.day} de ${parts.month} del ${parts.year}`;
 }
 export function formatAdminV2Range(startIso: string, endIso: string): string {
   if (startIso === endIso) {
@@ -173,7 +218,7 @@ export function initialAvailability(): Availability {
       b,
       Array.from({ length: 7 }, (_, day) => {
         if (b === 'Franco') {
-          return { enabled: day >= 1 && day <= 6, start: '16:00', end: '20:00' };
+          return { enabled: day >= 1 && day <= 6, start: '15:15', end: '20:00' };
         }
         return { enabled: day !== 0, start: '10:00', end: '20:00' };
       }),
@@ -198,7 +243,7 @@ export function availableSlots(service: ServiceId, barber: Barber, date: string,
   if (!hours || !hours.enabled || date < demoToday) return [];
   const duration = serviceFor(service).duration;
   const possibleStarts = barber === 'Franco'
-    ? ['16:00', '16:45', '17:30', '18:15', '19:00', '19:15', '19:30']
+    ? ['15:15', '16:45', '18:15']
     : bookingStartTimes;
   return possibleStarts.filter(startTime => {
     const start = minutes(startTime);

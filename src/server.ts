@@ -12,6 +12,7 @@ import {
   getLegacyRouteRedirectUrl,
   withSeoRobotsHeader,
 } from "./lib/kani-seo-routing.server";
+import { withSecurityHeaders } from "./lib/kani-security.server";
 
 async function getCloudflareEnv(): Promise<unknown> {
   try {
@@ -88,8 +89,7 @@ export function getCanonicalRedirectUrl(
   }
 }
 
-export default {
-  async fetch(request: Request, env: unknown, ctx: unknown) {
+async function handleWorkerFetch(request: Request, env: unknown, ctx: unknown): Promise<Response> {
     try {
       // Mirror bindings before importing TanStack's server entry. Some server
       // bundles read process.env during module initialization, so setting it only
@@ -162,6 +162,11 @@ export default {
         return await handleMercadoPagoWebhook(request);
       }
 
+      if (url.pathname === "/api/webhook/talo") {
+        const { handleTaloWebhook } = await import("./lib/kani-talo-webhook.server");
+        return await handleTaloWebhook(request);
+      }
+
       if (url.pathname === "/api/webhook/whatsapp") {
         if (request.method === "GET") {
           const { handleWhatsAppWebhookVerification } = await import("./lib/kani-whatsapp");
@@ -175,14 +180,30 @@ export default {
           return new Response("Forbidden: Invalid verification token", { status: 403 });
         }
         if (request.method === "POST") {
+          const { verifyWhatsAppWebhookSignature } = await import("./lib/kani-whatsapp");
+          const appSecret =
+            process.env.WHATSAPP_APP_SECRET ??
+            (globalThis as typeof globalThis & {
+              __KANI_RUNTIME_ENV?: Record<string, string>;
+            }).__KANI_RUNTIME_ENV?.WHATSAPP_APP_SECRET;
+          if (!appSecret?.trim()) {
+            console.error("[WhatsApp Webhook] Rejected: WHATSAPP_APP_SECRET is not configured.");
+            return new Response("WEBHOOK_NOT_CONFIGURED", { status: 503 });
+          }
           try {
-            const body = await request.json();
-            console.log("[WhatsApp Webhook Event]:", JSON.stringify(body));
+            const rawBody = await request.text();
+            const signature = request.headers.get("x-hub-signature-256");
+            const valid = await verifyWhatsAppWebhookSignature(rawBody, signature, appSecret);
+            if (!valid) {
+              return new Response("INVALID_SIGNATURE", { status: 401 });
+            }
+            JSON.parse(rawBody);
             return new Response("EVENT_RECEIVED", { status: 200 });
           } catch {
             return new Response("BAD_REQUEST", { status: 400 });
           }
         }
+        return new Response("METHOD_NOT_ALLOWED", { status: 405 });
       }
 
       if (url.pathname === "/api/webhook/pontiun") {
@@ -192,7 +213,7 @@ export default {
 
       if (url.pathname === "/api/webhook/resend") {
         if (request.method !== "POST") {
-          return new Response(JSON.stringify({ error: "METHOD_NOT_ALLOWED" }), { status: 405 });
+          return new Response(JSON.stringify({ error: "METHOD_NOT_ALLOWED" }), { status: 405, headers: { "content-type": "application/json" } });
         }
         try {
           const rawBody = await request.text();
@@ -211,7 +232,6 @@ export default {
             return new Response(
               JSON.stringify({
                 error: "WEBHOOK_SECRET_MISSING",
-                message: "Webhook secret is not configured on the server",
               }),
               { status: 500, headers: { "content-type": "application/json" } }
             );
@@ -234,7 +254,6 @@ export default {
             return new Response(
               JSON.stringify({
                 error: "INVALID_SIGNATURE",
-                reason: verification.reason,
               }),
               { status: 401, headers: { "content-type": "application/json" } }
             );
@@ -294,8 +313,26 @@ export default {
             headers: { "content-type": "application/json" },
           });
         } catch (webhookErr) {
-          const msg = webhookErr instanceof Error ? webhookErr.message : "BAD_REQUEST";
-          return new Response(JSON.stringify({ error: msg }), { status: 400 });
+          console.warn("[Resend Webhook] Bad request:", webhookErr);
+          return new Response(JSON.stringify({ error: "BAD_REQUEST" }), {
+            status: 400,
+            headers: { "content-type": "application/json" },
+          });
+        }
+      }
+
+      // Central gate covers all admin, diagnostics, and integration routes that use privileged clients.
+      let verifiedStaff: Awaited<ReturnType<typeof import('./lib/kani-staff-request.server').authenticateStaffRequest>> | undefined;
+      if (
+        url.pathname.startsWith('/api/admin/') ||
+        url.pathname.startsWith('/api/diagnostics/') ||
+        (url.pathname.startsWith('/api/integrations/google-calendar/') && !url.pathname.endsWith('/callback'))
+      ) {
+        const { authenticateStaffRequest } = await import('./lib/kani-staff-request.server');
+        verifiedStaff = await authenticateStaffRequest(request);
+        if (!verifiedStaff.ok) return Response.json({ error: verifiedStaff.error }, { status: verifiedStaff.status, headers: { 'cache-control': 'no-store' } });
+        if (url.pathname !== '/api/admin/online-deposits' && verifiedStaff.profile.role !== 'ADMIN') {
+          return Response.json({ error: 'ADMIN_REQUIRED' }, { status: 403, headers: { 'cache-control': 'no-store' } });
         }
       }
 
@@ -318,84 +355,21 @@ export default {
             );
           }
 
-          // 1. Verificación de Seguridad y Autenticación del lado del servidor para operaciones privilegiadas
           const isSendRequested =
             url.searchParams.get("send_test") === "true" ||
             url.searchParams.get("send_test") === "1";
 
-          let isAuthorizedAdmin = false;
-          const authHeader = request.headers.get("authorization") || request.headers.get("Authorization");
-          const cookieHeader = request.headers.get("cookie") || request.headers.get("Cookie");
-          const customAdminKey = request.headers.get("x-admin-key");
-
-          let token: string | null = null;
-          if (authHeader?.startsWith("Bearer ")) {
-            token = authHeader.slice(7).trim();
-          } else if (customAdminKey) {
-            token = customAdminKey.trim();
-          } else if (cookieHeader) {
-            const extractCookie = (c: string, name: string) => {
-              const match = c.match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`));
-              return match ? decodeURIComponent(match[1]) : null;
-            };
-            const sbTokenCookie =
-              extractCookie(cookieHeader, "sb-access-token") ||
-              extractCookie(cookieHeader, "sb-iockpxtkflyjfagkvgnr-auth-token");
-            if (sbTokenCookie) {
-              try {
-                const parsed = JSON.parse(sbTokenCookie);
-                token = Array.isArray(parsed) ? parsed[0] : parsed?.access_token || sbTokenCookie;
-              } catch {
-                token = sbTokenCookie;
-              }
-            }
-          }
-
-          const serviceRoleKey = (
-            process.env.SUPABASE_SERVICE_ROLE_KEY ||
-            (globalThis as any).__KANI_RUNTIME_ENV?.SUPABASE_SERVICE_ROLE_KEY
-          )?.trim();
-          const diagnosticsKey = (
-            process.env.KANI_DIAGNOSTICS_KEY ||
-            (globalThis as any).__KANI_RUNTIME_ENV?.KANI_DIAGNOSTICS_KEY
-          )?.trim();
-
-          if (token) {
-            if ((diagnosticsKey && token === diagnosticsKey) || (serviceRoleKey && token === serviceRoleKey)) {
-              isAuthorizedAdmin = true;
-            } else {
-              try {
-                const { createPaymentSupabaseClient } = await import("./lib/kani-payment-db.server");
-                const db = await createPaymentSupabaseClient();
-                const { data: { user }, error: userError } = await db.auth.getUser(token);
-                if (!userError && user) {
-                  const { data: profile } = await db
-                    .from("staff_profiles")
-                    .select("role, active")
-                    .eq("user_id", user.id)
-                    .maybeSingle();
-                  if (profile && profile.active && profile.role === "ADMIN") {
-                    isAuthorizedAdmin = true;
-                  }
-                }
-              } catch (authErr) {
-                console.warn("[Diagnostics Auth Error]:", authErr);
-              }
-            }
-          }
-
-          // Si el usuario intenta ejecutar un envío transaccional sin autenticación ADMIN, rechazar inmediatamente
-          if (isSendRequested && !isAuthorizedAdmin) {
+          if (isSendRequested && request.method !== "POST") {
             return new Response(
               JSON.stringify({
-                error: "AUTH_REQUIRED",
-                message: "Acceso denegado. Se requiere autenticación del lado del servidor y rol de administrador para realizar pruebas de envío.",
+                error: "METHOD_NOT_ALLOWED",
+                message: "El envío de prueba requiere método POST.",
               }),
-              { status: 401, headers: { "content-type": "application/json", "cache-control": "no-store" } }
+              { status: 405, headers: { "content-type": "application/json", "cache-control": "no-store" } }
             );
           }
 
-          // 2. Consultar estado del dominio en Resend
+          // Consultar estado del dominio en Resend
           let domainInfo: any = null;
           try {
             const domainRes = await fetch("https://api.resend.com/domains", {
@@ -416,22 +390,22 @@ export default {
                   }
                 : { status: "NOT_FOUND" };
             } else {
-              domainInfo = { status: `HTTP_${domainRes.status}`, error: domainData?.message };
+              domainInfo = { status: `HTTP_${domainRes.status}` };
             }
-          } catch (dErr) {
-            domainInfo = { status: "FETCH_ERROR", error: String(dErr) };
+          } catch {
+            domainInfo = { status: "FETCH_ERROR" };
           }
 
-          // 3. Prueba controlada de envío transaccional (destinatario autorizado y único)
+          // Prueba controlada de envío transaccional (destinatario autorizado y único, solo POST ADMIN)
           let testSendResult: any = null;
-          if (isSendRequested && isAuthorizedAdmin) {
+          if (isSendRequested && request.method === "POST") {
             const authorizedRecipient = "tomas.harispe@hotmail.com";
             const requestedTo = url.searchParams.get("to")?.trim().toLowerCase();
             if (requestedTo && requestedTo !== authorizedRecipient) {
               return new Response(
                 JSON.stringify({
                   error: "UNAUTHORIZED_RECIPIENT",
-                  message: "Destinatario no autorizado. El único destinatario expresamente autorizado es tomas.harispe@hotmail.com.",
+                  message: "Destinatario no autorizado.",
                 }),
                 { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } }
               );
@@ -443,7 +417,7 @@ export default {
               <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 32px 24px; background: #0B0B0D; color: #FFFFFF; border-radius: 12px; border: 1px solid rgba(212, 178, 114, 0.3);">
                 <div style="text-align: center; margin-bottom: 24px;">
                   <h1 style="color: #D4B272; font-size: 20px; font-weight: 600; margin: 0 0 8px; letter-spacing: 0.05em;">KANI BARBER STUDIO</h1>
-                  <p style="color: #A1A1AA; font-size: 13px; margin: 0;">Prueba técnica de entrega transaccional · V12.47.4</p>
+                  <p style="color: #A1A1AA; font-size: 13px; margin: 0;">Prueba técnica de entrega transaccional</p>
                 </div>
                 <div style="background: rgba(255, 255, 255, 0.04); border-radius: 8px; padding: 20px; border: 1px solid rgba(255, 255, 255, 0.08); margin-bottom: 20px;">
                   <p style="margin: 0 0 12px; font-size: 14px; color: #E4E4E7;">
@@ -481,7 +455,7 @@ export default {
               success: sendRes.ok && Boolean(sendData?.id),
               statusCode: sendRes.status,
               id: sendData?.id || null,
-              error: sendRes.ok ? null : (sendData?.message || `RESEND_${sendRes.status}`),
+              error: sendRes.ok ? null : `RESEND_${sendRes.status}`,
               recipient,
               from: fromEmail,
             };
@@ -500,24 +474,14 @@ export default {
             },
           );
         } catch (diagErr) {
-          const msg = diagErr instanceof Error ? diagErr.message : String(diagErr);
-          return new Response(JSON.stringify({ error: msg }), {
+          console.error("[Diagnostics Resend Error]:", diagErr);
+          return new Response(JSON.stringify({ error: "DIAGNOSTICS_ERROR" }), {
             status: 500,
             headers: { "content-type": "application/json", "cache-control": "no-store" },
           });
         }
       }
 
-      // Central gate also covers diagnostics and maintenance routes that use privileged clients.
-      let verifiedStaff: Awaited<ReturnType<typeof import('./lib/kani-staff-request.server').authenticateStaffRequest>> | undefined;
-      if (url.pathname.startsWith('/api/admin/') || (url.pathname.startsWith('/api/integrations/google-calendar/') && !url.pathname.endsWith('/callback'))) {
-        const { authenticateStaffRequest } = await import('./lib/kani-staff-request.server');
-        verifiedStaff = await authenticateStaffRequest(request);
-        if (!verifiedStaff.ok) return Response.json({ error: verifiedStaff.error }, { status: verifiedStaff.status, headers: { 'cache-control': 'no-store' } });
-        if (url.pathname !== '/api/admin/online-deposits' && verifiedStaff.profile.role !== 'ADMIN') {
-          return Response.json({ error: 'ADMIN_REQUIRED' }, { status: 403, headers: { 'cache-control': 'no-store' } });
-        }
-      }
       if (url.pathname === "/api/admin/online-deposits") {
         try {
           const barberId = url.searchParams.get("barberId") || undefined;
@@ -540,9 +504,10 @@ export default {
             headers: { "content-type": "application/json", "cache-control": "no-store" },
           });
         } catch (err) {
-          return new Response(JSON.stringify({ error: err instanceof Error ? err.message : "Error" }), {
+          console.error("[Admin Online Deposits Error]:", err);
+          return new Response(JSON.stringify({ error: "INTERNAL_ERROR" }), {
             status: 500,
-            headers: { "content-type": "application/json" },
+            headers: { "content-type": "application/json", "cache-control": "no-store" },
           });
         }
       }
@@ -670,464 +635,9 @@ export default {
               membershipsDiagnostics = { applied: false, error: e?.message || String(e) };
             }
 
-            const activateCodeParam = url.searchParams.get("activate_disabled_code")?.trim().toUpperCase();
-            if (activateCodeParam) {
-              const { data: targetRow } = await db
-                .from('benefit_codes')
-                .select('*')
-                .eq('code', activateCodeParam)
-                .maybeSingle();
-              if (targetRow && targetRow.status === 'DISABLED' && !targetRow.consumed_at) {
-                const { error: actErr } = await db
-                  .from('benefit_codes')
-                  .update({ status: 'ACTIVE', updated_at: new Date().toISOString() })
-                  .eq('id', targetRow.id);
-                repairResult = {
-                  activatedCode: targetRow.code,
-                  id: targetRow.id,
-                  previousStatus: targetRow.status,
-                  newStatus: actErr ? targetRow.status : 'ACTIVE',
-                  error: actErr ? actErr.message : null,
-                };
-              } else if (targetRow) {
-                repairResult = {
-                  activatedCode: targetRow.code,
-                  id: targetRow.id,
-                  status: targetRow.status,
-                  skippedReason: targetRow.status === 'CONSUMED' ? 'CANNOT_ACTIVATE_CONSUMED_SINGLE_USE' : 'ALREADY_ACTIVE_OR_NOT_DISABLED',
-                };
-              }
-            }
-
-            if (url.searchParams.get("repair_d100") === "true") {
-              const {
-                encodeInternalNoteWithMetadata,
-                normalizeBenefitCodeRow,
-                parseInternalNoteMetadata,
-              } = await import("./lib/kani-benefit-codes.server");
-
-              const { data: d100Before } = await db
-                .from("benefit_codes")
-                .select("*")
-                .eq("id", "d5b18bd1-d3ca-4b0d-a826-fe92edf4c780")
-                .eq("code", "KANI-O2Q1-FREE-D100")
-                .maybeSingle();
-
-              if (d100Before && d100Before.type === "PERCENT_10") {
-                const { cleanNote } = parseInternalNoteMetadata(d100Before.internal_note);
-                const preservedCleanNote = cleanNote || "Primeros 10 clientes :)";
-                const nextInternalNote = encodeInternalNoteWithMetadata(preservedCleanNote, {
-                  usageMode: "REUSABLE",
-                  validityType: "NO_EXPIRATION",
-                  validFrom: d100Before.created_at,
-                  validUntil: null,
-                  validityDurationValue: null,
-                  validityDurationUnit: null,
-                  timesUsed: 0,
-                  deletedAt: null,
-                });
-
-                const { data: d100After, error: d100Err } = await db
-                  .from("benefit_codes")
-                  .update({
-                    internal_note: nextInternalNote,
-                    status: "ACTIVE",
-                    updated_at: new Date().toISOString(),
-                  })
-                  .eq("id", d100Before.id)
-                  .select("*")
-                  .single();
-
-                // Also ensure previously repaired reusable codes have embedded metadata persisted in DB
-                const prevReusableCodes = [
-                  "KANI-O2Q1-FREE-DD99",
-                  "KANI-O2Q1-FREE-DD98",
-                  "KANI-X9H5-FREE-8R1Z",
-                ];
-                for (const prevCode of prevReusableCodes) {
-                  const { data: prevRow } = await db
-                    .from("benefit_codes")
-                    .select("*")
-                    .eq("code", prevCode)
-                    .maybeSingle();
-                  if (prevRow) {
-                    const parsedPrev = parseInternalNoteMetadata(prevRow.internal_note);
-                    if (parsedPrev.meta?.usageMode !== "REUSABLE") {
-                      const prevMetaNote = encodeInternalNoteWithMetadata(parsedPrev.cleanNote, {
-                        ...(parsedPrev.meta || {}),
-                        usageMode: "REUSABLE",
-                        validityType: parsedPrev.meta?.validityType || "NO_EXPIRATION",
-                        validFrom: parsedPrev.meta?.validFrom || prevRow.created_at,
-                        validUntil: parsedPrev.meta?.validUntil ?? null,
-                        timesUsed: parsedPrev.meta?.timesUsed ?? (prevRow.consumed_at ? 1 : 0),
-                        deletedAt: parsedPrev.meta?.deletedAt ?? null,
-                      });
-                      await db
-                        .from("benefit_codes")
-                        .update({ internal_note: prevMetaNote, status: "ACTIVE" })
-                        .eq("id", prevRow.id);
-                    }
-                  }
-                }
-
-                repairResult = {
-                  repairedCode: "KANI-O2Q1-FREE-D100",
-                  id: d100Before.id,
-                  beforeRaw: d100Before,
-                  afterRaw: d100After,
-                  afterNormalized: d100After ? normalizeBenefitCodeRow(d100After) : null,
-                  error: d100Err ? d100Err.message : null,
-                };
-              } else {
-                repairResult = {
-                  error: "TARGET_D100_NOT_FOUND_OR_TYPE_MISMATCH",
-                  found: d100Before || null,
-                };
-              }
-            }
-
-            if (url.searchParams.get("run_modality_validation") === "true") {
-              const {
-                confirmZeroDepositBooking,
-                encodeInternalNoteWithMetadata,
-                normalizeBenefitCodeRow,
-                validateBenefitCodeQuote,
-              } = await import("./lib/kani-benefit-codes.server");
-
-              const createdCodeIds: string[] = [];
-              const createdAppointmentIds: string[] = [];
-              const suffix = Math.random().toString(36).slice(2, 6).toUpperCase();
-              const reusCode = `KANI-VREU-TEST-${suffix}`;
-              const singCode = `KANI-VSIN-TEST-${suffix}`;
-              const nowIso = new Date().toISOString();
-              const testBookingDate = url.searchParams.get("val_date") || "2026-11-18";
-
-              try {
-                // 1. Create REUSABLE code and reload from DB
-                const reusMetaNote = encodeInternalNoteWithMetadata("Validación real reutilizable", {
-                  usageMode: "REUSABLE",
-                  validityType: "NO_EXPIRATION",
-                  validFrom: nowIso,
-                  validUntil: null,
-                  validityDurationValue: null,
-                  validityDurationUnit: null,
-                  timesUsed: 0,
-                  deletedAt: null,
-                });
-                const { data: insertedReus, error: errReus } = await db
-                  .from("benefit_codes")
-                  .insert({
-                    code: reusCode,
-                    type: "FREE_SERVICE",
-                    status: "ACTIVE",
-                    internal_note: reusMetaNote,
-                  })
-                  .select("*")
-                  .single();
-                if (errReus || !insertedReus) {
-                  throw new Error(`Err creating reusable test code: ${errReus?.message}`);
-                }
-                createdCodeIds.push(insertedReus.id);
-
-                const { data: reloadedReusRaw } = await db
-                  .from("benefit_codes")
-                  .select("*")
-                  .eq("id", insertedReus.id)
-                  .single();
-                const reloadedReusAfterCreate = normalizeBenefitCodeRow(reloadedReusRaw);
-
-                // 2. Create SINGLE_USE code and reload from DB
-                const singMetaNote = encodeInternalNoteWithMetadata("Validación real un solo uso", {
-                  usageMode: "SINGLE_USE",
-                  validityType: "NO_EXPIRATION",
-                  validFrom: nowIso,
-                  validUntil: null,
-                  validityDurationValue: null,
-                  validityDurationUnit: null,
-                  timesUsed: 0,
-                  deletedAt: null,
-                });
-                const { data: insertedSing, error: errSing } = await db
-                  .from("benefit_codes")
-                  .insert({
-                    code: singCode,
-                    type: "FREE_SERVICE",
-                    status: "ACTIVE",
-                    internal_note: singMetaNote,
-                  })
-                  .select("*")
-                  .single();
-                if (errSing || !insertedSing) {
-                  throw new Error(`Err creating single-use test code: ${errSing?.message}`);
-                }
-                createdCodeIds.push(insertedSing.id);
-
-                const { data: reloadedSingRaw } = await db
-                  .from("benefit_codes")
-                  .select("*")
-                  .eq("id", insertedSing.id)
-                  .single();
-                const reloadedSingAfterCreate = normalizeBenefitCodeRow(reloadedSingRaw);
-
-                // 3. Confirm 2 reservations with the REUSABLE code
-                const reusBooking1 = await confirmZeroDepositBooking({
-                  barberName: "Lautaro",
-                  serviceName: "Corte",
-                  bookingDate: testBookingDate,
-                  startTime: "10:00",
-                  clientName: "Test Reutilizable 1",
-                  clientPhone: "+5491100001111",
-                  clientEmail: "test-reus-1@kanibarber.com",
-                  benefitCode: reusCode,
-                  notes: "Validacion reutilizable reserva 1",
-                  skipExternalSideEffects: true,
-                });
-                createdAppointmentIds.push(reusBooking1.appointmentId);
-
-                const reusBooking2 = await confirmZeroDepositBooking({
-                  barberName: "Lautaro",
-                  serviceName: "Corte",
-                  bookingDate: testBookingDate,
-                  startTime: "11:00",
-                  clientName: "Test Reutilizable 2",
-                  clientPhone: "+5491100002222",
-                  clientEmail: "test-reus-2@kanibarber.com",
-                  benefitCode: reusCode,
-                  notes: "Validacion reutilizable reserva 2",
-                  skipExternalSideEffects: true,
-                });
-                createdAppointmentIds.push(reusBooking2.appointmentId);
-
-                const { data: reusRowAfter2 } = await db
-                  .from("benefit_codes")
-                  .select("*")
-                  .eq("id", insertedReus.id)
-                  .single();
-                const { data: reusAppts } = await db
-                  .from("appointments")
-                  .select("id, request_number, booking_date, start_time, status, created_at, benefit_code")
-                  .eq("benefit_code", reusCode)
-                  .order("created_at", { ascending: false });
-
-                const mappedReusUsages = (reusAppts || []).map((a: any) => ({
-                  id: `appt-${a.id}`,
-                  appointmentId: a.id,
-                  requestNumber: a.request_number,
-                  bookingDate: a.booking_date,
-                  bookingTime: String(a.start_time || "").slice(0, 5),
-                  appointmentStatus: a.status,
-                  usedAt: a.created_at,
-                  isAppointmentCancelled: a.status === "CANCELLED",
-                }));
-                const normalizedReusAfter2 = normalizeBenefitCodeRow(reusRowAfter2, mappedReusUsages as any);
-                const reusQuoteAfter2 = await validateBenefitCodeQuote({
-                  code: reusCode,
-                  serviceName: "Corte",
-                  barberName: "Lautaro",
-                });
-
-                // 4. Confirm 1 reservation with SINGLE_USE code and verify 2nd is rejected
-                const singBooking1 = await confirmZeroDepositBooking({
-                  barberName: "Lautaro",
-                  serviceName: "Corte",
-                  bookingDate: testBookingDate,
-                  startTime: "12:00",
-                  clientName: "Test Unico 1",
-                  clientPhone: "+5491100003333",
-                  clientEmail: "test-sing-1@kanibarber.com",
-                  benefitCode: singCode,
-                  notes: "Validacion unico reserva 1",
-                  skipExternalSideEffects: true,
-                });
-                createdAppointmentIds.push(singBooking1.appointmentId);
-
-                const { data: singRowAfter1 } = await db
-                  .from("benefit_codes")
-                  .select("*")
-                  .eq("id", insertedSing.id)
-                  .single();
-                const normalizedSingAfter1 = normalizeBenefitCodeRow(singRowAfter1);
-                const singQuoteAfter1 = await validateBenefitCodeQuote({
-                  code: singCode,
-                  serviceName: "Corte",
-                  barberName: "Lautaro",
-                });
-
-                let secondSingConfirmRejected = false;
-                let secondSingConfirmError: string | null = null;
-                try {
-                  const singBooking2 = await confirmZeroDepositBooking({
-                    barberName: "Lautaro",
-                    serviceName: "Corte",
-                    bookingDate: testBookingDate,
-                    startTime: "13:00",
-                    clientName: "Test Unico 2",
-                    clientPhone: "+5491100004444",
-                    clientEmail: "test-sing-2@kanibarber.com",
-                    benefitCode: singCode,
-                    notes: "Validacion unico reserva 2 (debe fallar)",
-                    skipExternalSideEffects: true,
-                  });
-                  if (singBooking2?.appointmentId) {
-                    createdAppointmentIds.push(singBooking2.appointmentId);
-                  }
-                } catch (err2: any) {
-                  secondSingConfirmRejected = true;
-                  secondSingConfirmError = err2 instanceof Error ? err2.message : String(err2);
-                }
-
-                modalityValidationResult = {
-                  validation1_createReusableAndReload: {
-                    code: reusCode,
-                    id: insertedReus.id,
-                    persistedInternalNote: reloadedReusRaw?.internal_note,
-                    reloadedUsageMode: reloadedReusAfterCreate.usageMode,
-                    reloadedStatus: reloadedReusAfterCreate.status,
-                    reloadedCleanNote: reloadedReusAfterCreate.internalNote,
-                    passed:
-                      reloadedReusAfterCreate.usageMode === "REUSABLE" &&
-                      reloadedReusAfterCreate.status === "ACTIVE",
-                  },
-                  validation2_createSingleUseAndReload: {
-                    code: singCode,
-                    id: insertedSing.id,
-                    persistedInternalNote: reloadedSingRaw?.internal_note,
-                    reloadedUsageMode: reloadedSingAfterCreate.usageMode,
-                    reloadedStatus: reloadedSingAfterCreate.status,
-                    reloadedCleanNote: reloadedSingAfterCreate.internalNote,
-                    passed:
-                      reloadedSingAfterCreate.usageMode === "SINGLE_USE" &&
-                      reloadedSingAfterCreate.status === "ACTIVE",
-                  },
-                  validation3_reusableTwoBookings: {
-                    booking1: {
-                      appointmentId: reusBooking1.appointmentId,
-                      requestNumber: reusBooking1.requestNumber,
-                    },
-                    booking2: {
-                      appointmentId: reusBooking2.appointmentId,
-                      requestNumber: reusBooking2.requestNumber,
-                    },
-                    statusAfter2Bookings: normalizedReusAfter2.status,
-                    usageModeAfter2Bookings: normalizedReusAfter2.usageMode,
-                    timesUsedAfter2Bookings: normalizedReusAfter2.timesUsed,
-                    usagesCountAfter2Bookings: normalizedReusAfter2.usages?.length ?? 0,
-                    subsequentQuoteValid: reusQuoteAfter2.valid,
-                    passed:
-                      normalizedReusAfter2.status === "ACTIVE" &&
-                      normalizedReusAfter2.usageMode === "REUSABLE" &&
-                      normalizedReusAfter2.timesUsed === 2 &&
-                      (normalizedReusAfter2.usages?.length ?? 0) === 2 &&
-                      reusQuoteAfter2.valid === true,
-                  },
-                  validation4_singleUseOneBookingAndSecondRejected: {
-                    booking1: {
-                      appointmentId: singBooking1.appointmentId,
-                      requestNumber: singBooking1.requestNumber,
-                    },
-                    statusAfter1Booking: normalizedSingAfter1.status,
-                    usageModeAfter1Booking: normalizedSingAfter1.usageMode,
-                    timesUsedAfter1Booking: normalizedSingAfter1.timesUsed,
-                    quoteAfter1BookingValid: singQuoteAfter1.valid,
-                    quoteAfter1BookingMessage: singQuoteAfter1.message,
-                    secondConfirmRejected: secondSingConfirmRejected,
-                    secondConfirmError: secondSingConfirmError,
-                    passed:
-                      normalizedSingAfter1.status === "CONSUMED" &&
-                      normalizedSingAfter1.usageMode === "SINGLE_USE" &&
-                      singQuoteAfter1.valid === false &&
-                      secondSingConfirmRejected === true,
-                  },
-                };
-              } finally {
-                if (createdAppointmentIds.length > 0) {
-                  await db.from("calendar_sync_queue").delete().in("appointment_id", createdAppointmentIds);
-                  await db.from("appointment_status_events").delete().in("appointment_id", createdAppointmentIds);
-                  await db.from("benefit_codes").update({ consumed_appointment_id: null, consumed_client_id: null }).in("id", createdCodeIds);
-                  await db.from("appointments").delete().in("id", createdAppointmentIds);
-                }
-                if (createdCodeIds.length > 0) {
-                  await db.from("benefit_codes").delete().in("id", createdCodeIds);
-                }
-              }
-            }
-
-            // Refresh detailedCodes after any repairs/validations
-            try {
-              const { normalizeBenefitCodeRow } = await import("./lib/kani-benefit-codes.server");
-              const { data: refreshedCodes } = await db
-                .from("benefit_codes")
-                .select("*")
-                .order("created_at", { ascending: false });
-              if (refreshedCodes) {
-                detailedCodes = refreshedCodes.map((r: any) => ({
-                  ...r,
-                  normalizedUsageMode: normalizeBenefitCodeRow(r).usageMode,
-                  normalizedCleanNote: normalizeBenefitCodeRow(r).internalNote,
-                }));
-              }
-            } catch { /* best-effort */ }
-
-            // Safe surgical repair of affected reusable code
-            const shouldRepair = url.searchParams.get("repair_reusable_code") === "true";
-            const targetCode = url.searchParams.get("target_code")?.trim().toUpperCase();
-            const forceReusable = url.searchParams.get("force_reusable") === "true";
-
-            if (shouldRepair || targetCode) {
-              const query = db.from('benefit_codes').select('*');
-              if (targetCode) {
-                query.eq('code', targetCode);
-              } else {
-                query.eq('status', 'CONSUMED');
-              }
-              const { data: candidates } = await query;
-              const repaired: any[] = [];
-
-              if (Array.isArray(candidates)) {
-                for (const candidate of candidates) {
-                  // Only repair if it is explicitly REUSABLE, or if targeted with force_reusable=true
-                  const isCandidateReusable = candidate.usage_mode === 'REUSABLE' || (forceReusable && candidate.code === targetCode);
-                  if (isCandidateReusable && candidate.status === 'CONSUMED') {
-                    const updatePayload: Record<string, any> = {
-                      status: 'ACTIVE',
-                      updated_at: new Date().toISOString(),
-                    };
-                    if (forceReusable && expansionApplied && candidate.usage_mode !== 'REUSABLE') {
-                      updatePayload.usage_mode = 'REUSABLE';
-                    }
-                    const { error: updErr } = await db
-                      .from('benefit_codes')
-                      .update(updatePayload)
-                      .eq('id', candidate.id);
-
-                    if (!updErr) {
-                      repaired.push({
-                        id: candidate.id,
-                        code: candidate.code,
-                        previousStatus: candidate.status,
-                        newStatus: 'ACTIVE',
-                        timesUsed: candidate.times_used ?? 1,
-                        preservedConsumedAppointmentId: candidate.consumed_appointment_id,
-                        preservedConsumedAt: candidate.consumed_at,
-                      });
-                    } else {
-                      repaired.push({
-                        id: candidate.id,
-                        code: candidate.code,
-                        error: updErr.message,
-                      });
-                    }
-                  }
-                }
-              }
-              repairResult = {
-                requestedTarget: targetCode || 'ALL_CONSUMED_REUSABLES',
-                repairedCount: repaired.length,
-                repaired,
-              };
-            }
           } catch (dbErr) {
-            migrationError = dbErr instanceof Error ? dbErr.message : String(dbErr);
+            console.error("[Payway Diagnostics DB Error]:", dbErr);
+            migrationError = "DB_CHECK_FAILED";
           }
 
           const siteId = process.env.PAYWAY_PRODUCTION_SITE_ID || process.env.PAYWAY_SITE_ID || '';
@@ -1174,14 +684,14 @@ export default {
             }),
             {
               status: 200,
-              headers: { "content-type": "application/json" },
+              headers: { "content-type": "application/json", "cache-control": "no-store" },
             }
           );
         } catch (err) {
-          const message = err instanceof Error ? err.message : String(err);
-          return new Response(JSON.stringify({ error: message }), {
+          console.error("[Payway Diagnostics Error]:", err);
+          return new Response(JSON.stringify({ error: "INTERNAL_ERROR" }), {
             status: 500,
-            headers: { "content-type": "application/json" },
+            headers: { "content-type": "application/json", "cache-control": "no-store" },
           });
         }
       }
@@ -1200,84 +710,28 @@ export default {
                 error: "ARBITRARY_RECIPIENT_FORBIDDEN",
                 message: "No se permite elegir destinatarios arbitrarios. La recuperación utiliza exclusivamente el contacto registrado en el turno.",
               }),
-              { status: 400, headers: { "content-type": "application/json" } }
-            );
-          }
-
-          // 2. Validación estricta de autorización en el servidor (solo rol ADMIN mediante encabezado Bearer o Cookie)
-          const authHeader = request.headers.get("authorization") || request.headers.get("Authorization");
-          const cookieHeader = request.headers.get("cookie") || request.headers.get("Cookie");
-
-          let token: string | null = null;
-          if (authHeader?.startsWith("Bearer ")) {
-            token = authHeader.slice(7).trim();
-          } else if (cookieHeader) {
-            const extractCookie = (c: string, name: string) => {
-              const match = c.match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`));
-              return match ? decodeURIComponent(match[1]) : null;
-            };
-            const sbTokenCookie =
-              extractCookie(cookieHeader, "sb-access-token") ||
-              extractCookie(cookieHeader, "sb-iockpxtkflyjfagkvgnr-auth-token");
-            if (sbTokenCookie) {
-              try {
-                const parsed = JSON.parse(sbTokenCookie);
-                token = Array.isArray(parsed) ? parsed[0] : parsed?.access_token || sbTokenCookie;
-              } catch {
-                token = sbTokenCookie;
-              }
-            }
-          }
-
-          if (!token) {
-            return new Response(
-              JSON.stringify({
-                error: "AUTH_REQUIRED",
-                message: "Debe iniciar sesión como administrador para recuperar notificaciones. No se permiten tokens en la URL.",
-              }),
-              { status: 401, headers: { "content-type": "application/json" } }
+              { status: 400, headers: { "content-type": "application/json", "cache-control": "no-store" } }
             );
           }
 
           const { createPaymentSupabaseClient } = await import("./lib/kani-payment-db.server");
           const db = await createPaymentSupabaseClient();
 
-          const { data: { user }, error: userError } = await db.auth.getUser(token);
-          if (userError || !user) {
-            return new Response(
-              JSON.stringify({
-                error: "SESSION_INVALID",
-                message: "Sesión inválida o expirada. Por favor, vuelva a iniciar sesión.",
-              }),
-              { status: 401, headers: { "content-type": "application/json" } }
-            );
-          }
-
-          const { data: profile, error: profileErr } = await db
-            .from("staff_profiles")
-            .select("role, active")
-            .eq("user_id", user.id)
-            .maybeSingle();
-
-          if (profileErr || !profile || !profile.active || profile.role !== "ADMIN") {
-            return new Response(
-              JSON.stringify({
-                error: "UNAUTHORIZED_ADMIN_ONLY",
-                message: "Acceso denegado. Se requieren permisos de administrador.",
-              }),
-              { status: 403, headers: { "content-type": "application/json" } }
-            );
-          }
-
           const appointmentId = url.searchParams.get("appointmentId")?.trim();
           if (!appointmentId) {
-            return new Response(JSON.stringify({ error: "APPOINTMENT_ID_REQUIRED" }), { status: 400 });
+            return new Response(JSON.stringify({ error: "APPOINTMENT_ID_REQUIRED" }), {
+              status: 400,
+              headers: { "content-type": "application/json", "cache-control": "no-store" },
+            });
           }
-          
+
           // 1. Verificar turno
           const { data: appt, error: apptErr } = await db.from('appointments').select('*').eq('id', appointmentId).maybeSingle();
           if (apptErr || !appt) {
-            return new Response(JSON.stringify({ error: "APPOINTMENT_NOT_FOUND" }), { status: 404 });
+            return new Response(JSON.stringify({ error: "APPOINTMENT_NOT_FOUND" }), {
+              status: 404,
+              headers: { "content-type": "application/json", "cache-control": "no-store" },
+            });
           }
 
           // 2. Verificar estado de calendario (no duplicar si ya está SYNCED)
@@ -1333,7 +787,7 @@ export default {
                 claimTokenToUse = rawToken;
                 recoveryAction = "TOKEN_REISSUED";
               } else {
-                recoveryAction = `UPDATE_FAILED: ${updErr.message}`;
+                recoveryAction = "UPDATE_FAILED";
               }
             } else {
               recoveryAction = "ALREADY_SENT";
@@ -1370,19 +824,18 @@ export default {
                 action: calendarAction,
                 record: calSync,
               },
-              token: claimTokenToUse,
               recoveryAction,
-              tokenError: tokenErr ? tokenErr.message : null,
+              tokenError: tokenErr ? "TOKEN_CREATION_ERROR" : null,
               dispatchResult: dispatchRes,
               channels: finalChannels || [],
             }),
-            { status: 200, headers: { "content-type": "application/json" } }
+            { status: 200, headers: { "content-type": "application/json", "cache-control": "no-store" } }
           );
         } catch (err) {
-          const message = err instanceof Error ? err.message : String(err);
-          return new Response(JSON.stringify({ error: message }), {
+          console.error("[Admin Recover Notification Error]:", err);
+          return new Response(JSON.stringify({ error: "RECOVERY_FAILED" }), {
             status: 500,
-            headers: { "content-type": "application/json" },
+            headers: { "content-type": "application/json", "cache-control": "no-store" },
           });
         }
       }
@@ -1612,7 +1065,6 @@ export default {
             JSON.stringify({
               pontiun: {
                 hasApiKey: Boolean(pontiunKey),
-                apiKeyPrefix: pontiunKey ? `${pontiunKey.slice(0, 4)}...${pontiunKey.slice(-4)}` : null,
                 phoneNumberId: phoneId || null,
                 templateName: tName || null,
                 templateLanguage: tLang || null,
@@ -1623,14 +1075,14 @@ export default {
             }),
             {
               status: 200,
-              headers: { "content-type": "application/json" },
+              headers: { "content-type": "application/json", "cache-control": "no-store" },
             }
           );
         } catch (err) {
-          const message = err instanceof Error ? err.message : String(err);
-          return new Response(JSON.stringify({ error: message }), {
+          console.error("[Admin Notification Audit Error]:", err);
+          return new Response(JSON.stringify({ error: "INTERNAL_ERROR" }), {
             status: 500,
-            headers: { "content-type": "application/json" },
+            headers: { "content-type": "application/json", "cache-control": "no-store" },
           });
         }
       }
@@ -1647,6 +1099,12 @@ export default {
         headers: { "content-type": "text/html; charset=utf-8" },
       });
     }
+}
+
+export default {
+  async fetch(request: Request, env: unknown, ctx: unknown) {
+    const response = await handleWorkerFetch(request, env, ctx);
+    return withSecurityHeaders(response, request);
   },
   async scheduled(event: unknown, env: unknown, ctx: unknown) {
     mirrorRuntimeBindings(env);
@@ -1683,9 +1141,12 @@ export default {
 
       try {
         const { runScheduledRecurrencesAndReminders } = await import("./lib/kani-recurring-notifications");
-        const remResult = await runScheduledRecurrencesAndReminders();
-        if (remResult && (remResult.remindersSent > 0 || remResult.generatedOccurrences > 0)) {
-          console.log("[Cron Scheduled Recurrences & Reminders]:", JSON.stringify(remResult));
+        const recResult = await runScheduledRecurrencesAndReminders();
+        if (
+          recResult &&
+          (recResult.remindersSent > 0 || recResult.generatedOccurrences > 0 || recResult.groupedEmailsSent > 0)
+        ) {
+          console.log("[Cron Scheduled Recurrences & Reminders]:", JSON.stringify(recResult));
         }
       } catch (err) {
         console.error("[Cron Scheduled Recurrences & Reminders Error]:", err);
@@ -1707,6 +1168,10 @@ function mirrorRuntimeBindings(bindings: unknown): void {
     "KANI_PRIVATE_PREVIEW_ENABLED",
     "KANI_PREVIEW_ACCESS_PASSWORD",
     "KANI_PREVIEW_SESSION_SECRET",
+    "KANI_CANCELLATION_SECRET",
+    "KANI_ICS_SECRET",
+    "KANI_GCAL_OAUTH_STATE_SECRET",
+    "KANI_GCAL_TOKEN_ENCRYPTION_KEY",
     "SUPABASE_URL",
     "SUPABASE_SERVICE_ROLE_KEY",
     "SUPABASE_ANON_KEY",
@@ -1721,12 +1186,20 @@ function mirrorRuntimeBindings(bindings: unknown): void {
     "KANI_ENVIRONMENT",
     "WHATSAPP_PHONE_NUMBER_ID",
     "WHATSAPP_ACCESS_TOKEN",
+    "WHATSAPP_APP_SECRET",
     "WHATSAPP_WEBHOOK_VERIFY_TOKEN",
     "WHATSAPP_TEMPLATE_NAME",
     "MERCADOPAGO_ACCESS_TOKEN",
     "MERCADOPAGO_PUBLIC_KEY",
     "MERCADOPAGO_WEBHOOK_SECRET",
     "MERCADOPAGO_NOTIFICATION_URL",
+    "TALO_SANDBOX_ENABLED",
+    "TALO_PRODUCTION_ENABLED",
+    "TALO_ENVIRONMENT",
+    "TALO_CLIENT_ID",
+    "TALO_CLIENT_SECRET",
+    "TALO_USER_ID",
+    "TALO_WEBHOOK_SECRET",
     "KANI_APP_URL",
     "KANI_CANONICAL_HOST",
     "APP_URL",

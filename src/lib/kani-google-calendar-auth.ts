@@ -209,7 +209,8 @@ export async function verifyOAuthState(
     }
 
     const expectedSig = await hmacSha256(secret, payloadB64);
-    if (providedSig !== expectedSig) {
+    const { constantTimeStringEqual } = await import('./kani-security.server');
+    if (!constantTimeStringEqual(providedSig, expectedSig)) {
       return { valid: false, error: 'STATE_SIGNATURE_MISMATCH' };
     }
 
@@ -225,7 +226,7 @@ export async function verifyOAuthState(
       return { valid: false, error: 'MISSING_CSRF_COOKIE' };
     }
 
-    if (cookieNonce !== payload.nonce) {
+    if (!constantTimeStringEqual(cookieNonce, payload.nonce)) {
       return { valid: false, error: 'STATE_NONCE_COOKIE_MISMATCH' };
     }
 
@@ -318,13 +319,20 @@ export async function exchangeOAuthCodeForTokens(params: {
 function getEncryptionSecret(): string {
   const env = (typeof process !== 'undefined' ? process.env : {}) as Record<string, string | undefined>;
   const globalEnv = (globalThis as typeof globalThis & { __KANI_RUNTIME_ENV?: Record<string, string> }).__KANI_RUNTIME_ENV || {};
-  return (
+  const secret =
+    env['KANI_GCAL_TOKEN_ENCRYPTION_KEY'] ||
+    globalEnv['KANI_GCAL_TOKEN_ENCRYPTION_KEY'] ||
     env['SUPABASE_SERVICE_ROLE_KEY'] ||
     globalEnv['SUPABASE_SERVICE_ROLE_KEY'] ||
     env['GOOGLE_CLIENT_SECRET'] ||
-    globalEnv['GOOGLE_CLIENT_SECRET'] ||
-    'kani_gcal_token_aes_secret_fallback_key_32'
-  );
+    globalEnv['GOOGLE_CLIENT_SECRET'];
+  if (secret && secret.trim()) {
+    return secret.trim();
+  }
+  if (env['VITEST'] === 'true' || env['VITEST_WORKER_ID'] || env['NODE_ENV'] === 'test') {
+    return 'kani_gcal_token_aes_test_only_key_32';
+  }
+  throw new Error('GCAL_ENCRYPTION_SECRET_NOT_CONFIGURED');
 }
 
 export async function encryptTokenAtRest(plainText: string, secret = getEncryptionSecret()): Promise<string> {

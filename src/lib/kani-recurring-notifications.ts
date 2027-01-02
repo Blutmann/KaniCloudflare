@@ -104,13 +104,31 @@ export function formatFriendlyDateEs(ymd: string): string {
  * Asunto oficial: «[KANI] Tus próximos turnos»
  * Incluye la lista de fechas y horarios generados y el link individual de cancelación para cada ocurrencia.
  */
+function sanitizeEmailAppUrl(rawUrl?: string): string {
+  const fallback = "https://www.kanibarber.com";
+  if (!rawUrl || typeof rawUrl !== "string") return fallback;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    const host = parsed.hostname.toLowerCase();
+    const isTrusted =
+      host === "kanibarber.com" ||
+      host === "www.kanibarber.com" ||
+      host.endsWith(".kanibarber.workers.dev");
+    if (parsed.protocol !== "https:" || !isTrusted) return fallback;
+    return parsed.origin;
+  } catch {
+    return fallback;
+  }
+}
+
 export function buildRecurringSeriesGroupedEmail(payload: GroupedSeriesEmailPayload): {
   subject: string;
   html: string;
   text: string;
 } {
   const subject = "[KANI] Tus próximos turnos";
-  const logoUrl = confirmationEmailLogo(payload.appUrl);
+  const safeAppUrl = sanitizeEmailAppUrl(payload.appUrl);
+  const logoUrl = escapeHtml(confirmationEmailLogo(safeAppUrl));
   const safeClient = escapeHtml(payload.clientName || "Cliente");
   const safeBarber = escapeHtml(payload.barberName || "Kani Barber Studio");
   const safeService = escapeHtml(formatServiceNameForEmail(payload.serviceName || "Corte"));
@@ -123,7 +141,7 @@ export function buildRecurringSeriesGroupedEmail(payload: GroupedSeriesEmailPayl
 
   const rowsHtml = sortedAppointments
     .map((apt) => {
-      const cancelUrl = buildCancellationUrl(apt.id, payload.appUrl);
+      const cancelUrl = escapeHtml(buildCancellationUrl(apt.id, safeAppUrl));
       const dateStr = escapeHtml(formatFriendlyDateEs(apt.bookingDate));
       const timeStr = escapeHtml((apt.startTime || "").slice(0, 5));
       return `
@@ -142,7 +160,7 @@ export function buildRecurringSeriesGroupedEmail(payload: GroupedSeriesEmailPayl
 
   const rowsText = sortedAppointments
     .map((apt) => {
-      const cancelUrl = buildCancellationUrl(apt.id, payload.appUrl);
+      const cancelUrl = buildCancellationUrl(apt.id, safeAppUrl);
       const dateStr = formatFriendlyDateEs(apt.bookingDate);
       const timeStr = (apt.startTime || "").slice(0, 5);
       return `• ${dateStr} — ${timeStr} hs\n  Cancelar este turno: ${cancelUrl}`;
@@ -251,8 +269,9 @@ export function buildAppointmentReminderEmail(payload: ReminderEmailPayload): {
   const isToday = payload.bookingDate === businessDateToday();
   const whenLabel = isToday ? "hoy" : "mañana";
   const subject = `[KANI] Recordatorio de tu turno de ${whenLabel}`;
-  const logoUrl = confirmationEmailLogo(payload.appUrl);
-  const cancelUrl = buildCancellationUrl(payload.appointmentId, payload.appUrl);
+  const safeAppUrl = sanitizeEmailAppUrl(payload.appUrl);
+  const logoUrl = escapeHtml(confirmationEmailLogo(safeAppUrl));
+  const cancelUrl = escapeHtml(buildCancellationUrl(payload.appointmentId, safeAppUrl));
   const safeClient = escapeHtml(payload.clientName || "Cliente");
   const safeBarber = escapeHtml(payload.barberName || "Kani Barber Studio");
   const safeService = escapeHtml(formatServiceNameForEmail(payload.serviceName || "Corte"));
@@ -452,8 +471,18 @@ export async function sendRecurringSeriesGroupedEmailOnServer(
 }
 
 export const sendRecurringSeriesGroupedEmailServerFn = createServerFn({ method: "POST" })
-  .validator((data: GroupedSeriesEmailPayload & { ruleId?: string }) => data)
-  .handler(async ({ data }) => sendRecurringSeriesGroupedEmailOnServer(data));
+  .validator((data: GroupedSeriesEmailPayload & { ruleId?: string; token?: string }) => data)
+  .handler(async ({ data }) => {
+    const staff = await authenticateRecurringStaffRequest(data.token);
+    const { isStaffOperator } = await import("./kani-permissions");
+    if (!isStaffOperator(staff.profile.role)) {
+      throw new Error("FORBIDDEN");
+    }
+    return sendRecurringSeriesGroupedEmailOnServer({
+      ...data,
+      appUrl: sanitizeEmailAppUrl(data.appUrl),
+    });
+  });
 
 export interface RecurringSeriesCreatedNotificationPayload {
   ruleId: string;
@@ -523,8 +552,13 @@ export async function sendRecurringSeriesCreatedNotificationsOnServer(
       // Non-fatal fallback
     }
   }
-  const resolvedBarberContact = resolveBarberContact(payload.barberName, dbBarberPhone, dbBarberEmail);
-  const barberPhone = resolvedBarberContact.phone ?? dbBarberPhone ?? null;
+  const resolvedBarberContact = resolveBarberContact({
+    barberId: payload.barberId,
+    barberName: payload.barberName,
+    dbWhatsapp: dbBarberPhone,
+    dbEmail: dbBarberEmail,
+  });
+  const barberPhone = resolvedBarberContact.whatsapp ?? dbBarberPhone ?? null;
 
   let clientWhatsappSent = false;
   let clientWhatsappStatus = "SKIPPED";
@@ -822,6 +856,7 @@ export interface RecurringSeriesCancelledNotificationPayload {
 
 export async function sendRecurringSeriesCancelledNotificationsOnServer(
   payload: RecurringSeriesCancelledNotificationPayload,
+  scopedBarberId?: string | null,
 ): Promise<{
   clientWhatsappSent: boolean;
   barberWhatsappSent: boolean;
@@ -836,15 +871,25 @@ export async function sendRecurringSeriesCancelledNotificationsOnServer(
 
   const { createPaymentSupabaseClient } = await import("./kani-payment-db.server");
   const db = await createPaymentSupabaseClient();
-  const { data: apts, error: aptsError } = await (db as any)
+  let query = (db as any)
     .from("appointments")
     .select(
       "id, booking_date, start_time, end_time, custom_service_name, booking_client_name, client_id, barber_id, service_id",
     )
     .in("id", ids);
+  if (scopedBarberId) {
+    query = query.eq("barber_id", scopedBarberId);
+  }
+  const { data: apts, error: aptsError } = await query;
 
   if (aptsError || !Array.isArray(apts) || apts.length === 0) {
+    if (scopedBarberId) {
+      throw new Error("FORBIDDEN");
+    }
     return { clientWhatsappSent: false, barberWhatsappSent: false, emailSent: false, warnings };
+  }
+  if (scopedBarberId && apts.some((a: any) => a.barber_id !== scopedBarberId)) {
+    throw new Error("FORBIDDEN");
   }
 
   const sorted = [...apts].sort((a, b) =>
@@ -869,8 +914,13 @@ export async function sendRecurringSeriesCancelledNotificationsOnServer(
       : null;
 
   const barberName = barber?.name?.trim() || "Kani Barber Studio";
-  const resolvedBarber = resolveBarberContact(barberName, barber?.phone ?? null, barber?.email ?? null);
-  const barberPhone = resolvedBarber.phone ?? null;
+  const resolvedBarber = resolveBarberContact({
+    barberId: first.barber_id,
+    barberName,
+    dbWhatsapp: barber?.phone ?? null,
+    dbEmail: barber?.email ?? null,
+  });
+  const barberPhone = resolvedBarber.whatsapp ?? null;
   const barberEmail = resolvedBarber.email ?? null;
   const serviceName = first.custom_service_name?.trim() || service?.name?.trim() || "Servicio";
   const firstStartTime = String(first.start_time || "").slice(0, 5);
@@ -1093,17 +1143,117 @@ export const sendRecurringSeriesCancelledNotificationsServerFn = createServerFn(
   .handler(async ({ data }) => {
     const staff = await authenticateRecurringStaffRequest(data.token);
     const { isStaffOperator } = await import("./kani-permissions");
-    if (!isStaffOperator(staff.profile.role) && !staff.profile.barber_id) {
+    const operator = isStaffOperator(staff.profile.role);
+    if (!operator && !staff.profile.barber_id) {
       throw new Error("FORBIDDEN");
     }
-    return sendRecurringSeriesCancelledNotificationsOnServer(data);
+    return sendRecurringSeriesCancelledNotificationsOnServer(
+      data,
+      operator ? null : staff.profile.barber_id,
+    );
   });
+
+export const APPOINTMENT_REMINDER_LEAD_HOURS = 6;
+export const APPOINTMENT_REMINDER_MIN_CREATION_ADVANCE_HOURS = 8;
+export const APPOINTMENT_REMINDER_WINDOW_START_MINUTES = 8 * 60 + 30; // 08:30 hs (America/Argentina/Buenos_Aires)
+export const APPOINTMENT_REMINDER_WINDOW_END_MINUTES = 21 * 60; // 21:00 hs (America/Argentina/Buenos_Aires)
+
+export type AppointmentReminderEligibilityReason =
+  | "ELIGIBLE"
+  | "OUTSIDE_QUIET_HOURS"
+  | "INVALID_DATE_OR_TIME"
+  | "ALREADY_STARTED"
+  | "TOO_EARLY"
+  | "CREATED_TOO_CLOSE_TO_APPOINTMENT";
+
+export interface AppointmentReminderEligibilityResult {
+  eligible: boolean;
+  reason: AppointmentReminderEligibilityReason;
+  appointmentStartIso?: string;
+}
+
+function getBuenosAiresClockMinutes(now: Date): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Argentina/Buenos_Aires",
+    hour12: false,
+    hour: "2-digit",
+    minute: "2-digit",
+  }).formatToParts(now);
+
+  const rawHour = Number(parts.find((p) => p.type === "hour")?.value ?? "0");
+  const hour = rawHour === 24 ? 0 : rawHour;
+  const minute = Number(parts.find((p) => p.type === "minute")?.value ?? "0");
+  return hour * 60 + minute;
+}
+
+/**
+ * Evalúa si un turno confirmado debe recibir su recordatorio automático ahora:
+ * - Ventana de envío permitida: 08:30 a 21:00 hs (America/Argentina/Buenos_Aires).
+ * - Anticipación del disparo: <= 6 horas antes del inicio del turno.
+ * - Anti-solapamiento: el turno debe haberse creado al menos 8 horas antes de la cita
+ *   (si reservó sobre la hora, ya recibió la confirmación recién).
+ */
+export function evaluateAppointmentReminderEligibility(params: {
+  bookingDate: string;
+  startTime: string;
+  createdAt?: string | null;
+  now?: Date;
+}): AppointmentReminderEligibilityResult {
+  const now = params.now ?? new Date();
+  const localMinutes = getBuenosAiresClockMinutes(now);
+
+  if (
+    localMinutes < APPOINTMENT_REMINDER_WINDOW_START_MINUTES ||
+    localMinutes > APPOINTMENT_REMINDER_WINDOW_END_MINUTES
+  ) {
+    return { eligible: false, reason: "OUTSIDE_QUIET_HOURS" };
+  }
+
+  const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec((params.bookingDate || "").trim());
+  const timeMatch = /^(\d{2}):(\d{2})/.exec((params.startTime || "").trim());
+  if (!dateMatch || !timeMatch) {
+    return { eligible: false, reason: "INVALID_DATE_OR_TIME" };
+  }
+
+  const hhmm = `${timeMatch[1]}:${timeMatch[2]}`;
+  const appointmentStartMs = Date.parse(`${dateMatch[0]}T${hhmm}:00-03:00`);
+  if (!Number.isFinite(appointmentStartMs)) {
+    return { eligible: false, reason: "INVALID_DATE_OR_TIME" };
+  }
+
+  const nowMs = now.getTime();
+  if (appointmentStartMs <= nowMs) {
+    return { eligible: false, reason: "ALREADY_STARTED" };
+  }
+
+  const msUntilStart = appointmentStartMs - nowMs;
+  if (msUntilStart > APPOINTMENT_REMINDER_LEAD_HOURS * 60 * 60 * 1000) {
+    return { eligible: false, reason: "TOO_EARLY" };
+  }
+
+  if (params.createdAt) {
+    const createdAtMs = Date.parse(params.createdAt);
+    if (
+      Number.isFinite(createdAtMs) &&
+      appointmentStartMs - createdAtMs < APPOINTMENT_REMINDER_MIN_CREATION_ADVANCE_HOURS * 60 * 60 * 1000
+    ) {
+      return { eligible: false, reason: "CREATED_TOO_CLOSE_TO_APPOINTMENT" };
+    }
+  }
+
+  return {
+    eligible: true,
+    reason: "ELIGIBLE",
+    appointmentStartIso: new Date(appointmentStartMs).toISOString(),
+  };
+}
 
 /**
  * Tarea programada (cron):
  * 1. Sincroniza la ventana móvil de 90 días para todas las reglas activas de turnos recurrentes
  *    y envía confirmación agrupada para las nuevas ocurrencias generadas.
- * 2. Envía el recordatorio automático el día anterior a cada turno confirmado (sin duplicar ni enviar a cancelados).
+ * 2. Envía el recordatorio automático 6 hs antes de cada turno confirmado (en franja 08:30-21:00 hs BA,
+ *    sin duplicar ni enviar a cancelados ni a reservas hechas con < 8 hs de anticipación).
  */
 export async function runScheduledRecurrencesAndReminders(): Promise<{
   syncedRules: number;
@@ -1176,45 +1326,19 @@ export async function runScheduledRecurrencesAndReminders(): Promise<{
       }
     }
 
-    // 2. Despachar recordatorios (mañana y, si reservaron tarde/madrugada sin aviso previo, turnos de hoy aún por delante)
-    // Horario de respeto (sin molestar de noche): solo entre las 08:00 y las 20:59 hs ART
-    const now = new Date();
-    const argParts = new Intl.DateTimeFormat("en-US", {
-      timeZone: "America/Argentina/Buenos_Aires",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    }).formatToParts(now);
-    const argentinaHour = Number(argParts.find((p) => p.type === "hour")?.value ?? 0);
-    const argentinaMinute = Number(argParts.find((p) => p.type === "minute")?.value ?? 0);
-    const currentMinutesArt = argentinaHour * 60 + argentinaMinute;
-
-    const isWithinQuietAllowedWindow = argentinaHour >= 8 && argentinaHour < 21;
-    if (!isWithinQuietAllowedWindow) {
-      return { syncedRules, generatedOccurrences, groupedEmailsSent, remindersSent };
-    }
-
+    // 2. Despachar recordatorios automáticos (6 hs antes, en franja 08:30-21:00 hs BA)
     const today = businessDateToday();
     const tomorrow = addCalendarDays(today, 1);
     const reminderLeaseCutoff = new Date(Date.now() - 10 * 60 * 1000).toISOString();
 
     const { data: candidateAppointments } = await (db as any)
       .from("appointments")
-      .select("id, client_id, barber_id, service_id, custom_service_name, service_price_ars, booking_date, start_time, end_time, status, reminder_sent_at, reminder_claim_at, booking_client_name")
+      .select("id, client_id, barber_id, service_id, custom_service_name, service_price_ars, booking_date, start_time, end_time, status, created_at, reminder_sent_at, reminder_claim_at, booking_client_name")
       .in("booking_date", [today, tomorrow])
       .eq("status", "CONFIRMED")
       .is("reminder_sent_at", null)
       .or(`reminder_claim_at.is.null,reminder_claim_at.lt.${reminderLeaseCutoff}`)
       .limit(50);
-
-    const tomorrowAppointments = Array.isArray(candidateAppointments)
-      ? candidateAppointments.filter((apt: any) => {
-          if (apt.booking_date !== today) return true;
-          const [hStr, mStr] = String(apt.start_time || "").slice(0, 5).split(":");
-          const aptMinutes = Number(hStr) * 60 + Number(mStr);
-          return Number.isFinite(aptMinutes) && aptMinutes > currentMinutesArt;
-        })
-      : [];
 
     const apiKey = getRuntimeEnv("RESEND_API_KEY")?.trim();
     const rawFrom = getRuntimeEnv("RESEND_FROM_EMAIL")?.trim();
@@ -1222,9 +1346,18 @@ export async function runScheduledRecurrencesAndReminders(): Promise<{
       ? rawFrom
       : "Kani Barber <turnos@kanibarber.com>";
 
-    if (tomorrowAppointments.length > 0) {
-      for (const apt of tomorrowAppointments) {
+    if (candidateAppointments && candidateAppointments.length > 0) {
+      const now = new Date();
+      for (const apt of candidateAppointments) {
         if (apt.status !== "CONFIRMED" || apt.reminder_sent_at) continue;
+
+        const eligibility = evaluateAppointmentReminderEligibility({
+          bookingDate: apt.booking_date,
+          startTime: (apt.start_time || "").slice(0, 5),
+          createdAt: apt.created_at ?? null,
+          now,
+        });
+        if (!eligibility.eligible) continue;
 
         const [{ data: client }, { data: barber }, { data: service }] = await Promise.all([
           db.from("clients").select("name, email, phone").eq("id", apt.client_id).maybeSingle(),

@@ -23,18 +23,17 @@ export function getRuntimeEnv(name: string): string | undefined {
 export async function handleCreateBookingOrder(data: CreateBookingOrderInput): Promise<CreateBookingOrderResult> {
   try {
     const accessToken = getRuntimeEnv("MERCADOPAGO_ACCESS_TOKEN");
+    const canonicalHost = getRuntimeEnv("KANI_CANONICAL_HOST");
     const appBaseUrl =
       getRuntimeEnv("KANI_APP_URL") ??
       getRuntimeEnv("APP_URL") ??
       getRuntimeEnv("PUBLIC_URL") ??
-      "https://kanibarberstudio-cloudflare.kanibarber.workers.dev";
+      (canonicalHost ? `https://${canonicalHost}` : "https://kanibarberstudio-cloudflare.kanibarber.workers.dev");
     const cleanBaseUrl = appBaseUrl.replace(/\/$/, "");
 
     const notificationUrl =
       getRuntimeEnv("MERCADOPAGO_NOTIFICATION_URL") ??
-      (getRuntimeEnv("KANI_APP_URL") || getRuntimeEnv("APP_URL") || getRuntimeEnv("PUBLIC_URL")
-        ? `${cleanBaseUrl}/api/webhook/mercadopago`
-        : "https://kanibarberstudio-cloudflare.kanibarber.workers.dev/api/webhook/mercadopago");
+      `${cleanBaseUrl}/api/webhook/mercadopago`;
 
     const successUrl = `${cleanBaseUrl}/pago/exito?appointment_id=${encodeURIComponent(data.appointmentId)}`;
     const failureUrl = `${cleanBaseUrl}/pago/error?appointment_id=${encodeURIComponent(data.appointmentId)}`;
@@ -260,9 +259,15 @@ export async function handleCreateBookingOrder(data: CreateBookingOrderInput): P
   } catch (error) {
     const errorMsg = error instanceof Error ? error.message : (typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string') ? error.message : String(error);
     console.error("[Mercado Pago] Error en handleCreateBookingOrder:", errorMsg);
+    const safeError =
+      errorMsg.startsWith("BENEFIT_CODE_") ||
+      errorMsg === "BARBER_NOT_PUBLICLY_BOOKABLE" ||
+      errorMsg === "BOOKING_ORDER_INPUT_INVALID"
+        ? errorMsg
+        : "ORDER_CREATION_FAILED";
     return {
       success: false,
-      error: errorMsg,
+      error: safeError,
     };
   }
 }
@@ -291,6 +296,7 @@ export async function handleGetAppointmentPaymentStatus(data: AppointmentPayment
         service_id,
         client_id,
         deposit_amount_ars,
+        cancellation_reason,
         benefit_code,
         benefit_type,
         benefit_original_price_ars,
@@ -311,11 +317,11 @@ export async function handleGetAppointmentPaymentStatus(data: AppointmentPayment
       };
     }
 
-    // Cargar información descriptiva del turno para la UI
+    // Cargar información descriptiva mínima del turno para la UI (sin exponer PII sensible como email/teléfono)
     const [barberRes, serviceRes, clientRes] = await Promise.all([
       supabase.from("barbers").select("name").eq("id", appt.barber_id).maybeSingle(),
       supabase.from("services").select("name, price_ars").eq("id", appt.service_id).maybeSingle(),
-      appt.client_id ? supabase.from("clients").select("name, email, phone").eq("id", appt.client_id).maybeSingle() : Promise.resolve({ data: null }),
+      appt.client_id ? supabase.from("clients").select("name").eq("id", appt.client_id).maybeSingle() : Promise.resolve({ data: null }),
     ]);
 
     const servicePriceArs = serviceRes.data?.price_ars ? Number(serviceRes.data.price_ars) : 28000;
@@ -329,8 +335,6 @@ export async function handleGetAppointmentPaymentStatus(data: AppointmentPayment
       date: appt.booking_date,
       time: appt.start_time,
       clientName: clientRes.data?.name ?? "",
-      clientEmail: clientRes.data?.email ?? "",
-      clientPhone: clientRes.data?.phone ?? "",
       depositAmountArs: typeof rawDepositAmount === 'number' ? rawDepositAmount : ((appt as any).benefit_online_deposit_ars ?? 5000),
       servicePriceArs,
       benefitType: (appt as any).benefit_type ?? null,
@@ -352,8 +356,42 @@ export async function handleGetAppointmentPaymentStatus(data: AppointmentPayment
       };
     }
 
+    const accessToken = getRuntimeEnv("MERCADOPAGO_ACCESS_TOKEN");
+    const orderIdToVerify = data.orderId?.trim();
+    const paymentIdToVerify = data.paymentId?.trim();
+
     // 2. Si el turno fue cancelado
     if (appt.status === "CANCELLED") {
+      const cancellationReason = (appt as any).cancellation_reason as string | null | undefined;
+      const isRecoverableExpiration =
+        cancellationReason === "PAYMENT_EXPIRED" || cancellationReason === "HOLD_ABANDONED";
+      if (isRecoverableExpiration && accessToken && (orderIdToVerify || paymentIdToVerify)) {
+        const recovery = await verifyAndConfirmAppointmentPayment(data);
+        if (recovery.success) {
+          const confirmedDeposit =
+            typeof rawDepositAmount === "number"
+              ? rawDepositAmount
+              : (recovery.paidAmountArs ?? appointmentDetails.depositAmountArs);
+          return {
+            success: true,
+            isConfirmed: true,
+            appointmentStatus: "CONFIRMED",
+            appointment: {
+              ...appointmentDetails,
+              depositAmountArs: confirmedDeposit,
+            },
+          };
+        }
+        if (recovery.resultCode === "SLOT_COLLISION_LATE_PAYMENT") {
+          return {
+            success: true,
+            isConfirmed: false,
+            appointmentStatus: "CANCELLED",
+            appointment: appointmentDetails,
+            message: "Recibimos tu pago, pero el horario ya fue ocupado. Contactanos para reasignar tu turno.",
+          };
+        }
+      }
       return {
         success: true,
         isConfirmed: false,
@@ -365,10 +403,6 @@ export async function handleGetAppointmentPaymentStatus(data: AppointmentPayment
 
     // 3. Si el turno está PENDING y tenemos credenciales de Mercado Pago:
     // Resolver la race condition verificando directamente con la API de Mercado Pago
-    const accessToken = getRuntimeEnv("MERCADOPAGO_ACCESS_TOKEN");
-    const orderIdToVerify = data.orderId?.trim();
-    const paymentIdToVerify = data.paymentId?.trim();
-
     if (accessToken && (orderIdToVerify || paymentIdToVerify)) {
       const confirmation = await verifyAndConfirmAppointmentPayment(data);
       if (confirmation.success) {
@@ -401,7 +435,7 @@ export async function handleGetAppointmentPaymentStatus(data: AppointmentPayment
     return {
       success: false,
       isConfirmed: false,
-      error: errorMsg,
+      error: "PAYMENT_STATUS_UNAVAILABLE",
     };
   }
 }
@@ -414,12 +448,25 @@ export async function verifyAndConfirmAppointmentPayment(data: AppointmentPaymen
     .select("order_id, expected_amount_ars").eq("appointment_id", data.appointmentId).single();
   const expectedAmountArs = Number(intent?.expected_amount_ars);
   if (error || !intent?.order_id || !Number.isFinite(expectedAmountArs) || expectedAmountArs <= 0) {
+    console.warn("[Mercado Pago] Intent lookup failed or invalid", {
+      appointmentId: data.appointmentId,
+      hasOrderId: Boolean(intent?.order_id),
+      expectedAmountArs: intent?.expected_amount_ars ?? null,
+      error: error?.message ?? null,
+    });
     return { success: false, resultCode: "FAILED" as const };
   }
   const { getMercadoPagoOrder, getMercadoPagoPayment, isOrderFullyApproved, confirmAppointmentPayment } =
     await import("./kani-mercadopago");
   const accessToken = getRuntimeEnv("MERCADOPAGO_ACCESS_TOKEN");
-  if (data.orderId && data.orderId !== intent.order_id) return { success: false, resultCode: "ID_MISMATCH" as const };
+  if (data.orderId && data.orderId !== intent.order_id) {
+    console.warn("[Mercado Pago] Order ID mismatch", {
+      appointmentId: data.appointmentId,
+      expectedOrderId: intent.order_id,
+      receivedOrderId: data.orderId,
+    });
+    return { success: false, resultCode: "ID_MISMATCH" as const };
+  }
   let verifiedPaymentId: string | undefined;
   if (data.paymentId) {
     const { payment } = await getMercadoPagoPayment({ paymentId: data.paymentId, accessToken });
@@ -427,22 +474,67 @@ export async function verifyAndConfirmAppointmentPayment(data: AppointmentPaymen
     const expectedCents = Math.round(expectedAmountArs * 100);
     if (!payment || String(payment.id) !== data.paymentId || payment.external_reference !== data.appointmentId ||
         payment.status !== "approved" ||
-        payment.currency_id !== "ARS" || !Number.isFinite(paidCents) || paidCents !== expectedCents) {
+        payment.currency_id !== "ARS" || !Number.isFinite(paidCents) || paidCents < expectedCents) {
+      console.warn("[Mercado Pago] Payment not approved or mismatched", {
+        appointmentId: data.appointmentId,
+        orderId: intent.order_id,
+        paymentId: data.paymentId,
+        status: payment?.status ?? null,
+        statusDetail: payment?.status_detail ?? null,
+        currencyId: payment?.currency_id ?? null,
+        transactionAmount: payment?.transaction_amount ?? null,
+        expectedAmountArs,
+        externalReferenceMatches: payment?.external_reference === data.appointmentId,
+      });
       return { success: false, resultCode: "PAYMENT_NOT_APPROVED" as const };
     }
     verifiedPaymentId = String(payment.id);
   }
-  const { order, success } = await getMercadoPagoOrder({ orderId: intent.order_id, accessToken });
-  if (!success) return { success: false, resultCode: "FAILED" as const };
+  const { order, success, error: orderFetchError } = await getMercadoPagoOrder({ orderId: intent.order_id, accessToken });
+  if (!success) {
+    console.warn("[Mercado Pago] Order fetch failed", {
+      appointmentId: data.appointmentId,
+      orderId: intent.order_id,
+      error: orderFetchError ?? null,
+    });
+    return { success: false, resultCode: "FAILED" as const };
+  }
   if (!order || String(order.id) !== intent.order_id || order.external_reference !== data.appointmentId ||
       !isOrderFullyApproved(order, expectedAmountArs)) {
+    console.warn("[Mercado Pago] Order not approved or mismatched", {
+      appointmentId: data.appointmentId,
+      orderId: intent.order_id,
+      receivedOrderId: order?.id ?? null,
+      externalReferenceMatches: order?.external_reference === data.appointmentId,
+      orderType: order?.type ?? null,
+      orderStatus: order?.status ?? null,
+      orderStatusDetail: order?.status_detail ?? null,
+      currency: order?.currency ?? null,
+      totalAmount: order?.total_amount ?? null,
+      totalPaidAmount: order?.total_paid_amount ?? null,
+      expectedAmountArs,
+      payments: (order?.transactions?.payments ?? []).map((p) => ({
+        status: p.status ?? null,
+        statusDetail: p.status_detail ?? null,
+        paidAmount: p.paid_amount ?? null,
+        refundedAmount: p.refunded_amount ?? null,
+        hasReferenceId: Boolean(p.reference_id),
+      })),
+    });
     return { success: false, resultCode: "ORDER_NOT_APPROVED" as const };
   }
   // Legacy /v1/payments.order.id identifies a Merchant Order, not a /v1/orders ID.
   // The actual Checkout Pro association is the Orders transaction's reference_id.
   if (verifiedPaymentId && !order.transactions?.payments?.some(payment =>
     payment.reference_id === verifiedPaymentId && payment.status === "processed" && payment.status_detail === "accredited"
-  )) return { success: false, resultCode: "ID_MISMATCH" as const };
+  )) {
+    console.warn("[Mercado Pago] Payment reference_id not found in order transactions", {
+      appointmentId: data.appointmentId,
+      orderId: intent.order_id,
+      paymentId: verifiedPaymentId,
+    });
+    return { success: false, resultCode: "ID_MISMATCH" as const };
+  }
   const confirmed = await confirmAppointmentPayment({
     appointmentId: data.appointmentId,
     orderId: intent.order_id,
@@ -455,10 +547,33 @@ export async function verifyAndConfirmAppointmentPayment(data: AppointmentPaymen
 }
 
 
-export async function handleGetConfirmedPaymentOrders() {
+export async function handleGetConfirmedPaymentOrders(request?: Request) {
   try {
+    if (!request) {
+      throw new Error("AUTH_REQUIRED");
+    }
+    const { authenticateStaffRequest } = await import("./kani-staff-request.server");
+    const { isStaffOperator } = await import("./kani-permissions");
+    const auth = await authenticateStaffRequest(request);
+    if (!auth.ok) {
+      throw new Error(auth.error);
+    }
+
     const { createPaymentSupabaseClient } = await import("./kani-payment-db.server");
     const db = await createPaymentSupabaseClient();
+
+    let allowedAppointmentIds: Set<string> | null = null;
+    if (!isStaffOperator(auth.profile.role)) {
+      if (!auth.profile.barber_id) return [];
+      const { data: ownApts, error: ownAptsError } = await db
+        .from("appointments")
+        .select("id")
+        .eq("barber_id", auth.profile.barber_id);
+      if (ownAptsError || !ownApts) return [];
+      allowedAppointmentIds = new Set(ownApts.map((row: { id: string }) => row.id));
+      if (allowedAppointmentIds.size === 0) return [];
+    }
+
     const { data, error } = await db
       .from("appointment_payment_orders")
       .select("appointment_id, order_id, expected_amount_ars, paid_amount_ars, reconciliation_status, created_at")
@@ -470,7 +585,11 @@ export async function handleGetConfirmedPaymentOrders() {
       return [];
     }
 
-    return data.map((r) => ({
+    const scoped = allowedAppointmentIds
+      ? data.filter((r) => allowedAppointmentIds.has(r.appointment_id))
+      : data;
+
+    return scoped.map((r) => ({
       appointmentId: r.appointment_id,
       orderId: r.order_id,
       expectedAmountArs: r.expected_amount_ars,
@@ -479,6 +598,9 @@ export async function handleGetConfirmedPaymentOrders() {
       createdAt: r.created_at,
     }));
   } catch (err) {
+    if (err instanceof Error && (err.message === "AUTH_REQUIRED" || err.message === "SESSION_INVALID" || err.message === "STAFF_REQUIRED")) {
+      throw err;
+    }
     console.error("[handleGetConfirmedPaymentOrders Error]:", err);
     return [];
   }

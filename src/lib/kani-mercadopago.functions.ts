@@ -94,5 +94,12 @@ export type ConfirmedPaymentOrderInfo = {
 export const getConfirmedPaymentOrdersFn = createServerFn({ method: "GET" })
   .handler(async (): Promise<ConfirmedPaymentOrderInfo[]> => {
     const { handleGetConfirmedPaymentOrders } = await import("./kani-mercadopago.server");
-    return handleGetConfirmedPaymentOrders();
+    let incomingRequest: Request | undefined;
+    try {
+      const { getRequest } = await import("@tanstack/react-start/server");
+      incomingRequest = getRequest();
+    } catch {
+      // No active HTTP request context
+    }
+    return handleGetConfirmedPaymentOrders(incomingRequest);
   });

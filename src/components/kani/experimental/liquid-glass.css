@@ -926,11 +926,11 @@ html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-de
     color: #34383e !important;
   }
 
-  /* Barberos: 3 tarjetas verticales 4:5 iguales arriba + Elegir más adelante abajo */
+  /* Barberos: grilla 2x2 arriba + Elegir más adelante abajo */
   html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options {
     display: grid !important;
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-    gap: 8px !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
   }
 
   html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options > * {
@@ -947,11 +947,11 @@ html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-de
     flex-direction: column !important;
     align-items: center !important;
     justify-content: center !important;
-    gap: 11px !important;
-    aspect-ratio: 11 / 15 !important;
+    gap: 10px !important;
+    aspect-ratio: auto !important;
     height: auto !important;
-    min-height: 130px !important;
-    padding: 12px 6px !important;
+    min-height: 126px !important;
+    padding: 16px 12px !important;
     text-align: center !important;
     overflow: hidden !important;
   }
@@ -5427,10 +5427,10 @@ html[data-theme] .site-shell .liquid-glass-reservation .calendar-panel::after {
 /* 3. Barberos — Mayor espacio vertical (+12–16 px en mobile), Instagram siempre visible y sin overflow */
 @media (max-width: 767px) {
   html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options > .booking-option:not(.booking-defer-option) {
-    aspect-ratio: 11 / 16.3 !important;
-    min-height: 142px !important;
-    padding: 15px 6px !important;
-    gap: 12px !important;
+    aspect-ratio: auto !important;
+    min-height: 132px !important;
+    padding: 16px 12px !important;
+    gap: 10px !important;
   }
 
   html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options > .booking-option:not(.booking-defer-option) .booking-option-copy {
@@ -5450,9 +5450,9 @@ html[data-theme] .site-shell .liquid-glass-reservation .calendar-panel::after {
 
 @media (max-width: 360px) {
   html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options > .booking-option:not(.booking-defer-option) {
-    min-height: 140px !important;
-    padding: 13px 4px !important;
-    gap: 10px !important;
+    min-height: 124px !important;
+    padding: 14px 10px !important;
+    gap: 8px !important;
   }
 }
 
@@ -5531,18 +5531,26 @@ html[data-theme] .site-shell .liquid-glass-reservation :is(
   animation: none !important;
 }
 
-/* 2. Barberos — Gap horizontal igualado a los márgenes laterales (10 px <=360px, 12 px 361-767px) */
+/* 2. Barberos — Gap compacto entre los 4 barberos (8px) manteniendo separación con Elegir más adelante */
 @media (max-width: 767px) {
   html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options {
-    column-gap: 12px !important;
-    row-gap: 14px !important;
+    column-gap: 8px !important;
+    row-gap: 8px !important;
+  }
+
+  html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options > .booking-defer-option {
+    margin-top: 10px !important;
   }
 }
 
 @media (max-width: 360px) {
   html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options {
-    column-gap: 10px !important;
-    row-gap: 12px !important;
+    column-gap: 8px !important;
+    row-gap: 8px !important;
+  }
+
+  html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options > .booking-defer-option {
+    margin-top: 8px !important;
   }
 }
 
@@ -7004,24 +7012,28 @@ html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-pr
 }
 
 @media (max-width: 767px) {
+  html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
   html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options > .booking-option:not(.booking-defer-option) {
-    aspect-ratio: 11 / 16.7 !important;
-    min-height: 146px !important;
-    padding: 16px 6px !important;
-    gap: 13px !important;
+    aspect-ratio: auto !important;
+    min-height: 148px !important;
+    padding: 12px 10px !important;
+    gap: 8px !important;
     justify-content: center !important;
   }
 
   html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options > .booking-option:not(.booking-defer-option) .booking-option-copy {
-    gap: 5px !important;
+    gap: 4px !important;
   }
 }
 
 @media (max-width: 360px) {
   html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options > .booking-option:not(.booking-defer-option) {
-    min-height: 144px !important;
-    padding: 14px 4px !important;
-    gap: 11px !important;
+    min-height: 138px !important;
+    padding: 10px 8px !important;
+    gap: 6px !important;
   }
 }
 
@@ -7356,10 +7368,10 @@ html[data-theme="light"] .site-shell .liquid-glass-reservation :is(
     height: 18px !important;
   }
 
-  /* 2. Cards de Barberos en 3 columnas verticales + Elegir más adelante abajo */
+  /* 2. Cards de Barberos en grilla 1x4 + Elegir más adelante abajo */
   html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options {
     display: grid !important;
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
     gap: 16px !important;
   }
 
@@ -7379,7 +7391,7 @@ html[data-theme="light"] .site-shell .liquid-glass-reservation :is(
     align-items: center !important;
     justify-content: center !important;
     gap: 14px !important;
-    min-height: 224px !important;
+    min-height: 256px !important;
     height: auto !important;
     padding: 26px 18px 24px !important;
     text-align: center !important;
@@ -7438,8 +7450,8 @@ html[data-theme="light"] .site-shell .liquid-glass-reservation :is(
     align-items: center !important;
     justify-content: flex-start !important;
     gap: 14px !important;
-    min-height: 76px !important;
-    padding: 16px 20px !important;
+    min-height: 92px !important;
+    padding: 18px 22px !important;
     text-align: left !important;
   }
 
@@ -8333,6 +8345,7 @@ html[data-theme] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .l
   .liquid-glass-reservation .booking-next-button:not(:disabled),
   .liquid-glass-reservation .payway-submit-btn:not(:disabled),
   .payway-checkout .payway-submit-btn:not(:disabled),
+  .payway-checkout .payway-talo-verify-btn:not(:disabled),
   .mobile-menu-cta .booking-menu-return:not(:disabled),
   .mobile-menu--liquid .booking-menu-return:not(:disabled),
   .liquid-glass-reservation .confirmation-home.action-brand:not(:disabled),
@@ -8363,6 +8376,7 @@ html[data-theme] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .l
   .liquid-glass-reservation .booking-next-button:not(:disabled),
   .liquid-glass-reservation .payway-submit-btn:not(:disabled),
   .payway-checkout .payway-submit-btn:not(:disabled),
+  .payway-checkout .payway-talo-verify-btn:not(:disabled),
   .mobile-menu-cta .booking-menu-return:not(:disabled),
   .mobile-menu--liquid .booking-menu-return:not(:disabled),
   .liquid-glass-reservation .confirmation-home.action-brand:not(:disabled),
@@ -8379,6 +8393,7 @@ html[data-theme] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .l
   .liquid-glass-reservation .booking-next-button:not(:disabled),
   .liquid-glass-reservation .payway-submit-btn:not(:disabled),
   .payway-checkout .payway-submit-btn:not(:disabled),
+  .payway-checkout .payway-talo-verify-btn:not(:disabled),
   .mobile-menu-cta .booking-menu-return:not(:disabled),
   .mobile-menu--liquid .booking-menu-return:not(:disabled),
   .liquid-glass-reservation .confirmation-home.action-brand:not(:disabled),
@@ -8397,6 +8412,7 @@ html[data-theme] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .l
   .liquid-glass-reservation .booking-next-button:not(:disabled),
   .liquid-glass-reservation .payway-submit-btn:not(:disabled),
   .payway-checkout .payway-submit-btn:not(:disabled),
+  .payway-checkout .payway-talo-verify-btn:not(:disabled),
   .mobile-menu-cta .booking-menu-return:not(:disabled),
   .mobile-menu--liquid .booking-menu-return:not(:disabled),
   .liquid-glass-reservation .confirmation-home.action-brand:not(:disabled),
@@ -8413,6 +8429,7 @@ html[data-theme] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .l
   .liquid-glass-reservation .booking-next-button,
   .liquid-glass-reservation .payway-submit-btn,
   .payway-checkout .payway-submit-btn,
+  .payway-checkout .payway-talo-verify-btn,
   .mobile-menu-cta .booking-menu-return,
   .mobile-menu--liquid .booking-menu-return,
   .liquid-glass-reservation .confirmation-home.action-brand,
@@ -8468,8 +8485,8 @@ html[data-theme] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .l
   .liquid-glass-reservation .booking-cta:not(.mobile-menu-cta) .booking-back-button:not(:disabled),
   .liquid-glass-reservation .confirmation-secondary:not(:disabled),
   .liquid-glass-reservation .confirmation a[class*="border"]:not(.action-brand):not(.action-positive),
-  .payway-checkout button[type="button"]:not(:disabled):not(.right-4):not(.v2-dialog-close):not(.payway-modal-close):not(.payway-help-trigger):not(.payway-funding-option),
-  [role="dialog"]:not(.notification-popover) button:not(:disabled):not(.action-positive):not(.v2-primary):not(.v2-destructive):not(.v2-danger):not(.action-brand):not(.action-confirm):not([type="submit"]):not(.right-4):not(.v2-dialog-close):not(.kani-modal-close):not(.payway-modal-close):not(.kani-notif-confirm-cancel):not(.payway-help-trigger):not(.payway-funding-option):not(.kani-dcode-rotate-btn):not(.smart-confirm-primary-btn):not(.smart-confirm-secondary-btn):not(.smart-confirm-code-btn):not(.v2-reschedule-icon-btn):not(.v2-reschedule-slot-btn):not(.v2-turnos-date-tab):not(.v2-turnos-date-month-btn)
+  .payway-checkout button[type="button"]:not(:disabled):not(.right-4):not(.v2-dialog-close):not(.payway-modal-close):not(.payway-help-trigger):not(.payway-funding-option):not(.payway-gateway-tab):not(.payway-talo-verify-btn):not(.payway-talo-copy-btn),
+  [role="dialog"]:not(.notification-popover) button:not(:disabled):not(.action-positive):not(.v2-primary):not(.v2-destructive):not(.v2-danger):not(.action-brand):not(.action-confirm):not([type="submit"]):not(.right-4):not(.v2-dialog-close):not(.kani-modal-close):not(.payway-modal-close):not(.kani-notif-confirm-cancel):not(.payway-help-trigger):not(.payway-funding-option):not(.payway-gateway-tab):not(.payway-talo-verify-btn):not(.payway-talo-copy-btn):not(.kani-dcode-rotate-btn):not(.smart-confirm-primary-btn):not(.smart-confirm-secondary-btn):not(.smart-confirm-code-btn):not(.v2-reschedule-icon-btn):not(.v2-reschedule-slot-btn):not(.v2-turnos-date-tab):not(.v2-turnos-date-month-btn)
 ) {
   background: var(--lg-sys-btn-secondary-bg) !important;
   background-color: transparent !important;
@@ -8500,8 +8517,8 @@ html[data-theme] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .l
   .liquid-glass-reservation .booking-cta:not(.mobile-menu-cta) .booking-back-button:not(:disabled),
   .liquid-glass-reservation .confirmation-secondary:not(:disabled),
   .liquid-glass-reservation .confirmation a[class*="border"]:not(.action-brand):not(.action-positive),
-  .payway-checkout button[type="button"]:not(:disabled):not(.right-4):not(.v2-dialog-close):not(.payway-modal-close):not(.payway-help-trigger):not(.payway-funding-option),
-  [role="dialog"]:not(.notification-popover) button:not(:disabled):not(.action-positive):not(.v2-primary):not(.v2-destructive):not(.v2-danger):not(.action-brand):not(.action-confirm):not([type="submit"]):not(.right-4):not(.v2-dialog-close):not(.kani-modal-close):not(.payway-modal-close):not(.kani-notif-confirm-cancel):not(.payway-help-trigger):not(.payway-funding-option):not(.kani-dcode-rotate-btn):not(.smart-confirm-primary-btn):not(.smart-confirm-secondary-btn):not(.smart-confirm-code-btn):not(.v2-reschedule-icon-btn):not(.v2-reschedule-slot-btn):not(.v2-turnos-date-tab):not(.v2-turnos-date-month-btn)
+  .payway-checkout button[type="button"]:not(:disabled):not(.right-4):not(.v2-dialog-close):not(.payway-modal-close):not(.payway-help-trigger):not(.payway-funding-option):not(.payway-gateway-tab):not(.payway-talo-verify-btn):not(.payway-talo-copy-btn),
+  [role="dialog"]:not(.notification-popover) button:not(:disabled):not(.action-positive):not(.v2-primary):not(.v2-destructive):not(.v2-danger):not(.action-brand):not(.action-confirm):not([type="submit"]):not(.right-4):not(.v2-dialog-close):not(.kani-modal-close):not(.payway-modal-close):not(.kani-notif-confirm-cancel):not(.payway-help-trigger):not(.payway-funding-option):not(.payway-gateway-tab):not(.payway-talo-verify-btn):not(.payway-talo-copy-btn):not(.kani-dcode-rotate-btn):not(.smart-confirm-primary-btn):not(.smart-confirm-secondary-btn):not(.smart-confirm-code-btn):not(.v2-reschedule-icon-btn):not(.v2-reschedule-slot-btn):not(.v2-turnos-date-tab):not(.v2-turnos-date-month-btn)
 ):hover {
   background: var(--lg-sys-btn-secondary-hover) !important;
   border-color: var(--lg-sys-border-strong) !important;
@@ -8511,8 +8528,8 @@ html[data-theme] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .l
 html[data-theme] :is(body.liquid-glass-active, body:has(.liquid-glass-header, .liquid-glass-reservation)) :is(
   .liquid-glass-reservation .booking-back-button:not(:disabled),
   .liquid-glass-reservation .confirmation-secondary:not(:disabled),
-  .payway-checkout button[type="button"]:not(:disabled):not(.right-4):not(.v2-dialog-close):not(.payway-modal-close):not(.payway-help-trigger):not(.payway-funding-option),
-  [role="dialog"]:not(.notification-popover) button:not(:disabled):not(.action-positive):not(.v2-primary):not(.v2-destructive):not(.v2-danger):not(.action-brand):not(.action-confirm):not([type="submit"]):not(.right-4):not(.v2-dialog-close):not(.kani-modal-close):not(.payway-modal-close):not(.kani-notif-confirm-cancel):not(.payway-help-trigger):not(.payway-funding-option):not(.kani-dcode-rotate-btn):not(.smart-confirm-primary-btn):not(.smart-confirm-secondary-btn):not(.smart-confirm-code-btn):not(.v2-reschedule-icon-btn):not(.v2-reschedule-slot-btn):not(.v2-turnos-date-tab):not(.v2-turnos-date-month-btn)
+  .payway-checkout button[type="button"]:not(:disabled):not(.right-4):not(.v2-dialog-close):not(.payway-modal-close):not(.payway-help-trigger):not(.payway-funding-option):not(.payway-gateway-tab):not(.payway-talo-verify-btn):not(.payway-talo-copy-btn),
+  [role="dialog"]:not(.notification-popover) button:not(:disabled):not(.action-positive):not(.v2-primary):not(.v2-destructive):not(.v2-danger):not(.action-brand):not(.action-confirm):not([type="submit"]):not(.right-4):not(.v2-dialog-close):not(.kani-modal-close):not(.payway-modal-close):not(.kani-notif-confirm-cancel):not(.payway-help-trigger):not(.payway-funding-option):not(.payway-gateway-tab):not(.payway-talo-verify-btn):not(.payway-talo-copy-btn):not(.kani-dcode-rotate-btn):not(.smart-confirm-primary-btn):not(.smart-confirm-secondary-btn):not(.smart-confirm-code-btn):not(.v2-reschedule-icon-btn):not(.v2-reschedule-slot-btn):not(.v2-turnos-date-tab):not(.v2-turnos-date-month-btn)
 ):active {
   background: var(--lg-sys-btn-secondary-active) !important;
   transform: scale(0.985) !important;
@@ -12144,6 +12161,30 @@ html[data-theme] body.liquid-glass-active .payway-checkout:has(.payway-card-form
   html[data-theme] body.liquid-glass-active .payway-checkout .payway-funding-option {
     min-height: 36px !important;
     height: 36px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    line-height: 1.1 !important;
+  }
+
+  html[data-theme] body.liquid-glass-active .payway-checkout .payway-gateway-tabs button {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    min-height: 34px !important;
+    height: 34px !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    line-height: 1.1 !important;
+  }
+
+  html[data-theme] body.liquid-glass-active .payway-checkout .payway-card-form input,
+  html[data-theme] body.liquid-glass-active .payway-checkout .payway-card-form select {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    line-height: normal !important;
   }
 
   html[data-theme] body.liquid-glass-active .payway-checkout .payway-legal-disclaimer {
@@ -12159,7 +12200,120 @@ html[data-theme] body.liquid-glass-active .payway-checkout:has(.payway-card-form
   html[data-theme] body.liquid-glass-active .payway-checkout .payway-submit-btn {
     min-height: 44px !important;
     height: 44px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    line-height: 1.1 !important;
   }
+
+  html[data-theme] body.liquid-glass-active .payway-checkout .payway-cvv-dni-row .payway-cvv-col .payway-field-label-text,
+  html[data-theme] body.liquid-glass-active .payway-checkout .payway-cvv-dni-row .payway-dni-col .payway-col-label-row {
+    align-self: center !important;
+    min-height: 18px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+  }
+}
+
+html[data-theme] body.liquid-glass-active .payway-checkout:has(.payway-gateway-tabs) {
+  gap: 6px !important;
+  row-gap: 6px !important;
+}
+
+html[data-theme] body.liquid-glass-active .payway-checkout .payway-gateway-tabs {
+  margin: 0 !important;
+}
+
+html[data-theme] body.liquid-glass-active .payway-checkout .payway-gateway-tabs button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-height: 36px !important;
+  height: 36px !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  line-height: 1.1 !important;
+}
+
+html[data-theme="light"] body.liquid-glass-active .payway-checkout .payway-gateway-tabs button[aria-selected="true"] {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.94), rgba(244, 232, 206, 0.88)) !important;
+  color: #1c1917 !important;
+  -webkit-text-fill-color: #1c1917 !important;
+  border-color: rgba(181, 141, 74, 0.48) !important;
+  box-shadow: 0 3px 10px rgba(181, 141, 74, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.8) !important;
+}
+
+html[data-theme="dark"] body.liquid-glass-active .payway-checkout .payway-gateway-tabs button[aria-selected="true"] {
+  background: linear-gradient(135deg, rgba(245, 236, 218, 0.24), rgba(190, 151, 88, 0.22)) !important;
+  color: #fafaf9 !important;
+  -webkit-text-fill-color: #fafaf9 !important;
+  border-color: rgba(226, 211, 182, 0.5) !important;
+}
+
+html[data-theme] body.liquid-glass-active .payway-checkout .payway-talo-amount-row,
+html[data-theme] body.liquid-glass-active .payway-checkout .payway-talo-row {
+  background: var(--lg-sys-input-bg) !important;
+  border: 1px solid var(--lg-sys-border) !important;
+  box-shadow: var(--lg-sys-specular) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(135%) !important;
+  backdrop-filter: blur(14px) saturate(135%) !important;
+}
+
+html[data-theme] body.liquid-glass-active .payway-checkout .payway-talo-copy-btn {
+  background: var(--lg-sys-btn-secondary-bg) !important;
+  color: var(--lg-sys-btn-secondary-text) !important;
+  -webkit-text-fill-color: var(--lg-sys-btn-secondary-text) !important;
+  border: 1px solid var(--lg-sys-border) !important;
+  box-shadow: var(--lg-sys-btn-secondary-shadow) !important;
+  min-height: 32px !important;
+  height: 32px !important;
+}
+
+html[data-theme] body.liquid-glass-active .payway-checkout .payway-talo-verify-btn {
+  min-height: 46px !important;
+  height: 46px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  line-height: 1.1 !important;
+  border-radius: 9999px !important;
+}
+
+html[data-theme] body.liquid-glass-active .payway-checkout .payway-talo-verify-btn:disabled {
+  opacity: 0.6 !important;
+}
+
+html[data-theme] body.liquid-glass-active .payway-checkout .payway-cvv-dni-row .payway-cvv-col .payway-field-label-text {
+  white-space: nowrap !important;
+}
+
+html[data-theme] body.liquid-glass-active .payway-checkout:has(.payway-gateway-tabs) {
+  width: min(460px, calc(100vw - 20px)) !important;
+  max-width: min(460px, calc(100vw - 20px)) !important;
+  gap: 8px !important;
+  row-gap: 8px !important;
+}
+
+html[data-theme] body.liquid-glass-active .payway-checkout:has(.payway-gateway-tabs) .payway-card-form {
+  margin-top: 0 !important;
+}
+
+html[data-theme] body.liquid-glass-active .payway-checkout:has(.payway-gateway-tabs) .payway-card-form fieldset {
+  gap: 8px !important;
+}
+
+html[data-theme] body.liquid-glass-active .payway-checkout:has(.payway-gateway-tabs) .payway-hold-countdown {
+  margin-bottom: 2px !important;
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+}
+
+html[data-theme] body.liquid-glass-active .payway-checkout:has(.payway-gateway-tabs) .payway-checkout-footer {
+  padding-top: 4px !important;
 }
 
 @media (max-width: 380px) {
@@ -12970,6 +13124,98 @@ html[data-theme] body.liquid-glass-active nav.mobile-menu.mobile-menu--liquid.mo
   }
 }
 
+/* ==============================================================================
+ * MUTED GLASS STEPPER — ESTADOS ACTIVO, COMPLETADO Y FUTURO INACTIVO
+ * Mantiene opacity: 1 en los botones para no alterar la composición backdrop-filter
+ * del contenedor Liquid Glass, aplicando canal alpha directo sobre el texto futuro.
+ * ============================================================================== */
 
+html[data-theme="light"] .liquid-glass-reservation {
+  --mg-text-current: #1C1A18;
+  --mg-text-complete: rgba(28, 26, 24, 0.82);
+  --mg-text-future: rgba(52, 56, 62, 0.34);
+  --mg-accent-border: rgba(178, 144, 78, 0.78);
+  --mg-accent-hover: #8E6F36;
+}
 
+html[data-theme="dark"] .liquid-glass-reservation {
+  --mg-text-current: #F4F1EA;
+  --mg-text-complete: rgba(244, 241, 234, 0.80);
+  --mg-text-future: rgba(244, 241, 234, 0.30);
+  --mg-accent-border: rgba(212, 180, 114, 0.75);
+  --mg-accent-hover: #E8CFA0;
+}
+
+html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress > button small {
+  max-width: 100% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+/* Estado: Current (Activo) */
+html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress > button.current,
+html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress > button[aria-current="step"] {
+  color: var(--mg-text-current) !important;
+  cursor: default !important;
+}
+
+html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress > button.current small,
+html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress > button[aria-current="step"] small {
+  color: var(--mg-text-current) !important;
+  font-weight: 600 !important;
+}
+
+/* Estado: Complete (Pasado — editable) */
+html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress > button.complete:not(:disabled) {
+  color: var(--mg-text-complete) !important;
+  cursor: pointer !important;
+}
+
+html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress > button.complete:not(:disabled) small {
+  color: var(--mg-text-complete) !important;
+  font-weight: 500 !important;
+}
+
+html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress > button.complete:not(:disabled):hover {
+  color: var(--mg-accent-hover) !important;
+}
+
+html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress > button.complete:not(:disabled):hover small {
+  color: var(--mg-accent-hover) !important;
+}
+
+/* Estado: Future (Inactivo / Bloqueado — Muted Glass) */
+html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress > button:disabled {
+  opacity: 1 !important;
+  color: var(--mg-text-future) !important;
+  cursor: default !important;
+  pointer-events: none !important;
+}
+
+html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress > button:disabled small {
+  color: var(--mg-text-future) !important;
+  font-weight: 400 !important;
+}
+
+/* Focus Visible accesible */
+html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress > button:focus-visible:not(:disabled) {
+  outline: 2px solid var(--mg-accent-border) !important;
+  outline-offset: 2px !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress > button,
+  html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress > button small,
+  html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-page .booking-progress .liquid-glass-stepper-lens {
+    transition: none !important;
+  }
+}
+
+/* Primer paso (Servicio): botón Continuar al 100% cuando no hay botón Volver */
+html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-cta:not(.mobile-menu-cta) .booking-cta-inner.booking-cta-inner--single .booking-next-button {
+  flex: 1 1 100% !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
 

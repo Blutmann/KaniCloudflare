@@ -260,8 +260,8 @@ describe("Pagos Mobile Quickbar (<768px), 3-tab Date Modal, and Compact Caja del
     expect(historyPanel.querySelector(".v2-method-filter-pills")).toBeInTheDocument();
     const historyTotal = historyPanel.querySelector(".v2-history-total")!;
     expect(historyTotal).toBeInTheDocument();
-    expect(historyTotal.textContent).toContain("Servicios");
-    expect(historyTotal.textContent).toContain("Señas");
+    expect(historyTotal.textContent).toContain("En estudio");
+    expect(historyTotal.textContent).toContain("Señas online");
     expect(historyTotal.textContent).not.toContain("Total recaudado · valor de servicios");
 
     // Clicking method toggle cycles ALL -> Efectivo -> Transferencia -> Payway -> Mercado Pago -> ALL

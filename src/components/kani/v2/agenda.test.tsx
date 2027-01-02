@@ -16,6 +16,7 @@ type MockAppointment = {
   barber: string;
   servicePrice?: number;
   recurringRuleId?: string | null;
+  requestNumber?: number;
 };
 
 const mocks = vi.hoisted(() => ({
@@ -256,3 +257,105 @@ describe('V2Appointments status lifecycle, filter & contextual modal', () => {
     expect(screen.getAllByRole('link', { name: 'Mail' })).toHaveLength(2);
   });
 });
+
+describe('V2Appointments desktop quick search', () => {
+  it('renders desktop-only wrapper, toggles clear button, and only opens dropdown for 2+ trimmed chars', () => {
+    mocks.appointments = [makeAppt({ id: 'q1', name: 'Valentina Pérez', requestNumber: 104 })];
+    render(<V2Appointments />);
+
+    const input = screen.getByLabelText('Buscar turno por nombre, celular o número');
+    expect(input).toHaveAttribute('placeholder', 'Buscar por nombre, celular o #…');
+
+    const wrap = input.closest('.quick-search-wrap');
+    expect(wrap).toHaveClass('hidden', 'md:flex');
+
+    expect(screen.queryByRole('button', { name: 'Limpiar búsqueda' })).toBeNull();
+    expect(screen.queryByRole('listbox', { name: 'Turnos encontrados' })).toBeNull();
+
+    fireEvent.change(input, { target: { value: 'v' } });
+    expect(screen.getByRole('button', { name: 'Limpiar búsqueda' })).toBeInTheDocument();
+    expect(screen.queryByRole('listbox', { name: 'Turnos encontrados' })).toBeNull();
+
+    fireEvent.change(input, { target: { value: '   ' } });
+    expect(screen.queryByRole('listbox', { name: 'Turnos encontrados' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Limpiar búsqueda' }));
+    expect(input).toHaveValue('');
+    expect(screen.queryByRole('button', { name: 'Limpiar búsqueda' })).toBeNull();
+  });
+
+  it('shows exact empty state when no appointments match', () => {
+    mocks.appointments = [makeAppt({ id: 'q1', name: 'Valentina Pérez' })];
+    render(<V2Appointments />);
+
+    const input = screen.getByLabelText('Buscar turno por nombre, celular o número');
+    fireEvent.change(input, { target: { value: '  zzz99  ' } });
+
+    const listbox = screen.getByRole('listbox', { name: 'Turnos encontrados' });
+    expect(within(listbox).getByText('No se encontraron turnos para "zzz99".')).toBeInTheDocument();
+  });
+
+  it('matches by name, phone digits, and request number (#), sorts upcoming asc then past desc, and caps at 8', () => {
+    const today = businessDateToday();
+    const dPlus1 = addCalendarDays(today, 1);
+    const dPlus3 = addCalendarDays(today, 3);
+    const dMinus1 = addCalendarDays(today, -1);
+    const dMinus5 = addCalendarDays(today, -5);
+
+    mocks.appointments = [
+      makeAppt({ id: 'p-old', date: dMinus5, time: '09:00', name: 'Lucas Viejo', requestNumber: 12 }),
+      makeAppt({ id: 'p-new', date: dMinus1, time: '14:00', name: 'Lucas Reciente', requestNumber: 22 }),
+      makeAppt({ id: 'f-later', date: dPlus3, time: '10:00', name: 'Lucas Futuro 3', requestNumber: 32 }),
+      makeAppt({ id: 'f-soon-2', date: dPlus1, time: '16:00', name: 'Lucas Mañana Tarde', requestNumber: 42 }),
+      makeAppt({ id: 'f-soon-1', date: dPlus1, time: '09:00', name: 'Lucas Mañana Temprano', requestNumber: 52 }),
+      makeAppt({ id: 'f-6', date: dPlus3, time: '11:00', name: 'Lucas Extra 6', requestNumber: 62 }),
+      makeAppt({ id: 'f-7', date: dPlus3, time: '12:00', name: 'Lucas Extra 7', requestNumber: 72 }),
+      makeAppt({ id: 'f-8', date: dPlus3, time: '13:00', name: 'Lucas Extra 8', requestNumber: 82 }),
+      makeAppt({ id: 'f-9', date: dPlus3, time: '14:00', name: 'Lucas Extra 9', requestNumber: 92 }),
+      makeAppt({ id: 'phone-hit', date: today, time: '18:00', name: 'María Celular', phone: '+54 9 11 5555-7890', requestNumber: 999 }),
+    ];
+
+    render(<V2Appointments />);
+    const input = screen.getByLabelText('Buscar turno por nombre, celular o número');
+
+    fireEvent.change(input, { target: { value: 'lucas' } });
+    const options = within(screen.getByRole('listbox', { name: 'Turnos encontrados' })).getAllByRole('option');
+    expect(options).toHaveLength(8);
+    expect(options[0]).toHaveTextContent('Lucas Mañana Temprano');
+    expect(options[1]).toHaveTextContent('Lucas Mañana Tarde');
+    expect(options[2]).toHaveTextContent('Lucas Futuro 3');
+    expect(options[7]).toHaveTextContent('Lucas Reciente');
+
+    fireEvent.change(input, { target: { value: '55557890' } });
+    const phoneOpts = within(screen.getByRole('listbox', { name: 'Turnos encontrados' })).getAllByRole('option');
+    expect(phoneOpts).toHaveLength(1);
+    expect(phoneOpts[0]).toHaveTextContent('María Celular');
+
+    fireEvent.change(input, { target: { value: '#999' } });
+    const numOpts = within(screen.getByRole('listbox', { name: 'Turnos encontrados' })).getAllByRole('option');
+    expect(numOpts).toHaveLength(1);
+    expect(numOpts[0]).toHaveTextContent('María Celular');
+  });
+
+  it('switches to DATE, clears search, and highlights selected appointment card', () => {
+    const targetDate = addCalendarDays(businessDateToday(), 4);
+    mocks.appointments = [
+      makeAppt({ id: 'sel-1', date: targetDate, time: '11:30', name: 'Camila Seleccionada', requestNumber: 321, barber: 'Mateo' }),
+    ];
+
+    render(<V2Appointments />);
+    const input = screen.getByLabelText('Buscar turno por nombre, celular o número');
+
+    fireEvent.change(input, { target: { value: 'camila' } });
+    const option = within(screen.getByRole('listbox', { name: 'Turnos encontrados' })).getByRole('option');
+    expect(option).toHaveTextContent('11:30 hs · Mateo');
+    fireEvent.click(option);
+
+    expect(input).toHaveValue('');
+    expect(screen.queryByRole('listbox', { name: 'Turnos encontrados' })).toBeNull();
+    const card = document.querySelector('[data-appointment-id="sel-1"]');
+    expect(card).not.toBeNull();
+    expect(card).toHaveClass('v2-appointment--highlighted');
+  });
+});
+

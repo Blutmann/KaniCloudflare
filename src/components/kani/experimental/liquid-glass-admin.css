@@ -363,7 +363,11 @@ html[data-theme] body[data-lg-admin="true"] .v2-payments-page {
 
 html[data-theme] body[data-lg-admin="true"] .v2-cash-summary-card {
   margin: 0 !important;
-  padding: 4px 12px !important;
+  padding: 6px 12px !important;
+}
+
+html[data-theme] body[data-lg-admin="true"] .v2-cash-summary-card:has(.v2-cash-summary-breakdown.is-open) {
+  padding: 8px 12px 14px !important;
 }
 
 html[data-theme] body[data-lg-admin="true"] .v2-cash-summary-toggle {
@@ -3087,8 +3091,22 @@ html[data-theme] body[data-lg-admin="true"] .v2-memberships-count {
   }
 
   html[data-theme] body[data-lg-admin="true"] .v2-memberships-unified-card {
+    display: flex;
+    flex-direction: column;
     padding: 0 !important;
     overflow: hidden;
+  }
+
+  html[data-theme] body[data-lg-admin="true"] .v2-memberships-unified-card > .v2-memberships-filter-panel--embedded {
+    order: 1;
+  }
+
+  html[data-theme] body[data-lg-admin="true"] .v2-memberships-unified-card > .v2-memberships-card-divider {
+    order: 2;
+  }
+
+  html[data-theme] body[data-lg-admin="true"] .v2-memberships-unified-card > .v2-memberships-summary-card {
+    order: 3;
   }
 
   html[data-theme] body[data-lg-admin="true"] .v2-memberships-unified-card .v2-memberships-summary-card,
@@ -5930,6 +5948,15 @@ html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-mo
   box-shadow: var(--lga-btn-primary-shadow) !important;
 }
 
+html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-modal-shell .kani-modal-body .kani-schedule-suggestions-grid > .kani-schedule-suggestion-pill.is-selected,
+html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-modal-shell .kani-modal-body .kani-schedule-suggestions-grid > .kani-schedule-suggestion-pill[aria-pressed="true"] {
+  background: var(--lga-btn-primary-bg) !important;
+  border: 2px solid var(--lga-border-accent, #b5945b) !important;
+  color: var(--lga-text) !important;
+  font-weight: 700 !important;
+  box-shadow: var(--lga-btn-primary-shadow), 0 0 0 2px rgba(181, 148, 91, 0.22) !important;
+}
+
 html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-modal-shell .kani-modal-body .v2-recurring-summary {
   margin: 0 !important;
   padding: 0 !important;
@@ -6106,4 +6133,88 @@ html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-mo
   accent-color: var(--gold, #c9a15d) !important;
   cursor: pointer !important;
 }
+
+/* Horarios — Fecha completa + Toggle día completo en Liquid Glass */
+html[data-theme] body[data-lg-admin="true"] .v2-toolbar-divider {
+  background: var(--lga-border-strong) !important;
+}
+
+html[data-theme] body[data-lg-admin="true"] .v2-day-toggle-wrap {
+  backdrop-filter: blur(12px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(140%) !important;
+}
+
+@media (max-width: 767px) {
+  html[data-theme] body[data-lg-admin="true"] .v2-schedule .v2-schedule-cards-card-header {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    flex-wrap: nowrap !important;
+    text-align: left !important;
+    padding-bottom: 8px !important;
+    margin-bottom: 12px !important;
+    min-height: 0 !important;
+  }
+
+  html[data-theme] body[data-lg-admin="true"] .v2-schedule .v2-schedule-cards-date-title {
+    font-size: 13px !important;
+    line-height: 1.25 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+  }
+
+  html[data-theme] body[data-lg-admin="true"] .v2-schedule .v2-day-toggle-wrap {
+    height: 20px !important;
+    min-height: 20px !important;
+    max-height: 20px !important;
+    padding: 1px 7px 1px 2px !important;
+    gap: 5px !important;
+  }
+
+  html[data-theme] body[data-lg-admin="true"] .v2-schedule .v2-day-toggle-switch {
+    width: 30px !important;
+    min-width: 30px !important;
+    max-width: 30px !important;
+    height: 16px !important;
+    min-height: 16px !important;
+    max-height: 16px !important;
+    padding: 2px !important;
+    flex: 0 0 30px !important;
+  }
+
+  html[data-theme] body[data-lg-admin="true"] .v2-schedule .v2-day-toggle-switch .v2-day-toggle-thumb {
+    width: 12px !important;
+    height: 12px !important;
+  }
+
+  html[data-theme] body[data-lg-admin="true"] .v2-schedule .v2-day-toggle-switch.is-checked .v2-day-toggle-thumb {
+    transform: translateX(14px) !important;
+  }
+
+  html[data-theme] body[data-lg-admin="true"] .v2-schedule .v2-day-toggle-label {
+    font-size: 10.5px !important;
+    line-height: 1 !important;
+  }
+}
+
+html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-modal-shell.v2-day-confirm-dialog .v2-day-confirm-copy {
+  color: var(--lga-text) !important;
+}
+
+html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-modal-shell.v2-day-confirm-dialog .v2-day-confirm-hint {
+  color: var(--lga-text-muted) !important;
+}
+
+html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-modal-shell.v2-day-confirm-dialog .v2-day-conflict-client {
+  color: var(--lga-text) !important;
+}
+
+html[data-theme] body[data-lg-admin="true"] [data-slot="dialog-content"].kani-modal-shell.v2-day-confirm-dialog .v2-day-conflict-service {
+  color: var(--lga-text-muted) !important;
+}
+
 

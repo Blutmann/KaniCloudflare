@@ -130,7 +130,7 @@ export type PontiunAppointmentReminderPayload = {
   startTime: string;
   serviceName?: string | null;
   barberName?: string | null;
-  amountArs: number;
+  amountArs?: number;
   cancellationUrl: string;
   idempotencySuffix?: string | null;
 };
@@ -1488,7 +1488,7 @@ export async function sendPontiunAppointmentReminder(
       `kani-appointment-${params.appointmentId}-reminder-${params.bookingDate}`,
       params.idempotencySuffix,
     ),
-    logContext: "recordatorio 24h al cliente",
+    logContext: "recordatorio automático al cliente",
   });
 }
 

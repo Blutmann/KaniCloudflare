@@ -142,7 +142,8 @@ export function createPaywayStore(db:Db,siteId:string,session:SessionAccess):Pay
     },
     async claim(input) {
       const owner=await session.read();
-      if(!owner||owner.appointmentId!==input.appointmentId||owner.accessToken!==input.accessToken)throw new Error('PAYWAY_CHECKOUT_NOT_OWNED');
+      const { constantTimeStringEqual } = await import('./kani-security.server');
+      if(!owner||owner.appointmentId!==input.appointmentId||!constantTimeStringEqual(owner.accessToken,input.accessToken))throw new Error('PAYWAY_CHECKOUT_NOT_OWNED');
       const {data,error}=await db.rpc('claim_payway_attempt',{p_attempt_id:uuid(input.attemptId),p_appointment_id:input.appointmentId});
       if(error||!data)throw new Error('PAYMENT_CLAIM_FAILED');
       const row=data.attempt as AttemptRow;
@@ -178,7 +179,8 @@ export function createPaywayStore(db:Db,siteId:string,session:SessionAccess):Pay
     },
     async getAttemptStatus(input) {
       const owner = await session.read();
-      if (!owner || owner.appointmentId !== input.appointmentId || owner.accessToken !== input.accessToken) {
+      const { constantTimeStringEqual } = await import('./kani-security.server');
+      if (!owner || owner.appointmentId !== input.appointmentId || !constantTimeStringEqual(owner.accessToken, input.accessToken)) {
         throw new Error('PAYWAY_CHECKOUT_NOT_OWNED');
       }
       const { data: attemptRow, error: attemptErr } = await db

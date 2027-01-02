@@ -21,7 +21,7 @@ export function paymentAmounts(
   }
   if (
     !Number.isSafeInteger(price) ||
-    price <= 0 ||
+    price < 0 ||
     !Number.isFinite(value) ||
     value < 0 ||
     (kind === "PERCENT" && value > 100) ||

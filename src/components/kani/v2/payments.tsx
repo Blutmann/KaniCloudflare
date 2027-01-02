@@ -51,7 +51,8 @@ export function formatPaymentMethodLabel(method: string): string {
   if (!method) return "";
   return method
     .replace(/Tarjeta\s*[-—–]{1,3}\s*Payway/i, "Tarjeta - Payway")
-    .replace(/^Payway$/i, "Tarjeta - Payway");
+    .replace(/^Payway$/i, "Tarjeta - Payway")
+    .replace(/^TALO$/i, "Talo");
 }
 
 function formatArsThousands(value: number | null | undefined): string {
@@ -228,7 +229,8 @@ export type PaymentMethodFilter =
   | "Efectivo"
   | "Transferencia"
   | "Payway"
-  | "Mercado Pago";
+  | "Mercado Pago"
+  | "Talo";
 
 const PAYMENTS_QUICKBAR_METHOD_CYCLE: readonly PaymentMethodFilter[] = [
   "ALL",
@@ -236,6 +238,7 @@ const PAYMENTS_QUICKBAR_METHOD_CYCLE: readonly PaymentMethodFilter[] = [
   "Transferencia",
   "Payway",
   "Mercado Pago",
+  "Talo",
 ] as const;
 
 export function nextPaymentsQuickbarMethod(current: PaymentMethodFilter): PaymentMethodFilter {
@@ -258,6 +261,8 @@ export function paymentsQuickbarMethodLabel(current: PaymentMethodFilter): strin
       return "Payway";
     case "Mercado Pago":
       return "MercadoPago";
+    case "Talo":
+      return "Talo";
   }
 }
 
@@ -273,6 +278,8 @@ export function paymentsQuickbarMethodFullLabel(current: PaymentMethodFilter): s
       return "Payway";
     case "Mercado Pago":
       return "Mercado Pago";
+    case "Talo":
+      return "Talo";
   }
 }
 
@@ -487,8 +494,17 @@ export function V2Payments() {
       ).filter((p) => p.paymentDate >= periodRange.start && p.paymentDate <= periodRange.end);
   const summary = paymentSummary(history);
   const activeHistory = history.filter((p) => p.serviceName !== "Anulado");
+  const isOnlineDepositMovement = (p: ServicePayment) =>
+    Boolean(p.isDepositMovement || p.serviceOrigin === "online_deposit");
+  const onlineDepositsTotal = activeHistory
+    .filter((p) => isOnlineDepositMovement(p))
+    .reduce((sum, p) => sum + p.collectedAmountArs, 0);
+  const inStudioTotal = activeHistory
+    .filter((p) => !isOnlineDepositMovement(p))
+    .reduce((sum, p) => sum + p.collectedAmountArs, 0);
   const isPaywayMethod = (pm: string) => /payway|tarjeta/i.test(pm);
   const isMercadoPagoMethod = (pm: string) => /mercado\s*pago/i.test(pm);
+  const isTaloMethod = (pm: string) => /^talo$/i.test(pm.trim());
   const cashTotal = activeHistory
     .filter((p) => p.paymentMethod === "Efectivo")
     .reduce((sum, p) => sum + p.collectedAmountArs, 0);
@@ -501,6 +517,9 @@ export function V2Payments() {
   const mercadoPagoTotal = activeHistory
     .filter((p) => isMercadoPagoMethod(p.paymentMethod))
     .reduce((sum, p) => sum + p.collectedAmountArs, 0);
+  const taloTotal = activeHistory
+    .filter((p) => isTaloMethod(p.paymentMethod))
+    .reduce((sum, p) => sum + p.collectedAmountArs, 0);
   const filteredHistory =
     methodFilter === "ALL"
       ? history
@@ -508,7 +527,9 @@ export function V2Payments() {
         ? history.filter((p) => isPaywayMethod(p.paymentMethod))
         : methodFilter === "Mercado Pago"
           ? history.filter((p) => isMercadoPagoMethod(p.paymentMethod))
-          : history.filter((p) => p.paymentMethod === methodFilter);
+          : methodFilter === "Talo"
+            ? history.filter((p) => isTaloMethod(p.paymentMethod))
+            : history.filter((p) => p.paymentMethod === methodFilter);
   const quickServiceOptions: Array<{ value: string; label: string }> = [
     { value: "Corte", label: "Corte" },
     { value: "Corte y barba", label: "Corte y barba" },
@@ -527,7 +548,6 @@ export function V2Payments() {
       setMessage("Seleccioná un turno con información de seña verificable.");
       return;
     }
-    if (appointment && total <= 0 && serviceName !== "Anulado") { setMessage("Sin saldo pendiente."); return; }
     const rawServiceName = serviceName;
     const isOtherService = ["Otro", "Otros"].includes(serviceName);
     const trimmedCustomDetail =
@@ -750,6 +770,10 @@ export function V2Payments() {
             <div className="v2-cash-metric payway">
               <span>Payway</span>
               <strong>{money(paywayTotal)}</strong>
+            </div>
+            <div className="v2-cash-metric talo">
+              <span>Talo</span>
+              <strong>{money(taloTotal)}</strong>
             </div>
             <div className="v2-cash-metric mercadopago">
               <span>Mercado Pago</span>
@@ -1139,8 +1163,8 @@ export function V2Payments() {
                   type="submit"
                   disabled={
                     busy ||
-                    (!price && finalOverride === null && serviceName !== "Anulado") ||
-                    (origin === "appointment" && (!appointment || !depositVerifiable || (total <= 0 && serviceName !== "Anulado")))
+                    price < 0 ||
+                    (origin === "appointment" && (!appointment || !depositVerifiable || total < 0))
                   }
                 >
                   <CheckCircle2 size={18} />
@@ -1150,13 +1174,6 @@ export function V2Payments() {
                     <span>{`Cobrar ${money(total)}`}</span>
                   )}
                 </button>
-                {appointment && total <= 0 && serviceName !== "Anulado" && (
-                  <p role="status">
-                    {isOtherService && !appointment.benefitCode
-                      ? "Ingresá el importe a cobrar."
-                      : "Sin saldo pendiente."}
-                  </p>
-                )}
               </div>
             </fieldset>
           </form>
@@ -1346,6 +1363,7 @@ export function V2Payments() {
                 { value: "Transferencia", label: "Transferencia", ariaLabel: "Transferencia" },
                 { value: "Payway", label: "Payway", ariaLabel: "Payway" },
                 { value: "Mercado Pago", label: "Mercado Pago", ariaLabel: "Mercado Pago" },
+                { value: "Talo", label: "Talo", ariaLabel: "Talo" },
               ] as const
             ).map((opt) => (
               <button
@@ -1372,7 +1390,7 @@ export function V2Payments() {
           <div className="v2-history-total">
             <strong>{money(summary.collected)}</strong>
             <span>
-              Servicios {money(summary.value)} · Señas {money(summary.deposits)}
+              En estudio {money(inStudioTotal)} · Señas online {money(onlineDepositsTotal)}
             </span>
           </div>
           {!filteredHistory.length && (
@@ -1663,7 +1681,7 @@ export function V2Payments() {
                   Precio ($ ARS)
                   <input
                     type="number"
-                    min={editServiceName === "Anulado" ? 0 : 1}
+                    min={0}
                     required
                     value={editPrice}
                     onChange={(e) => setEditPrice(Number(e.target.value))}

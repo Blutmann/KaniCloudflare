@@ -1217,8 +1217,9 @@ export async function retryNotificationChannel(input: {
 
     if (currentAptStatus === "CONFIRMED") {
       targetNotificationType = "CONFIRMED";
-      // Turnos pasados: no enviar confirmaciones obsoletas a menos que lo autorice un administrador o se solicite reenvío manual explícito
-      if (!input.forceResend && input.channel === "EMAIL" && aptData.booking_date && isAppointmentPast(aptData.booking_date, aptData.start_time) && !isStaffOperator(staffProfile?.role ?? "")) {
+      const isOperator = isStaffOperator(staffProfile?.role ?? "");
+      // Turnos pasados: no enviar confirmaciones obsoletas a menos que lo autorice un administrador/manager
+      if (input.channel === "EMAIL" && aptData.booking_date && isAppointmentPast(aptData.booking_date, aptData.start_time) && !isOperator) {
         return {
           success: false,
           channel: input.channel,
@@ -3629,7 +3630,7 @@ export async function recoverPendingNotificationEvents(options: { limit?: number
   const db = await createPaymentSupabaseClient();
 
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-  const { data: events, error } = await db
+  const { data: pendingOrFailedEvents, error } = await db
     .from("appointment_notification_events")
     .select("id, appointment_id, notification_type, status, attempts, created_at")
     .in("status", ["PENDING", "FAILED"])
@@ -3638,7 +3639,48 @@ export async function recoverPendingNotificationEvents(options: { limit?: number
     .order("created_at", { ascending: true })
     .limit(limit);
 
-  if (error || !events || events.length === 0) {
+  if (error) {
+    return { processed: 0, recovered: 0, skipped: 0, failed: 0 };
+  }
+
+  const events: Array<{
+    id: string;
+    appointment_id: string;
+    notification_type: string;
+    status: string;
+    attempts: number;
+    created_at: string;
+  }> = Array.isArray(pendingOrFailedEvents) ? [...pendingOrFailedEvents] : [];
+
+  // Also recover events stuck in SENDING for > 15 minutes (e.g., worker timeout mid-dispatch)
+  if (events.length < limit) {
+    try {
+      const fifteenMinutesAgo = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+      const { data: stuckSendingEvents } = await db
+        .from("appointment_notification_events")
+        .select("id, appointment_id, notification_type, status, attempts, created_at")
+        .eq("status", "SENDING")
+        .lt("attempts", 3)
+        .gte("created_at", sevenDaysAgo)
+        .lt("updated_at", fifteenMinutesAgo)
+        .order("created_at", { ascending: true })
+        .limit(limit - events.length);
+
+      if (Array.isArray(stuckSendingEvents) && stuckSendingEvents.length > 0) {
+        const seenIds = new Set(events.map((e) => e.id));
+        for (const stuck of stuckSendingEvents) {
+          if (!seenIds.has(stuck.id)) {
+            events.push(stuck);
+            seenIds.add(stuck.id);
+          }
+        }
+      }
+    } catch {
+      // Best-effort: unit test mocks that only stub .in("status", ...) can skip this cleanly
+    }
+  }
+
+  if (events.length === 0) {
     return { processed: 0, recovered: 0, skipped: 0, failed: 0 };
   }
 
@@ -3772,16 +3814,31 @@ export const sendMembershipActivatedNotificationServerFn = createServerFn({ meth
       return { sent: false, error: "AUTH_INVALID" };
     }
 
+    const { data: staffProfile, error: profileErr } = await supabase
+      .from("staff_profiles")
+      .select("role, barber_id, active")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    const { validStaffScope, isStaffOperator } = await import("./kani-permissions");
+    if (profileErr || !staffProfile || !staffProfile.active || !validStaffScope(staffProfile)) {
+      return { sent: false, error: "STAFF_REQUIRED" };
+    }
+
     const { data: row, error: fetchErr } = await supabase
       .from("client_memberships")
       .select(
-        "id, public_token, expires_at, total_sessions, clients(name, phone, email), barbers(name), client_membership_items(service_name, total_quantity)",
+        "id, barber_id, public_token, expires_at, total_sessions, clients(name, phone, email), barbers(name), client_membership_items(service_name, total_quantity)",
       )
       .eq("id", data.membershipId)
       .maybeSingle();
 
     if (fetchErr || !row) {
-      return { sent: false, error: fetchErr?.message || "MEMBERSHIP_NOT_FOUND" };
+      return { sent: false, error: "MEMBERSHIP_NOT_FOUND" };
+    }
+
+    if (!isStaffOperator(staffProfile.role) && (row as any).barber_id !== staffProfile.barber_id) {
+      return { sent: false, error: "FORBIDDEN" };
     }
 
     const clientObj = Array.isArray((row as any).clients) ? (row as any).clients[0] : (row as any).clients;

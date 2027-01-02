@@ -227,7 +227,7 @@ describe("public booking availability helpers", () => {
     const window = [slot({ id: "remaining", barber_name: "Lautaro", start_time: "11:30:00", end_time: "12:00:00" })];
     expect(availableTimesForServiceDate(window, "2026-10-08", 30, now, "Lautaro")).toEqual(["11:30"]);
 
-    const intermediateWindow = [slot({ id: "intermediate", barber_name: "Lautaro", start_time: "12:00:00", end_time: "13:30:00" })];
+    const intermediateWindow = [slot({ id: "intermediate", barber_name: "Lautaro", start_time: "12:10:00", end_time: "13:30:00" })];
     expect(availableTimesForServiceDate(intermediateWindow, "2026-10-08", 45, now, "Lautaro")).toEqual(["12:15"]);
     expect(availableTimesForServiceDate(intermediateWindow, "2026-10-08", 45, now, "Lautaro")).not.toContain("12:10");
   });

@@ -27,10 +27,12 @@ import {
 } from "@/lib/kani-mobile-appointments";
 import {
   formatCompactQuickbarDate,
+  formatCompactQuickbarRange,
   formatLongSpanishDate,
   formatQuickbarBarberCode,
+  formatShortDateWithYear,
 } from "@/lib/kani-quickbar-format";
-import { dateLabel, minutes, formatAdminV2Date, type Barber } from "@/lib/kani-model";
+import { dateLabel, minutes, formatAdminScheduleDate, type Barber } from "@/lib/kani-model";
 import {
   AdminFilterPanel,
   AdminFilterCell,
@@ -86,6 +88,7 @@ export function scheduleQuickbarPeriodLabel(
   preset: ScheduleDatePreset,
   today: string,
   specificDate: string,
+  customEndDate = "",
 ): string {
   switch (preset) {
     case "TODAY":
@@ -104,6 +107,10 @@ export function scheduleQuickbarPeriodLabel(
       return "Este mes";
     case "SPECIFIC":
       return formatCompactQuickbarDate(specificDate || today, today);
+    case "CUSTOM":
+      return specificDate && customEndDate
+        ? formatCompactQuickbarRange(specificDate, customEndDate, today)
+        : "Rango";
     default:
       return schedulePresetLabels[preset] ?? "Hoy";
   }
@@ -174,6 +181,75 @@ export function defaultSlotEndTime(startTime: string): string {
   return `${String(endHours).padStart(2, '0')}:${String(endMinutes).padStart(2, '0')}`;
 }
 
+export function suggestManualScheduleTimes(params: {
+  barberId: string;
+  date: string;
+  appointments: RealAppointment[];
+  existingSlots?: AvailabilitySlot[];
+  selectedTime?: string;
+  limit?: number;
+}): string[] {
+  const { barberId, date, appointments, existingSlots = [], selectedTime, limit = 6 } = params;
+  if (!barberId || !date) return [];
+
+  const activeIntervals = appointments
+    .filter((apt) => apt.barberId === barberId && apt.date === date && apt.statusCode !== "CANCELLED")
+    .map((apt) => {
+      const start = minutes(apt.time);
+      let end = apt.endTime
+        ? minutes(apt.endTime)
+        : apt.serviceDuration
+          ? start + apt.serviceDuration
+          : start + 45;
+      if (apt.endTime && end <= start) end += 24 * 60;
+      return { start, end };
+    });
+
+  const availableSlotIntervals = existingSlots
+    .filter((slot) => slot.barber_id === barberId && slot.slot_date === date && slot.status === "AVAILABLE")
+    .map((slot) => {
+      const start = minutes(slot.start_time.slice(0, 5));
+      let end = minutes(slot.end_time.slice(0, 5));
+      if (end <= start) end += 24 * 60;
+      return { start, end };
+    });
+
+  const selectedMinutes = selectedTime ? minutes(selectedTime) : null;
+  const conflictingApt =
+    selectedMinutes !== null
+      ? activeIntervals.find(
+          (interval) => selectedMinutes < interval.end && interval.start < selectedMinutes + 45,
+        )
+      : undefined;
+
+  const earliestActivity = [...activeIntervals, ...availableSlotIntervals].reduce<number | null>(
+    (min, item) => (min === null || item.start < min ? item.start : min),
+    null,
+  );
+
+  const scanStart = conflictingApt
+    ? conflictingApt.end
+    : earliestActivity !== null
+      ? earliestActivity
+      : 10 * 60;
+
+  const suggestions: string[] = [];
+  for (let start = Math.max(8 * 60, scanStart); start <= 22 * 60 + 30; start += 15) {
+    const end = start + 45;
+    const hitsApt = activeIntervals.some((item) => start < item.end && item.start < end);
+    if (hitsApt) continue;
+    const hitsSlot = availableSlotIntervals.some((item) => start < item.end && item.start < end);
+    if (hitsSlot) continue;
+
+    const hh = String(Math.floor(start / 60)).padStart(2, "0");
+    const mm = String(start % 60).padStart(2, "0");
+    suggestions.push(`${hh}:${mm}`);
+    if (suggestions.length >= limit) break;
+  }
+
+  return suggestions;
+}
+
 function errorMessage(cause: unknown, mode: "add" | "modify" = "modify") {
   const error = cause as { code?: unknown; message?: unknown; details?: unknown } | null;
   const message = [
@@ -192,6 +268,13 @@ function errorMessage(cause: unknown, mode: "add" | "modify" = "modify") {
     return mode === "add"
       ? "No se puede agregar esta franja porque tiene un turno reservado asociado."
       : "No se puede modificar esta franja porque tiene un turno reservado asociado.";
+  }
+  if (message.includes("AVAILABILITY_AVAILABLE_OVERLAP")) {
+    const match = message.match(/AVAILABILITY_AVAILABLE_OVERLAP:(\d{2}:\d{2}):(\d{2}:\d{2})/);
+    if (match) {
+      return `No se puede reactivar esta franja porque ya hay un horario activo de ${match[1]} a ${match[2]}. Desactivalo primero.`;
+    }
+    return "No se puede reactivar esta franja porque se superpone con otro horario activo.";
   }
   if (message.includes("AVAILABILITY_OVERLAP") || message.includes("AVAILABILITY_BLOCKED_START"))
     return "Ese inicio está dentro de un bloqueo existente.";
@@ -236,6 +319,21 @@ function overlaps(slot: AvailabilitySlot, appointment: RealAppointment) {
   return slotStart < appointmentEnd && appointmentStart < slotEnd;
 }
 
+type DayToggleModalState =
+  | {
+      mode: "CONFIRM_DISABLE" | "CONFIRM_ENABLE";
+      date: string;
+      barberId: string;
+      barberName: string;
+    }
+  | {
+      mode: "BLOCKED_BY_APPOINTMENTS";
+      date: string;
+      barberId: string;
+      barberName: string;
+      appointments: RealAppointment[];
+    };
+
 export function AdminScheduleManager() {
   const { profile, barbers: permittedRows, refreshCount, setIsRefreshing } = useAdminStaff();
   const permittedBarbers = useMemo(
@@ -250,11 +348,14 @@ export function AdminScheduleManager() {
   const [businessToday, setBusinessToday] = useState(() => businessDateToday());
   const [datePreset, setDatePreset] = useState<ScheduleDatePreset>("TODAY");
   const [specificDate, setSpecificDate] = useState(() => businessDateToday());
+  const [customEndDate, setCustomEndDate] = useState(() => businessDateToday());
   const [barberFilter, setBarberFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<ScheduleStatusFilter>("ALL");
   const [dateModalOpen, setDateModalOpen] = useState(false);
-  const [dateModalTab, setDateModalTab] = useState<"DATE" | "PERIOD">("DATE");
+  const [dateModalTab, setDateModalTab] = useState<"DATE" | "RANGE" | "PERIOD">("DATE");
   const [draftSpecificDate, setDraftSpecificDate] = useState(() => businessDateToday());
+  const [draftRangeStart, setDraftRangeStart] = useState(() => businessDateToday());
+  const [draftRangeEnd, setDraftRangeEnd] = useState(() => businessDateToday());
   const [draftModalPreset, setDraftModalPreset] = useState<ScheduleDatePreset | null>(null);
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
@@ -271,9 +372,13 @@ export function AdminScheduleManager() {
     return () => mql.removeListener?.(closeOnDesktop);
   }, []);
   const [slots, setSlots] = useState<ScheduleSlot[]>([]);
+  const [appointments, setAppointments] = useState<RealAppointment[]>([]);
   const [validStarts, setValidStarts] = useState<ScheduleStart[]>([]);
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [daySavingDate, setDaySavingDate] = useState<string | null>(null);
+  const [dayToggleModal, setDayToggleModal] = useState<DayToggleModalState | null>(null);
+  const [dayToggleError, setDayToggleError] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [manualOpen, setManualOpen] = useState(false);
@@ -285,6 +390,9 @@ export function AdminScheduleManager() {
   const [manualError, setManualError] = useState("");
   const [manualChecking, setManualChecking] = useState(false);
   const [checkingNotice, setCheckingNotice] = useState(false);
+  const [manualAppointments, setManualAppointments] = useState<RealAppointment[]>([]);
+  const [manualDaySlots, setManualDaySlots] = useState<AvailabilitySlot[]>([]);
+  const [selectedSuggestionTime, setSelectedSuggestionTime] = useState<string | null>(null);
   const validationIdRef = useRef(0);
   const hasLoadedOnceRef = useRef(false);
   const [toastState, setToastState] = useState<{
@@ -307,6 +415,24 @@ export function AdminScheduleManager() {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (!manualOpen || !manualBarberId || !manualDate) {
+      setManualDaySlots([]);
+      return;
+    }
+    let cancelled = false;
+    readAvailabilitySlotsForRange(manualBarberId, { from: manualDate, to: manualDate })
+      .then((rows) => {
+        if (!cancelled) setManualDaySlots(rows);
+      })
+      .catch(() => {
+        if (!cancelled) setManualDaySlots([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [manualOpen, manualBarberId, manualDate]);
 
   useEffect(() => {
     if (!manualOpen) {
@@ -345,9 +471,10 @@ export function AdminScheduleManager() {
     };
 
     readRealAppointments()
-      .then((appointments) => {
+      .then((fetchedAppointments) => {
         if (validationIdRef.current !== currentReqId) return;
-        const conflict = appointments.find((apt) => overlaps(candidateSlot, apt));
+        setManualAppointments(fetchedAppointments);
+        const conflict = fetchedAppointments.find((apt) => overlaps(candidateSlot, apt));
         if (conflict) {
           const barberName = barberById.get(manualBarberId)?.name ?? conflict.barber ?? "El barbero";
           const conflictStart = conflict.time;
@@ -376,6 +503,19 @@ export function AdminScheduleManager() {
     };
   }, [manualOpen, manualBarberId, manualDate, manualTime, barberById]);
 
+  const manualSuggestions = useMemo(
+    () =>
+      suggestManualScheduleTimes({
+        barberId: manualBarberId,
+        date: manualDate,
+        appointments: manualAppointments.length ? manualAppointments : appointments,
+        existingSlots: manualDaySlots.length ? manualDaySlots : slots,
+        selectedTime: manualTime,
+        limit: 4,
+      }),
+    [appointments, manualAppointments, manualBarberId, manualDate, manualDaySlots, manualTime, slots],
+  );
+
   useEffect(() => {
     if (profile.role === "BARBER") {
       setBarberFilter(permittedBarbers[0] ?? "");
@@ -397,8 +537,8 @@ export function AdminScheduleManager() {
   }, []);
 
   const dateRange = useMemo(
-    () => dateRangeForSchedulePreset(datePreset, businessToday, specificDate),
-    [businessToday, datePreset, specificDate],
+    () => dateRangeForSchedulePreset(datePreset, businessToday, specificDate, customEndDate),
+    [businessToday, customEndDate, datePreset, specificDate],
   );
   const selectedRows = useMemo(() => {
     if (profile.role === "BARBER")
@@ -414,7 +554,7 @@ export function AdminScheduleManager() {
     }
     setIsRefreshing(true);
     try {
-      const [slotRows, starts, appointments] = await Promise.all([
+      const [slotRows, starts, fetchedAppointments] = await Promise.all([
         Promise.all(
           selectedRows.map((row) => readAvailabilitySlotsForRange(row.id, dateRange)),
         ).then((rows) => rows.flat()),
@@ -427,12 +567,13 @@ export function AdminScheduleManager() {
         .map((slot) => ({
           ...slot,
           barberName: (barberById.get(slot.barber_id)?.name ?? "Barbero") as Barber,
-          occupied: appointments.some((appointment) => overlaps(slot, appointment)),
+          occupied: fetchedAppointments.some((appointment) => overlaps(slot, appointment)),
         }))
         .sort((a, b) =>
           `${a.slot_date}${a.start_time}`.localeCompare(`${b.slot_date}${b.start_time}`),
         );
       setSlots(nextSlots);
+      setAppointments(fetchedAppointments);
       setValidStarts(
         starts
           .map((start) => ({
@@ -446,6 +587,7 @@ export function AdminScheduleManager() {
       const msg = errorMessage(cause);
       if (!isSilent) {
         setSlots([]);
+        setAppointments([]);
         setValidStarts([]);
       } else {
         showToast(msg, "error");
@@ -455,6 +597,192 @@ export function AdminScheduleManager() {
       if (!isSilent) setLoading(false);
       setIsRefreshing(false);
     }
+  }
+
+  function activeAppointmentsForDay(
+    date: string,
+    barberId: string,
+    source: RealAppointment[] = appointments,
+  ): RealAppointment[] {
+    return source
+      .filter(
+        (apt) =>
+          apt.barberId === barberId &&
+          apt.date === date &&
+          apt.statusCode !== "CANCELLED",
+      )
+      .sort((a, b) => a.time.localeCompare(b.time));
+  }
+
+  function handleDayToggleClick(date: string) {
+    const daySlots = slots.filter((slot) => slot.slot_date === date);
+    if (daySlots.length === 0) return;
+    const targetBarberId = daySlots[0]?.barber_id ?? selectedRows[0]?.id ?? "";
+    if (!targetBarberId) return;
+    const targetBarberName =
+      daySlots[0]?.barberName ??
+      barberById.get(targetBarberId)?.name ??
+      selectedRows[0]?.name ??
+      "Barbero";
+    const isDayActive = daySlots.some(
+      (slot) => slot.status === "AVAILABLE" || slot.occupied,
+    );
+    setDayToggleError("");
+    if (isDayActive) {
+      const dayAppointments = activeAppointmentsForDay(date, targetBarberId);
+      if (dayAppointments.length > 0) {
+        setDayToggleModal({
+          mode: "BLOCKED_BY_APPOINTMENTS",
+          date,
+          barberId: targetBarberId,
+          barberName: targetBarberName,
+          appointments: dayAppointments,
+        });
+        return;
+      }
+      setDayToggleModal({
+        mode: "CONFIRM_DISABLE",
+        date,
+        barberId: targetBarberId,
+        barberName: targetBarberName,
+      });
+      return;
+    }
+    setDayToggleModal({
+      mode: "CONFIRM_ENABLE",
+      date,
+      barberId: targetBarberId,
+      barberName: targetBarberName,
+    });
+  }
+
+  async function confirmDayToggle() {
+    if (!dayToggleModal || dayToggleModal.mode === "BLOCKED_BY_APPOINTMENTS") return;
+    const { mode, date, barberId, barberName } = dayToggleModal;
+    const nextStatus: AvailabilitySlot["status"] =
+      mode === "CONFIRM_DISABLE" ? "UNAVAILABLE" : "AVAILABLE";
+
+    setDaySavingDate(date);
+    setDayToggleError("");
+    setError("");
+    setNotice("");
+
+    try {
+      if (nextStatus === "UNAVAILABLE") {
+        const freshAppointments = await readRealAppointments();
+        setAppointments(freshAppointments);
+        const dayAppointments = activeAppointmentsForDay(date, barberId, freshAppointments);
+        if (dayAppointments.length > 0) {
+          setDayToggleModal({
+            mode: "BLOCKED_BY_APPOINTMENTS",
+            date,
+            barberId,
+            barberName,
+            appointments: dayAppointments,
+          });
+          void loadSlots({ silent: true });
+          return;
+        }
+      }
+
+      const targetSlots = slots.filter(
+        (slot) =>
+          slot.slot_date === date &&
+          slot.barber_id === barberId &&
+          slot.status !== nextStatus,
+      );
+
+      if (targetSlots.length > 0) {
+        const results = await Promise.allSettled(
+          targetSlots.map((slot) =>
+            updateAvailabilitySlot({
+              id: slot.id,
+              barberId: slot.barber_id,
+              status: nextStatus,
+              internalNote: slot.internal_note ?? null,
+            }),
+          ),
+        );
+        const updatedById = new Map<string, AvailabilitySlot>();
+        let firstRejection: unknown = null;
+        for (const result of results) {
+          if (result.status === "fulfilled") {
+            updatedById.set(result.value.id, result.value);
+          } else if (!firstRejection) {
+            firstRejection = result.reason;
+          }
+        }
+        if (updatedById.size > 0) {
+          setSlots((current) =>
+            current.map((currentSlot) => {
+              const updated = updatedById.get(currentSlot.id);
+              return updated
+                ? { ...updated, barberName: currentSlot.barberName, occupied: currentSlot.occupied }
+                : currentSlot;
+            }),
+          );
+        }
+        if (firstRejection) {
+          void loadSlots({ silent: true });
+          throw firstRejection;
+        }
+      }
+
+      setDayToggleModal(null);
+      void loadSlots({ silent: true });
+      const msg =
+        nextStatus === "UNAVAILABLE"
+          ? `${barberName} · ${formatAdminScheduleDate(date)} desactivado.`
+          : `${barberName} · ${formatAdminScheduleDate(date)} activado.`;
+      setNotice(msg);
+      showToast(msg, "success");
+    } catch (cause) {
+      const msg = errorMessage(cause);
+      setDayToggleError(msg);
+      showToast(msg, "error");
+    } finally {
+      setDaySavingDate(null);
+    }
+  }
+
+  function renderDayToggle(date: string) {
+    const daySlots = slots.filter((slot) => slot.slot_date === date);
+    if (daySlots.length === 0) return null;
+    const isDayActive = daySlots.some(
+      (slot) => slot.status === "AVAILABLE" || slot.occupied,
+    );
+    const isDayBusy = daySavingDate === date;
+    const formattedDate = formatAdminScheduleDate(date);
+
+    return (
+      <div
+        className={cn(
+          "v2-day-toggle-wrap",
+          isDayActive ? "is-on" : "is-off",
+          isDayBusy && "is-busy",
+        )}
+      >
+        <button
+          type="button"
+          role="switch"
+          aria-checked={isDayActive}
+          aria-label={
+            isDayActive
+              ? `Día activo (${formattedDate}). Tocar para desactivar el día completo`
+              : `Día inactivo (${formattedDate}). Tocar para activar el día completo`
+          }
+          title={isDayActive ? "Desactivar día completo" : "Activar día completo"}
+          disabled={isDayBusy || savingId !== null}
+          className={cn("v2-day-toggle-switch", isDayActive && "is-checked")}
+          onClick={() => handleDayToggleClick(date)}
+        >
+          <span className="v2-day-toggle-thumb" aria-hidden="true" />
+        </button>
+        <span className="v2-day-toggle-label" aria-hidden="true">
+          {isDayActive ? "Activo" : "Inactivo"}
+        </span>
+      </div>
+    );
   }
 
   useEffect(() => {
@@ -469,16 +797,28 @@ export function AdminScheduleManager() {
     setSpecificDate(
       next === "TOMORROW"
         ? addCalendarDays(businessToday, 1)
-        : next === "SPECIFIC"
+        : next === "SPECIFIC" || next === "CUSTOM"
           ? specificDate || businessToday
           : businessToday,
     );
+    if (next === "CUSTOM") {
+      const nextStart = specificDate && specificDate >= businessToday ? specificDate : businessToday;
+      setCustomEndDate((current) => (current && current >= nextStart ? current : nextStart));
+    }
     setDatePreset(next);
   }
 
   function selectSpecificDate(next: string) {
     setSpecificDate(next && next >= businessToday ? next : businessToday);
     setDatePreset("SPECIFIC");
+  }
+
+  function selectCustomRange(start: string, end: string) {
+    const clampedStart = start && start >= businessToday ? start : businessToday;
+    const clampedEnd = end && end >= clampedStart ? end : clampedStart;
+    setSpecificDate(clampedStart);
+    setCustomEndDate(clampedEnd);
+    setDatePreset("CUSTOM");
   }
 
   async function saveSlot(slot: ScheduleSlot, nextStatus: AvailabilitySlot["status"]) {
@@ -555,6 +895,7 @@ export function AdminScheduleManager() {
     setCheckingNotice(false);
     setManualDate(date || specificDate || businessToday);
     setManualTime("10:00");
+    setSelectedSuggestionTime(null);
     const contextualBarberId = barberId ?? selectedRows[0]?.id;
     if (contextualBarberId && permittedRows.some((row) => row.id === contextualBarberId))
       setManualBarberId(contextualBarberId);
@@ -578,8 +919,20 @@ export function AdminScheduleManager() {
   }, [filteredSlots]);
 
   const showBarberToggle = isStaffOperator(profile.role);
-  const periodQuickLabel = scheduleQuickbarPeriodLabel(datePreset, businessToday, specificDate);
+  const periodQuickLabel = scheduleQuickbarPeriodLabel(
+    datePreset,
+    businessToday,
+    specificDate,
+    customEndDate,
+  );
   const isCustomDateActive = !SCHEDULE_QUICKBAR_PERIOD_CYCLE.includes(datePreset);
+  const isDraftRangeInvalid = Boolean(
+    draftRangeStart && draftRangeEnd && draftRangeEnd < draftRangeStart,
+  );
+  const isDraftRangePast = Boolean(
+    (draftRangeStart && draftRangeStart < businessToday) ||
+      (draftRangeEnd && draftRangeEnd < businessToday),
+  );
   const activeBarberRow =
     permittedRows.find((row) => row.name === barberFilter) ?? permittedRows[0];
   const barberQuickInfo = formatQuickbarBarberCode(activeBarberRow?.id ?? "", permittedRows);
@@ -588,9 +941,30 @@ export function AdminScheduleManager() {
     setDraftSpecificDate(
       specificDate && specificDate >= businessToday ? specificDate : businessToday,
     );
+    const initialStart =
+      datePreset === "CUSTOM"
+        ? specificDate && specificDate >= businessToday
+          ? specificDate
+          : businessToday
+        : dateRange?.start && dateRange.start >= businessToday
+          ? dateRange.start
+          : businessToday;
+    const initialEnd =
+      datePreset === "CUSTOM"
+        ? customEndDate && customEndDate >= initialStart
+          ? customEndDate
+          : initialStart
+        : dateRange?.end && dateRange.end >= initialStart
+          ? dateRange.end
+          : initialStart;
+    setDraftRangeStart(initialStart);
+    setDraftRangeEnd(initialEnd);
     if (SCHEDULE_MODAL_PERIOD_PRESETS.includes(datePreset)) {
       setDraftModalPreset(datePreset);
       setDateModalTab("PERIOD");
+    } else if (datePreset === "CUSTOM") {
+      setDraftModalPreset(null);
+      setDateModalTab("RANGE");
     } else {
       setDraftModalPreset(null);
       setDateModalTab("DATE");
@@ -601,6 +975,12 @@ export function AdminScheduleManager() {
   function handleApplyModalDate() {
     if (!draftSpecificDate || draftSpecificDate < businessToday) return;
     selectSpecificDate(draftSpecificDate);
+    setDateModalOpen(false);
+  }
+
+  function handleApplyModalRange() {
+    if (!draftRangeStart || !draftRangeEnd || isDraftRangeInvalid || isDraftRangePast) return;
+    selectCustomRange(draftRangeStart, draftRangeEnd);
     setDateModalOpen(false);
   }
 
@@ -752,11 +1132,11 @@ export function AdminScheduleManager() {
         >
           <DialogTitle>Elegir fecha o período</DialogTitle>
           <DialogDescription className="sr-only">
-            Seleccioná un día puntual desde hoy en adelante o un período predefinido.
+            Seleccioná un día puntual desde hoy en adelante, un rango personalizado o un período predefinido.
           </DialogDescription>
 
           <div
-            className="v2-turnos-date-tabs is-two-cols"
+            className="v2-turnos-date-tabs"
             role="tablist"
             aria-label="Tipo de selección de fecha en horarios"
           >
@@ -770,6 +1150,17 @@ export function AdminScheduleManager() {
               onClick={() => setDateModalTab("DATE")}
             >
               Fecha
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="v2-horarios-tab-range"
+              aria-selected={dateModalTab === "RANGE"}
+              aria-controls="v2-horarios-panel-range"
+              className={`v2-turnos-date-tab${dateModalTab === "RANGE" ? " is-active" : ""}`}
+              onClick={() => setDateModalTab("RANGE")}
+            >
+              Rango
             </button>
             <button
               type="button"
@@ -822,6 +1213,83 @@ export function AdminScheduleManager() {
                 onClick={handleApplyModalDate}
               >
                 Ver este día
+              </button>
+            </div>
+          )}
+
+          {dateModalTab === "RANGE" && (
+            <div
+              id="v2-horarios-panel-range"
+              role="tabpanel"
+              aria-labelledby="v2-horarios-tab-range"
+              className="v2-turnos-date-panel"
+            >
+              <div className="v2-turnos-date-section">
+                <div className="v2-turnos-date-range-grid">
+                  <div className="v2-turnos-date-range-field">
+                    <label htmlFor="schedule-modal-range-start">Fecha desde</label>
+                    <div className="v2-reschedule-date-trigger v2-turnos-date-range-trigger">
+                      <span className="v2-reschedule-date-display">
+                        {draftRangeStart ? formatShortDateWithYear(draftRangeStart) : "Desde"}
+                      </span>
+                      <CalendarDays size={14} className="v2-reschedule-date-icon" aria-hidden="true" />
+                      <input
+                        id="schedule-modal-range-start"
+                        type="date"
+                        min={businessToday}
+                        aria-label="Fecha desde"
+                        className="v2-reschedule-date-native"
+                        value={draftRangeStart}
+                        onClick={(e) => {
+                          try {
+                            (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
+                          } catch {
+                            // Fallback al comportamiento nativo
+                          }
+                        }}
+                        onChange={(e) => setDraftRangeStart(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div className="v2-turnos-date-range-field">
+                    <label htmlFor="schedule-modal-range-end">Fecha hasta</label>
+                    <div className="v2-reschedule-date-trigger v2-turnos-date-range-trigger">
+                      <span className="v2-reschedule-date-display">
+                        {draftRangeEnd ? formatShortDateWithYear(draftRangeEnd) : "Hasta"}
+                      </span>
+                      <CalendarDays size={14} className="v2-reschedule-date-icon" aria-hidden="true" />
+                      <input
+                        id="schedule-modal-range-end"
+                        type="date"
+                        min={draftRangeStart && draftRangeStart >= businessToday ? draftRangeStart : businessToday}
+                        aria-label="Fecha hasta"
+                        className="v2-reschedule-date-native"
+                        value={draftRangeEnd}
+                        onClick={(e) => {
+                          try {
+                            (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
+                          } catch {
+                            // Fallback al comportamiento nativo
+                          }
+                        }}
+                        onChange={(e) => setDraftRangeEnd(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                </div>
+                {isDraftRangeInvalid && (
+                  <p className="v2-range-warning" role="alert">
+                    La fecha &apos;Fecha hasta&apos; debe ser igual o posterior a &apos;Fecha desde&apos;.
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                className="v2-primary v2-turnos-date-apply-btn"
+                disabled={isDraftRangeInvalid || isDraftRangePast || !draftRangeStart || !draftRangeEnd}
+                onClick={handleApplyModalRange}
+              >
+                Aplicar rango
               </button>
             </div>
           )}
@@ -911,11 +1379,25 @@ export function AdminScheduleManager() {
           {!loading && groupedSlots.length === 0 && (
             <>
               <AdminV2SectionToolbar
-                dateLabel={formatAdminV2Date(specificDate)}
+                dateLabel={formatAdminScheduleDate(specificDate)}
+                dateAccessory={
+                  !isAdminFilterDateRange(dateRange?.start, dateRange?.end)
+                    ? renderDayToggle(specificDate)
+                    : undefined
+                }
                 actionLabel="+ Agregar horario"
                 onAction={() => openManualDialog(specificDate, selectedRows[0]?.id)}
               />
               <div className="v2-schedule-cards-container admin-schedule-cards-container p-8 text-center my-6">
+                {!isAdminFilterDateRange(dateRange?.start, dateRange?.end) &&
+                  slots.some((slot) => slot.slot_date === specificDate) && (
+                    <div className="v2-schedule-cards-card-header">
+                      <h3 className="v2-schedule-cards-date-title">
+                        {formatAdminScheduleDate(specificDate)}
+                      </h3>
+                      {renderDayToggle(specificDate)}
+                    </div>
+                  )}
                 <SlidersHorizontal size={32} className="mx-auto text-muted-foreground/60 mb-2" />
                 <h2 className="text-sm font-semibold text-foreground">No hay horarios para estos filtros</h2>
                 <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">Podés agregar una disponibilidad en cualquier fecha futura de atención.</p>
@@ -926,18 +1408,20 @@ export function AdminScheduleManager() {
             groupedSlots.map(([date, dateSlots]) => (
               <section key={date} className="admin-schedule-date-group space-y-3 mb-6">
                 <AdminV2SectionToolbar
-                  dateLabel={formatAdminV2Date(date)}
+                  dateLabel={formatAdminScheduleDate(date)}
+                  dateAccessory={renderDayToggle(date)}
                   actionLabel="+ Agregar horario"
                   onAction={() => openManualDialog(date, dateSlots[0]?.barber_id)}
                 />
                 <div className="v2-schedule-cards-container admin-schedule-cards-container">
                   <div className="v2-schedule-cards-card-header">
-                    <h3 className="v2-schedule-cards-date-title">{formatAdminV2Date(date)}</h3>
+                    <h3 className="v2-schedule-cards-date-title">{formatAdminScheduleDate(date)}</h3>
+                    {renderDayToggle(date)}
                   </div>
                   <div className="v2-schedule-cards-grid grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                     {dateSlots.map((slot) => {
                       const available = slot.status === "AVAILABLE";
-                      const saving = savingId === slot.id;
+                      const saving = savingId === slot.id || daySavingDate === slot.slot_date;
                       const toneConfig = slot.occupied
                         ? {
                             border: "border-amber-500/30 bg-amber-500/5",
@@ -1063,7 +1547,10 @@ export function AdminScheduleManager() {
                   id="schedule-manual-time"
                   className="select-control w-full"
                   value={manualTime}
-                  onChange={(event) => setManualTime(event.target.value)}
+                  onChange={(event) => {
+                    setSelectedSuggestionTime(null);
+                    setManualTime(event.target.value);
+                  }}
                 >
                   {SCHEDULE_TIME_OPTIONS.map((time) => (
                     <option key={time} value={time}>
@@ -1073,6 +1560,49 @@ export function AdminScheduleManager() {
                 </select>
               </div>
             </div>
+            {manualSuggestions.length > 0 && (
+              <div className="kani-schedule-suggestions" data-testid="schedule-manual-suggestions">
+                <p className="kani-schedule-suggestions-label">
+                  Horarios sugeridos sin solaparse
+                </p>
+                <div className="kani-schedule-suggestions-grid">
+                  {manualSuggestions.map((suggestedTime) => {
+                    const isSuggestionSelected =
+                      selectedSuggestionTime === suggestedTime &&
+                      manualTime === suggestedTime;
+                    return (
+                      <button
+                        key={suggestedTime}
+                        type="button"
+                        aria-pressed={isSuggestionSelected}
+                        onClick={() => {
+                          setManualTime(suggestedTime);
+                          setSelectedSuggestionTime(suggestedTime);
+                        }}
+                        style={
+                          isSuggestionSelected
+                            ? {
+                                background:
+                                  "linear-gradient(148deg, rgba(235, 221, 191, 0.96) 0%, rgba(218, 197, 152, 0.9) 100%)",
+                                border: "2px solid #b5945b",
+                                color: "#171513",
+                                boxShadow:
+                                  "0 0 0 2px rgba(181, 148, 91, 0.24), 0 6px 16px rgba(181, 148, 91, 0.22)",
+                              }
+                            : undefined
+                        }
+                        className={cn(
+                          "kani-schedule-suggestion-pill",
+                          isSuggestionSelected && "is-selected",
+                        )}
+                      >
+                        {suggestedTime}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             {manualError && (
               <div
                 role="alert"
@@ -1116,6 +1646,189 @@ export function AdminScheduleManager() {
               {savingId === "manual" ? "Guardando…" : "Guardar horario"}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(dayToggleModal)}
+        onOpenChange={(open) => {
+          if (!open && !daySavingDate) {
+            setDayToggleError("");
+            setDayToggleModal(null);
+          }
+        }}
+      >
+        <DialogContent
+          className="manual-dialog admin-schedule-dialog kani-modal-shell v2-day-confirm-dialog"
+          transitionMode="container-transform"
+          showCloseButton={false}
+          onOpenAutoFocus={(event) => {
+            const isLiquidGlassAdmin =
+              typeof document !== "undefined" &&
+              (document.body?.dataset["lgAdmin"] === "true" ||
+                document.body?.classList?.contains("liquid-glass-active"));
+            if (!isLiquidGlassAdmin) return;
+            event.preventDefault();
+            (event.currentTarget as HTMLElement | null)?.focus({ preventScroll: true });
+          }}
+        >
+          <div className="kani-modal-header">
+            <DialogTitle>
+              {dayToggleModal?.mode === "BLOCKED_BY_APPOINTMENTS"
+                ? "No se puede desactivar el día"
+                : dayToggleModal?.mode === "CONFIRM_DISABLE"
+                  ? "Desactivar el día completo"
+                  : "Activar el día completo"}
+            </DialogTitle>
+            <DialogDescription className="sr-only">
+              {dayToggleModal?.mode === "BLOCKED_BY_APPOINTMENTS"
+                ? "Información sobre turnos activos que impiden bloquear el día."
+                : "Confirmación para cambiar el estado de todo el día."}
+            </DialogDescription>
+            <KaniModalClose label="Cerrar" />
+          </div>
+
+          {dayToggleModal && (
+            <>
+              <div className="kani-modal-body v2-day-confirm-body">
+                {dayToggleModal.mode === "BLOCKED_BY_APPOINTMENTS" &&
+                  dayToggleModal.appointments.length === 1 &&
+                  (() => {
+                    const apt = dayToggleModal.appointments[0]!;
+                    return (
+                      <>
+                        <p className="v2-day-confirm-copy">
+                          <strong>{dayToggleModal.barberName}</strong> tiene un turno activo el{" "}
+                          <strong>{formatAdminScheduleDate(dayToggleModal.date)}</strong>:
+                        </p>
+                        <div className="v2-day-conflict-card" role="note">
+                          <div className="v2-day-conflict-row">
+                            <span className="v2-day-conflict-time">
+                              {apt.time} hs{apt.endTime ? ` – ${apt.endTime} hs` : ""}
+                            </span>
+                            {apt.serviceName && (
+                              <span className="v2-day-conflict-service">{apt.serviceName}</span>
+                            )}
+                          </div>
+                          <div className="v2-day-conflict-client">{apt.name}</div>
+                        </div>
+                        <p className="v2-day-confirm-hint">
+                          Una vez que este turno se encuentre cancelado, podrás bloquear el día.
+                        </p>
+                      </>
+                    );
+                  })()}
+
+                {dayToggleModal.mode === "BLOCKED_BY_APPOINTMENTS" &&
+                  dayToggleModal.appointments.length > 1 && (
+                    <>
+                      <p className="v2-day-confirm-copy">
+                        <strong>{dayToggleModal.barberName}</strong> tiene{" "}
+                        <strong>{dayToggleModal.appointments.length} turnos activos</strong> el{" "}
+                        <strong>{formatAdminScheduleDate(dayToggleModal.date)}</strong>:
+                      </p>
+                      <ul className="v2-day-conflict-list" aria-label="Turnos activos del día">
+                        {dayToggleModal.appointments.map((apt) => (
+                          <li key={apt.id} className="v2-day-conflict-list-item">
+                            <span className="v2-day-conflict-time">
+                              {apt.time} hs{apt.endTime ? ` – ${apt.endTime} hs` : ""}
+                            </span>
+                            <span className="v2-day-conflict-client">{apt.name}</span>
+                            {apt.serviceName && (
+                              <span className="v2-day-conflict-service">{apt.serviceName}</span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="v2-day-confirm-hint">
+                        Una vez que estos turnos se encuentren cancelados, podrás bloquear el día.
+                      </p>
+                    </>
+                  )}
+
+                {dayToggleModal.mode === "CONFIRM_DISABLE" && (
+                  <>
+                    <p className="v2-day-confirm-copy">
+                      ¿Confirmás que querés desactivar el día completo de{" "}
+                      <strong>{dayToggleModal.barberName}</strong> (
+                      <strong>{formatAdminScheduleDate(dayToggleModal.date)}</strong>)?
+                    </p>
+                    <p className="v2-day-confirm-hint">
+                      Todos los horarios de esta fecha quedarán bloqueados y no se podrán recibir
+                      reservas hasta que vuelvas a activarlo.
+                    </p>
+                  </>
+                )}
+
+                {dayToggleModal.mode === "CONFIRM_ENABLE" && (
+                  <>
+                    <p className="v2-day-confirm-copy">
+                      ¿Confirmás que querés activar el día completo de{" "}
+                      <strong>{dayToggleModal.barberName}</strong> (
+                      <strong>{formatAdminScheduleDate(dayToggleModal.date)}</strong>)?
+                    </p>
+                    <p className="v2-day-confirm-hint">
+                      Todos los horarios de esta fecha volverán a estar disponibles para reservas.
+                    </p>
+                  </>
+                )}
+
+                {dayToggleError && (
+                  <div
+                    role="alert"
+                    className="p-3 rounded-lg border border-destructive/40 bg-destructive/10 text-destructive text-xs font-medium flex items-start gap-2 leading-relaxed"
+                  >
+                    <AlertTriangle size={15} className="shrink-0 mt-0.5" />
+                    <span>{dayToggleError}</span>
+                  </div>
+                )}
+              </div>
+
+              <DialogFooter className="manual-dialog-footer kani-modal-footer v2-day-confirm-footer">
+                {dayToggleModal.mode === "BLOCKED_BY_APPOINTMENTS" ? (
+                  <Button
+                    className="action-positive"
+                    onClick={() => {
+                      setDayToggleError("");
+                      setDayToggleModal(null);
+                    }}
+                  >
+                    Entendido
+                  </Button>
+                ) : (
+                  <>
+                    <Button
+                      variant="outline"
+                      disabled={Boolean(daySavingDate)}
+                      onClick={() => {
+                        setDayToggleError("");
+                        setDayToggleModal(null);
+                      }}
+                    >
+                      Cancelar
+                    </Button>
+                    {dayToggleModal.mode === "CONFIRM_DISABLE" ? (
+                      <Button
+                        className="v2-destructive"
+                        disabled={Boolean(daySavingDate)}
+                        onClick={() => void confirmDayToggle()}
+                      >
+                        {daySavingDate ? "Desactivando…" : "Desactivar día"}
+                      </Button>
+                    ) : (
+                      <Button
+                        className="action-positive"
+                        disabled={Boolean(daySavingDate)}
+                        onClick={() => void confirmDayToggle()}
+                      >
+                        {daySavingDate ? "Activando…" : "Activar día"}
+                      </Button>
+                    )}
+                  </>
+                )}
+              </DialogFooter>
+            </>
+          )}
         </DialogContent>
       </Dialog>
       {toastState &&

@@ -37,7 +37,7 @@ export const VALENTIN_TUE_FRI_START_TIMES = [
 ];
 
 export const FRANCO_ALLOWED_START_TIMES = [
-  '16:00', '16:45', '17:30', '18:15', '19:00', '19:15', '19:30'
+  '15:15', '16:00', '16:45', '17:30', '18:15', '19:00', '19:15',
 ];
 
 export const FRANCO_SATURDAY_START_TIMES = FRANCO_ALLOWED_START_TIMES;
@@ -51,11 +51,11 @@ function normalizeBarberScheduleKey(barber?: Barber | string | null): string {
 }
 
 /**
- * Returns the official 45-min base start times for a given barber and calendar date:
+ * Returns the official base start times for a given barber and calendar date:
  * - Lautaro: Mon–Sat 10:00..19:00
  * - Gonzalo: Mon/Wed/Fri/Sat 10:00..19:00; Tue/Thu 11:00..19:15
  * - Valentín: Mon off ([]); Tue–Fri 12:00..19:30; Sat 10:00..19:00
- * - Franco: Sat 16:00..19:30 (working days allowed for compatibility)
+ * - Franco: Mon–Sat base 15:15, 16:45, 18:15 (manual 45m gaps 16:00, 17:30, 19:00, 19:15 allowed)
  * - Sunday: []
  */
 export function baseBookingStartTimesForBarberDate(
@@ -107,7 +107,7 @@ export function isAllowedPublicBookingStart(
   barber?: Barber | null,
 ) {
   const shortTime = startTime.slice(0, 5);
-  if (isException && isExtraordinaryBookingStart(slotDate, shortTime, barber)) {
+  if (isException && (minutes(shortTime) % 15 === 0 || isExtraordinaryBookingStart(slotDate, shortTime, barber))) {
     return true;
   }
 
@@ -311,7 +311,7 @@ export function availableTimesForServiceDate(
     .filter(slot => slot.slot_date === date && slot.status === 'AVAILABLE')
     .filter(slot => !barber || slot.barber_name === barber)
     .map(slot => slot.start_time.slice(0, 5))
-    .filter(startTime => !baseSet.has(startTime) && isExtraordinaryBookingStart(date, startTime, barber));
+    .filter(startTime => !baseSet.has(startTime) && (minutes(startTime) % 15 === 0 || isExtraordinaryBookingStart(date, startTime, barber)));
   const candidateStarts = [...new Set([...baseStarts, ...extraordinaryStarts])].sort();
   const times: string[] = [];
   for (const startTime of candidateStarts) {

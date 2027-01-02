@@ -558,6 +558,28 @@ describe("notificaciones dentro de Turnos y detalle de intento en Incompletos", 
     );
   });
 
+  it("formatea intentos de Talo (talo_expired) con etiqueta Talo y no como tarjeta vencida de Payway", () => {
+    const today = businessDateToday();
+    const details = formatIncompleteCheckoutDetails({
+      date: today,
+      createdAt: `${today}T11:45:00.000Z`,
+      cancellationReason: "PAYMENT_EXPIRED",
+      latestPaymentAttempt: {
+        state: "REJECTED",
+        provider: "TALO",
+        providerStatus: "expired",
+        providerCode: "talo_expired",
+        createdAt: `${today}T11:46:00.000Z`,
+      },
+    });
+
+    expect(details.reasonText).toBe("Sesión de pago vencida (7 min)");
+    expect(details.attemptTimeText).toBe("Intento: 08:46 hs");
+    expect(details.paywaySummaryText).toBe(
+      "Talo: La transferencia venció sin acreditarse. (Cód: talo_expired)",
+    );
+  });
+
   it("muestra horario del intento y motivo Payway en la tarjeta de incompletos de V2Appointments", async () => {
     const today = businessDateToday();
     mocks.appointments = [

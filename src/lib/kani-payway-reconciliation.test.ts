@@ -35,7 +35,7 @@ function mockLedger(pending = [attempt], approved: typeof attempt[] = []) {
     const data = table === 'payment_attempts' ? (++attemptQuery === 1 ? pending : approved) : [];
     const query = {
       select: vi.fn(() => query), eq: vi.fn(() => query), in: vi.fn(() => query),
-      is: vi.fn(() => query), lt: vi.fn(() => query),
+      is: vi.fn(() => query), lt: vi.fn(() => query), order: vi.fn(() => query),
       limit: vi.fn(async () => ({ data, error: null })),
     };
     queries.push({ table, eq: query.eq });

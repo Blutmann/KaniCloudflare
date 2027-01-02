@@ -75,20 +75,20 @@ describe('Reserva V4 Mobile - Bottom buttons geometry parity (Light vs Dark)', (
       cleanup();
     });
 
-    it('Estado 1: Volver deshabilitado + Continuar deshabilitado (Paso 0 inicial sin selección)', async () => {
+    it('Estado 1: sin botón Volver + Continuar deshabilitado al 100% (Paso 0 inicial sin selección)', async () => {
       await act(async () => {
         render(<PaywayBooking />);
       });
-      const backButton = screen.getByRole('button', { name: /Volver/i });
+      const backButton = screen.queryByRole('button', { name: /Volver/i });
       const nextButton = screen.getByRole('button', { name: /Continuar/i });
 
-      expect(backButton).toBeDisabled();
+      expect(backButton).toBeNull();
       expect(nextButton).toBeDisabled();
-      expect(backButton).toHaveClass('booking-back-button');
       expect(nextButton).toHaveClass('booking-next-button');
+      expect(nextButton.closest('.booking-cta-inner')).toHaveClass('booking-cta-inner--single');
     });
 
-    it('Estado 2: Volver deshabilitado + Continuar habilitado (Paso 0 con servicio seleccionado)', async () => {
+    it('Estado 2: sin botón Volver + Continuar habilitado al 100% (Paso 0 con servicio seleccionado)', async () => {
       await act(async () => {
         render(<PaywayBooking />);
       });
@@ -96,11 +96,12 @@ describe('Reserva V4 Mobile - Bottom buttons geometry parity (Light vs Dark)', (
         fireEvent.click(screen.getByRole('button', { name: /Corte.*45/i }));
       });
 
-      const backButton = screen.getByRole('button', { name: /Volver/i });
+      const backButton = screen.queryByRole('button', { name: /Volver/i });
       const nextButton = screen.getByRole('button', { name: /Continuar/i });
 
-      expect(backButton).toBeDisabled();
+      expect(backButton).toBeNull();
       expect(nextButton).toBeEnabled();
+      expect(nextButton.closest('.booking-cta-inner')).toHaveClass('booking-cta-inner--single');
     });
 
     it('Estado 3: Volver habilitado + Continuar deshabilitado (Paso 1 sin barbero seleccionado)', async () => {

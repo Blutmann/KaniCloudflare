@@ -24,7 +24,16 @@ describe("economic changes retain discount intent and protect deposits", () => {
     });
     expect(() => paymentAmounts(0, "FIXED", 0, null, 5000, true)).toThrow();
   });
+  it("allows $0 complimentary services without a deposit", () => {
+    expect(paymentAmounts(0, "FIXED", 0, null, 0)).toEqual({
+      discount: 0,
+      final: 0,
+      collected: 0,
+    });
+    expect(() => paymentAmounts(0, "FIXED", 0, null, 5000)).toThrow();
+  });
   it.each([
+    [-1, "FIXED", 0, null, 0],
     [30000, "PERCENT", 101, null, 0],
     [25000, "FIXED", -1, null, 0],
     [30000, "FIXED", 0, 4999, 5000],
