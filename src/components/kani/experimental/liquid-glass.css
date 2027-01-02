@@ -13291,7 +13291,7 @@ html[data-theme="light"] .booking-step-hint-dot {
   }
 
   html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-barber-options > .booking-option:not(.booking-defer-option) .booking-barber-name {
-    font-size: 19px !important;
+    font-size: 17px !important;
     font-weight: 600 !important;
     line-height: 1.2 !important;
   }

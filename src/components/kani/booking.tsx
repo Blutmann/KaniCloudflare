@@ -2333,7 +2333,15 @@ export function Booking({
                   const isSelected = barber === b && !barberDeferred;
                   const nextAvailability = (() => {
                     if (todayBarberSlots === null || !service) return null;
-                    const shortWeekdays = ['dom.', 'lun.', 'mar.', 'mié.', 'jue.', 'vie.', 'sáb.'];
+                    const fullWeekdays = [
+                      'el domingo',
+                      'el lunes',
+                      'el martes',
+                      'el miércoles',
+                      'el jueves',
+                      'el viernes',
+                      'el sábado',
+                    ];
                     const base = parseDate(todayValue);
                     for (let offset = 0; offset <= 7; offset++) {
                       const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + offset);
@@ -2351,7 +2359,7 @@ export function Booking({
                             ? 'hoy'
                             : offset === 1
                               ? 'mañana'
-                              : shortWeekdays[d.getDay()];
+                              : fullWeekdays[d.getDay()];
                         return { count, dayLabel };
                       }
                     }
