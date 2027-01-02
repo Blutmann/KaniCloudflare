@@ -4173,10 +4173,12 @@ export const sendAppointmentNoShowNoticeServerFn = createServerFn({ method: "POS
       : 0;
     const pendingAmountArs = Math.max(0, Math.round(totalPriceArs - depositPaidArs));
 
-    // Registrar saldo pendiente de forma idempotente (best-effort si la migración aún no corrió)
+    // Registrar saldo pendiente de forma idempotente usando cliente admin tras validar acceso RLS del staff
     if (pendingAmountArs > 0 && (apt as any).client_id) {
       try {
-        await (supabase as any)
+        const { createPaymentSupabaseClient } = await import("./kani-payment-db.server");
+        const adminDb = await createPaymentSupabaseClient();
+        await (adminDb as any)
           .from("client_pending_balances")
           .upsert(
             {
@@ -4189,8 +4191,8 @@ export const sendAppointmentNoShowNoticeServerFn = createServerFn({ method: "POS
             },
             { onConflict: "appointment_id", ignoreDuplicates: true },
           );
-      } catch {
-        // Migración pendiente: no interrumpe el envío del aviso
+      } catch (persistErr) {
+        console.warn("[KANI no-show] No se pudo persistir saldo pendiente:", persistErr);
       }
     }
 

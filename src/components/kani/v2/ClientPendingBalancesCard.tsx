@@ -10,7 +10,13 @@ import {
 } from "@/lib/kani-pending-balances";
 import { money } from "@/lib/kani-model";
 
-export function ClientPendingBalancesCard({ clientId }: { clientId: string }) {
+export function ClientPendingBalancesCard({
+  clientId,
+  canResolve = false,
+}: {
+  clientId: string;
+  canResolve?: boolean;
+}) {
   const [records, setRecords] = useState<PendingBalanceRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -155,14 +161,21 @@ export function ClientPendingBalancesCard({ clientId }: { clientId: string }) {
                   {row.resolution_note ? ` — ${row.resolution_note}` : ""}
                 </p>
               </div>
-              {isPending && (
-                <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+              {isPending && canResolve && (
+                <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
                   <button
                     type="button"
                     className="v2-secondary"
                     disabled={busyId === row.id}
                     onClick={() => void handleResolve(row, "PAID")}
-                    style={{ fontSize: "0.75rem", padding: "0.3rem 0.6rem", display: "inline-flex", alignItems: "center", gap: "0.3rem" }}
+                    style={{
+                      fontSize: "0.75rem",
+                      padding: "0.45rem 0.75rem",
+                      minHeight: "38px",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "0.3rem",
+                    }}
                   >
                     <CheckCircle2 size={13} aria-hidden="true" />
                     Registrar pago
@@ -172,7 +185,14 @@ export function ClientPendingBalancesCard({ clientId }: { clientId: string }) {
                     className="v2-secondary"
                     disabled={busyId === row.id}
                     onClick={() => void handleResolve(row, "WAIVED")}
-                    style={{ fontSize: "0.75rem", padding: "0.3rem 0.6rem", display: "inline-flex", alignItems: "center", gap: "0.3rem" }}
+                    style={{
+                      fontSize: "0.75rem",
+                      padding: "0.45rem 0.75rem",
+                      minHeight: "38px",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "0.3rem",
+                    }}
                   >
                     <Handshake size={13} aria-hidden="true" />
                     Condonar

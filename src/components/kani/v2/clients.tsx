@@ -462,7 +462,7 @@ export function V2Clients() {
                   </div>
                 </section>
 
-                <ClientPendingBalancesCard clientId={selected.id} />
+                <ClientPendingBalancesCard clientId={selected.id} canResolve={isAdmin} />
 
                 <h3 className="v2-client-history-heading">Membresías</h3>
                 {!(data.memberships ?? []).filter((m) => m.clientId === selected.id).length ? (
