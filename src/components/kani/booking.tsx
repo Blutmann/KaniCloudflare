@@ -3168,22 +3168,19 @@ export function Booking({
                     <p className="summary-payment-note mt-1.5 text-xs text-muted-foreground">La seña cubre el total del servicio.</p>
                   )}
                 </section>
+                <div
+                  className="booking-summary-policy-inline mt-3 pt-3 border-t border-[var(--lg-glass-border-subtle,rgba(255,255,255,0.14))] flex items-center gap-2 text-[11.5px] sm:text-xs"
+                  role="note"
+                >
+                  <CircleAlert size={14} className="shrink-0 text-gold" aria-hidden="true" />
+                  <p className="m-0 leading-snug">
+                    Cancelar con <strong>≤ 2 hs</strong> o faltar genera saldo pendiente.
+                  </p>
+                </div>
                   </div>
                 )}
 
                 </ExperimentalLayout>
-
-                {/* Aviso separado de cancelación <= 2 hs / inasistencia */}
-                <div
-                  className="booking-summary-card booking-summary-policy-notice summary-card-notice flex items-center gap-2 text-[11.5px] sm:text-xs"
-                  role="note"
-                  style={{ padding: '8px 14px', marginTop: 0, marginBottom: 0 }}
-                >
-                  <Clock3 size={14} className="shrink-0" aria-hidden="true" />
-                  <p className="m-0 leading-snug truncate">
-                    Cancelar con <strong>≤ 2 hs</strong> o faltar genera saldo pendiente.
-                  </p>
-                </div>
 
                 {/* 4. Aviso de reserva pendiente en container propio */}
                 <div className="booking-summary-card summary-pending-notice summary-card-notice flex items-center gap-2.5 text-xs sm:text-sm" role="note">

@@ -13380,4 +13380,27 @@ html[data-theme="dark"] .site-shell .liquid-glass-reservation .booking-summary-l
   color: rgba(244, 243, 239, 0.9) !important;
 }
 
+/* Paso Datos mobile: eliminar el margin-top extra (18px) antes de «Tu turno se confirma» y estilizar aviso inline */
+@media (max-width: 1023px) {
+  html[data-theme] .site-shell .liquid-glass-reservation .booking-page .summary-pending-notice {
+    margin-top: 0 !important;
+  }
+
+  html[data-theme] .site-shell .liquid-glass-reservation .booking-datos-whatsapp-help {
+    margin-top: 2px !important;
+  }
+}
+
+html[data-theme="light"] .site-shell .liquid-glass-reservation .booking-summary-policy-inline {
+  color: #4a443c;
+}
+
+html[data-theme="dark"] .site-shell .liquid-glass-reservation .booking-summary-policy-inline {
+  color: rgba(244, 243, 239, 0.9);
+}
+
+html[data-theme="dark"] .site-shell .liquid-glass-reservation .booking-summary-policy-inline strong {
+  color: #ffffff;
+}
+
 
