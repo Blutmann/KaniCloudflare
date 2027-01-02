@@ -2456,7 +2456,7 @@ export function PaywayBooking({
                       className="underline underline-offset-2 hover:text-foreground text-gold transition-colors"
                     >
                       Política de Privacidad
-                    </a>.
+                    </a>. Recordá que cancelar con 2 hs o menos de anticipación o no asistir genera un saldo pendiente por el total del servicio.
                   </p>
                 </fieldset>
               </div>

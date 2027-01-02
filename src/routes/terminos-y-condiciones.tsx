@@ -50,7 +50,7 @@ export function TerminosYCondicionesPage({
             </span>
             <span className="inline-flex items-center gap-1.5 flex-wrap">
               <Calendar size={13} aria-hidden="true" className="shrink-0" />
-              <span>Última actualización: 1 de noviembre de 2026</span>
+              <span>Última actualización: 2 de enero de 2027</span>
             </span>
           </div>
           <p className="legal-lead">
@@ -79,7 +79,7 @@ export function TerminosYCondicionesPage({
             </li>
             <li className="legal-toc-item">
               <a href="#cancelaciones">
-                <span className="legal-toc-number">04.</span> Política de cancelaciones
+                <span className="legal-toc-number">04.</span> Cancelaciones y modificaciones de turnos
               </a>
             </li>
             <li className="legal-toc-item">
@@ -194,25 +194,37 @@ export function TerminosYCondicionesPage({
             </p>
           </section>
 
-          {/* 4. Cancelaciones */}
+          {/* 4. Cancelaciones y modificaciones de turnos */}
           <section id="cancelaciones" className="legal-section">
             <div className="legal-section-header">
               <span className="legal-section-number">04.</span>
-              <h2 className="legal-section-title">Cancelaciones</h2>
+              <h2 className="legal-section-title">Cancelaciones y modificaciones de turnos</h2>
             </div>
             <p>
-              Entendemos que pueden surgir imprevistos. Para cancelar una reserva confirmada, se establecen las siguientes condiciones operativas:
+              En Kani Barber Studio valoramos el tiempo de nuestros profesionales y el compromiso de cada cliente. Al reservar un turno, se bloquea un espacio exclusivo en la agenda que deja de estar disponible para otras personas.
+            </p>
+            <p>
+              Por este motivo, establecemos las siguientes condiciones según la anticipación con la que se informe la cancelación por nuestros canales oficiales (web o WhatsApp):
             </p>
             <ul>
               <li>
-                <strong>Cancelación con 24 horas o más de anticipación:</strong> Cuando el cliente comunique la cancelación con al menos 24 horas de antelación respecto del horario pactado, podrá solicitar el reintegro de la seña abonada o la reprogramación de su cita.
+                <strong>Cancelación con 24 horas o más de anticipación:</strong> el cliente podrá solicitar el reintegro de la seña abonada o reprogramar su turno sin costo adicional, sujeto a disponibilidad.
               </li>
               <li>
-                <strong>Cancelación con menos de 24 horas de anticipación:</strong> Si la cancelación se produce con un plazo menor a 24 horas, Kani Barber Studio podrá retener el importe abonado en concepto de seña para cubrir los costos operativos y el tiempo de agenda reservado por el profesional, siempre que ello resulte legalmente procedente.
+                <strong>Cancelación con menos de 24 horas y más de 2 horas de anticipación:</strong> la seña abonada quedará retenida en concepto de compensación por el espacio reservado y el tiempo asignado en agenda. Para tomar un nuevo turno será necesario realizar una nueva reserva.
+              </li>
+              <li>
+                <strong>Cancelación con 2 horas o menos de anticipación:</strong> se aplicará un <strong>cargo compensatorio por cancelación tardía</strong>, equivalente al <strong>valor total del servicio reservado</strong> (tomando el precio vigente al momento de la reserva), descontando la seña previamente abonada. El saldo restante quedará pendiente de pago.
               </li>
             </ul>
             <p>
-              Esta política comercial no limita ni sustituye en ningún caso los derechos irrenunciables que asisten al consumidor conforme a la legislación aplicable.
+              <strong>¿Cómo se abona el saldo pendiente?</strong> En ningún caso se realizarán débitos automáticos sobre la tarjeta del cliente. El saldo pendiente podrá abonarse <strong>por transferencia</strong> a los datos que indique el estudio. De no abonarse en el momento, quedará registrado en la ficha del cliente y <strong>deberá saldarse antes de recibir su próxima atención en el local</strong> (ya sea al reservar un nuevo turno o al concurrir por orden de llegada), por transferencia o mediante los medios de pago habituales del estudio.
+            </p>
+            <p>
+              <strong>Excepciones y fechas de alta demanda:</strong> El estudio podrá contemplar, a su criterio, situaciones de fuerza mayor debidamente informadas. En fechas especiales o de alta demanda (como vísperas de fiestas), podrán regir condiciones particulares de seña o anticipación, que serán informadas de manera visible antes de confirmar la reserva.
+            </p>
+            <p>
+              Esta política comercial aplica únicamente a las reservas realizadas a partir de la fecha de actualización de estos términos y no limita ni sustituye en ningún caso los derechos irrenunciables que asisten al consumidor conforme a la legislación aplicable (incluido el derecho de arrepentimiento detallado en la sección 09).
             </p>
           </section>
 
@@ -247,7 +259,7 @@ export function TerminosYCondicionesPage({
               Todo cambio de fecha y/o de horario está estrictamente sujeto a la disponibilidad de la agenda general y del profesional seleccionado.
             </p>
             <p>
-              Las solicitudes de reprogramación notificadas con al menos <strong>24 horas de anticipación</strong> se gestionarán sin perder la seña abonada, imputándose el importe al nuevo horario acordado. Aquellas solicitudes efectuadas con menor anticipación serán analizadas de buena fe en función de las circunstancias particulares y la factibilidad operativa del salón.
+              Las solicitudes de reprogramación notificadas con al menos <strong>24 horas de anticipación</strong> se gestionarán sin perder la seña abonada, imputándose el importe al nuevo horario acordado. Aquellas solicitudes efectuadas con menor anticipación serán analizadas de buena fe en función de las circunstancias particulares y la factibilidad operativa del salón. Si la solicitud se realiza con <strong>2 horas o menos de anticipación</strong>, quedará sujeta a las condiciones económicas previstas en la sección 04.
             </p>
           </section>
 
@@ -258,13 +270,22 @@ export function TerminosYCondicionesPage({
               <h2 className="legal-section-title">Inasistencias</h2>
             </div>
             <p>
-              En caso de que el cliente no concurra al turno reservado y no hubiera mediado aviso previo de cancelación con arreglo a estas condiciones, Kani Barber Studio podrá retener el importe de la seña abonada.
+              En caso de que el cliente no se presente al turno reservado sin haber comunicado previamente su cancelación por nuestros canales oficiales, se considerará una <strong>inasistencia (no-show)</strong>.
+            </p>
+            <p>
+              También podrá considerarse inasistencia cuando, transcurrida la tolerancia de <strong>10 minutos</strong> desde el horario reservado (ver sección 08), el cliente no se haya presentado ni dado aviso y no sea posible atenderlo sin perjudicar turnos posteriores.
+            </p>
+            <p>
+              En ambos supuestos se aplicarán las mismas condiciones económicas previstas para las cancelaciones con <strong>2 horas o menos de anticipación</strong>: se retendrá la seña abonada y se generará un cargo compensatorio equivalente al saldo restante hasta completar el valor total del servicio reservado (precio vigente al momento de la reserva).
             </p>
             <div className="legal-callout">
               <p>
-                <strong>Garantía de cobro justo:</strong> En ningún supuesto se cobrará automáticamente al cliente el saldo pendiente por un servicio que no haya sido efectivamente prestado.
+                <strong>Saldo pendiente y no débito automático:</strong> Este saldo no se debitará automáticamente de la tarjeta del cliente. Quedará registrado como <strong>pendiente de pago</strong> y podrá abonarse <strong>por transferencia</strong> o en la próxima visita antes de iniciar el servicio, ya sea <strong>sacando un nuevo turno</strong> o <strong>concurriendo por orden de llegada</strong>.
               </p>
             </div>
+            <p>
+              <strong>Reincidencia:</strong> Ante inasistencias o cancelaciones tardías reiteradas, Kani Barber Studio podrá solicitar el pago anticipado del 100% del servicio para confirmar futuras reservas.
+            </p>
           </section>
 
           {/* 8. Puntualidad */}
@@ -277,11 +298,16 @@ export function TerminosYCondicionesPage({
               Se solicita a todos los clientes concurrir con puntualidad en el horario exacto de su cita.
             </p>
             <p>
-              Se establece una tolerancia de 10 minutos a partir del horario reservado. Transcurrido ese plazo, el turno podrá ser cancelado para respetar la atención de los siguientes clientes.
+              Se establece una tolerancia de 10 minutos a partir del horario reservado. Transcurrido ese plazo, el turno podrá ser cancelado para respetar la atención de los siguientes clientes, pudiendo encuadrarse como inasistencia conforme a la sección 07.
             </p>
             <p>
               Dado que cada turno cuenta con una duración asignada para garantizar la calidad del servicio y respetar a los clientes posteriores, una llegada tardía puede obligar a reducir el alcance del servicio solicitado o requerir la reprogramación de la cita, en caso de que no sea posible realizar el trabajo en el tiempo restante sin perjudicar turnos sucesivos.
             </p>
+            <div className="legal-callout">
+              <p>
+                <strong>Compromiso y respeto por el tiempo profesional:</strong> En Kani Barber Studio entendemos que pueden surgir imprevistos y siempre estamos dispuestos a conversar ante situaciones razonables. Sin embargo, pedimos responsabilidad y consideración al momento de cancelar o modificar una reserva. Cada turno representa un espacio reservado exclusivamente para vos que podría haber sido aprovechado por otro cliente. Avisar con anticipación nos permite organizarnos y respetar el tiempo de todo el equipo y de quienes esperan un lugar. Detrás de cada turno hay tiempo, trabajo y dedicación: respetarlos también forma parte de la experiencia Kani.
+              </p>
+            </div>
           </section>
 
           {/* 9. Derecho de arrepentimiento */}
@@ -294,7 +320,7 @@ export function TerminosYCondicionesPage({
               De conformidad con lo establecido en la <strong>Ley N° 24.240 de Defensa del Consumidor</strong>, el <strong>Código Civil y Comercial de la Nación</strong> y las resoluciones aplicables a las contrataciones a distancia y por medios electrónicos en la República Argentina, el consumidor tiene la facultad de revocar la aceptación del servicio contratado por medios electrónicos dentro de los plazos fijados por la normativa.
             </p>
             <p>
-              La política de cancelación previa de 24 horas dispuesta por Kani Barber Studio no debe interpretarse, en caso alguno, como una restricción o menoscabo del derecho legal de arrepentimiento en los supuestos previstos por la legislación vigente.
+              La política de cancelación previa y de cargos por cancelación tardía o inasistencia dispuesta por Kani Barber Studio no debe interpretarse, en caso alguno, como una restricción o menoscabo del derecho legal de arrepentimiento en los supuestos previstos por la legislación vigente.
             </p>
             <div className="legal-callout legal-callout-primary">
               <div className="flex items-start gap-2.5">

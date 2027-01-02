@@ -407,7 +407,7 @@ function CancelarTurnoPage() {
 
                 <div className="cancellation-policy-box rounded-xl p-4 text-xs leading-relaxed text-left">
                   <strong className="font-semibold block mb-1">¿Tuviste un imprevisto?</strong>
-                  Si necesitás reprogramar o avisar al equipo, contactanos de inmediato por WhatsApp para evaluar tu caso.
+                  Si necesitás reprogramar o avisar al equipo, contactanos de inmediato por WhatsApp para evaluar tu caso. Recordá que avisar con <strong>2 horas o menos de anticipación</strong> o no asistir genera un saldo pendiente por el total del servicio (descontando la seña).
                 </div>
 
                 <div className="pt-2 space-y-3">
@@ -490,8 +490,7 @@ function CancelarTurnoPage() {
                 {/* Aviso sobre política de reserva */}
                 <div className="cancellation-policy-box rounded-xl p-4 text-xs leading-relaxed">
                   <strong className="font-semibold block mb-1">Políticas de reserva:</strong>
-                  Al cancelar, el horario se libera inmediatamente para otros clientes. Según nuestras políticas, la
-                  seña abonada no es reembolsable.
+                  Al cancelar, el horario se libera inmediatamente para otros clientes. Como estás cancelando con <strong>24 horas o más de anticipación</strong>, podés solicitar el reintegro de la seña abonada o reprogramar tu turno sin costo adicional.
                 </div>
 
                 {cancelErrorMessage && (
@@ -541,8 +540,7 @@ function CancelarTurnoPage() {
               ¿Confirmar cancelación?
             </DialogTitle>
             <DialogDescription className="text-sm text-muted-foreground leading-relaxed">
-              Esta acción no se puede deshacer. Tu horario se liberará inmediatamente para otros clientes y, según las
-              políticas del estudio, la seña no es reembolsable.
+              Esta acción no se puede deshacer. Tu horario se liberará inmediatamente para otros clientes. Al cancelar con 24 horas o más de anticipación, podés solicitar el reintegro de la seña o reprogramar tu turno sin costo adicional.
             </DialogDescription>
           </DialogHeader>
 

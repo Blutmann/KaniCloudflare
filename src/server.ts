@@ -1680,6 +1680,16 @@ export default {
       } catch (err) {
         console.error("[Cron Scheduled Notification Recovery Error]:", err);
       }
+
+      try {
+        const { runScheduledRecurrencesAndReminders } = await import("./lib/kani-recurring-notifications");
+        const remResult = await runScheduledRecurrencesAndReminders();
+        if (remResult && (remResult.remindersSent > 0 || remResult.generatedOccurrences > 0)) {
+          console.log("[Cron Scheduled Recurrences & Reminders]:", JSON.stringify(remResult));
+        }
+      } catch (err) {
+        console.error("[Cron Scheduled Recurrences & Reminders Error]:", err);
+      }
     };
 
     const task = run();
@@ -1728,6 +1738,8 @@ function mirrorRuntimeBindings(bindings: unknown): void {
     "PONTIUN_PAGE_ID",
     "PONTIUN_TEMPLATE_NAME",
     "PONTIUN_TEMPLATE_LANGUAGE",
+    "PONTIUN_CLIENT_REMINDER_TEMPLATE_NAME",
+    "PONTIUN_CLIENT_NO_SHOW_TEMPLATE_NAME",
     "PONTIUN_WHATSAPP_CONFIRMATION_TEMPLATE",
     "PONTIUN_WHATSAPP_TEMPLATE_LANGUAGE",
     "PONTIUN_WEBHOOK_SECRET",

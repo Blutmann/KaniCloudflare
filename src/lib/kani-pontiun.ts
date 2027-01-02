@@ -11,7 +11,8 @@ export const DEFAULT_PONTIUN_CLIENT_RECURRING_CREATED_TEMPLATE_NAME = "kani_clie
 export const DEFAULT_PONTIUN_BARBER_RECURRING_CREATED_TEMPLATE_NAME = "kani_barbero_turno_fijo_creado";
 export const DEFAULT_PONTIUN_CLIENT_RECURRING_CANCELLED_TEMPLATE_NAME = "kani_cliente_turno_fijo_cancelado";
 export const DEFAULT_PONTIUN_BARBER_RECURRING_CANCELLED_TEMPLATE_NAME = "kani_barbero_turno_fijo_cancelado";
-export const DEFAULT_PONTIUN_CLIENT_REMINDER_TEMPLATE_NAME = "kani_cliente_recordatorio_turno";
+export const DEFAULT_PONTIUN_CLIENT_REMINDER_TEMPLATE_NAME = "kani_cliente_recordatorio_turno_v2";
+export const DEFAULT_PONTIUN_CLIENT_NO_SHOW_TEMPLATE_NAME = "kani_cliente_inasistencia_saldo_pendiente";
 export const DEFAULT_PONTIUN_TEMPLATE_LANGUAGE = "es_AR";
 
 export type PontiunAppointmentPayload = {
@@ -1450,8 +1451,9 @@ export async function sendPontiunRecurringSeriesBarberConfirmation(
 }
 
 /**
- * Envía el WhatsApp de recordatorio 24 hs antes de la cita al CLIENTE (7 parámetros).
- * Plantilla: kani_cliente_recordatorio_turno (es_AR)
+ * Envía el WhatsApp de recordatorio al CLIENTE (6 parámetros).
+ * Plantilla: kani_cliente_recordatorio_turno_v2 (o kani_cliente_recordatorio_turno_v3 vía PONTIUN_CLIENT_REMINDER_TEMPLATE_NAME).
+ * {{1}} Nombre · {{2}} Fecha · {{3}} Horario · {{4}} Servicio · {{5}} Barbero · {{6}} URL cancelación
  */
 export async function sendPontiunAppointmentReminder(
   params: PontiunAppointmentReminderPayload,
@@ -1480,7 +1482,6 @@ export async function sendPontiunAppointmentReminder(
       formatPontiunStartTime(params.startTime),
       normalizePontiunServiceName(params.serviceName),
       barberName,
-      formatPontiunSpacedArsAmount(params.amountArs),
       params.cancellationUrl,
     ],
     idempotencyKey: buildPontiunIdempotencyKey(
@@ -1488,6 +1489,48 @@ export async function sendPontiunAppointmentReminder(
       params.idempotencySuffix,
     ),
     logContext: "recordatorio 24h al cliente",
+  });
+}
+
+export type PontiunClientNoShowPayload = {
+  appointmentId: string;
+  clientName: string;
+  clientPhone?: string | null;
+  bookingDate: string;
+  startTime: string;
+  serviceName?: string | null;
+  pendingAmountArs: number;
+  idempotencySuffix?: string | null;
+};
+
+/**
+ * Envía el WhatsApp de aviso de inasistencia o cancelación tardía (<= 2 hs) con saldo pendiente al CLIENTE (6 parámetros).
+ * Plantilla: kani_cliente_inasistencia_saldo_pendiente (es_AR) — activar cuando esté aprobada en Meta/Pontiun.
+ */
+export async function sendPontiunClientNoShowNotice(
+  params: PontiunClientNoShowPayload,
+): Promise<PontiunSendResult> {
+  const templateName =
+    getPontiunRuntimeEnv("PONTIUN_CLIENT_NO_SHOW_TEMPLATE_NAME") ??
+    DEFAULT_PONTIUN_CLIENT_NO_SHOW_TEMPLATE_NAME;
+
+  return sendPontiunTemplateMessage({
+    appointmentId: params.appointmentId,
+    recipientPhone: params.clientPhone,
+    templateName,
+    parameters: [
+      params.clientName?.trim() || "Cliente",
+      formatPontiunFriendlyDateEs(params.bookingDate),
+      formatPontiunStartTime(params.startTime),
+      normalizePontiunServiceName(params.serviceName),
+      formatPontiunSpacedArsAmount(params.pendingAmountArs),
+      "https://www.kanibarber.com/terminos-y-condiciones#inasistencias",
+    ],
+    idempotencyKey: buildPontiunIdempotencyKey(
+      `kani-appointment-${params.appointmentId}-no-show-${params.bookingDate}`,
+      params.idempotencySuffix,
+    ),
+    logContext: "aviso de inasistencia y saldo pendiente al cliente",
   });
 }
 
