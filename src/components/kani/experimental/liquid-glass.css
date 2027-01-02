@@ -13304,3 +13304,44 @@ html[data-theme="light"] .booking-step-hint-dot {
   }
 }
 
+/* Resumen: espaciado compacto entre términos y aviso 2 hs + header colapsable */
+html[data-theme] .site-shell .liquid-glass-reservation .booking-summary-cards {
+  gap: 8px !important;
+}
+
+html[data-theme] .site-shell .liquid-glass-reservation .booking-page .booking-summary-policy-notice {
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  padding: 8px 14px !important;
+  background: rgba(255, 255, 255, 0.28) !important;
+  backdrop-filter: blur(12px) saturate(120%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(120%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.72) !important;
+  border-radius: 14px !important;
+  box-shadow: none !important;
+  color: var(--lg-ink-secondary, #4a443c) !important;
+}
+
+html[data-theme="dark"] .site-shell .liquid-glass-reservation .booking-page .booking-summary-policy-notice {
+  background: rgba(24, 25, 30, 0.72) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  color: rgba(228, 230, 235, 0.78) !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+}
+
+html[data-theme] .site-shell .liquid-glass-reservation .booking-summary-toggle {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  min-height: 24px !important;
+  color: var(--lg-ink-primary) !important;
+}
+
+html[data-theme] .site-shell .liquid-glass-reservation .booking-summary-collapsible-body {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--lg-glass-border-subtle, rgba(255, 255, 255, 0.14));
+}
+

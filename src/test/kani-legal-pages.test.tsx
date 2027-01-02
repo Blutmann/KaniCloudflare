@@ -180,7 +180,7 @@ describe('Kani Barber Studio — Páginas Legales', () => {
       expect(bookingContent).toContain(expectedText);
       expect(bookingContent).toContain('/terminos-y-condiciones');
       expect(bookingContent).toContain('/politica-de-privacidad');
-      expect(bookingContent).toContain('2 hs o menos de anticipación');
+      expect(bookingContent).toContain('≤ 2 hs');
 
       expect(paywayContent).toContain(expectedText);
       expect(paywayContent).toContain('/terminos-y-condiciones');
