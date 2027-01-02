@@ -13219,3 +13219,65 @@ html[data-theme] :is(.site-shell, body) .liquid-glass-reservation .booking-cta:n
   max-width: 100% !important;
 }
 
+/* Aviso flotante al tocar un paso futuro en el stepper (cero layout shift) */
+@keyframes kani-step-hint-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+.booking-step-hint-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 116px;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  pointer-events: none;
+  white-space: nowrap;
+  animation: kani-step-hint-in 180ms ease-out;
+  border: 1.5px solid rgba(200, 169, 107, 0.85);
+  background: linear-gradient(180deg, rgba(38, 32, 24, 0.96), rgba(22, 19, 16, 0.96));
+  color: #f8e9c8;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(200, 169, 107, 0.18);
+}
+
+.booking-step-hint-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 800;
+  flex-shrink: 0;
+  background: #c8a96b;
+  color: #161310;
+}
+
+html[data-theme="light"] .booking-step-hint-toast {
+  border: 1.5px solid #b99a5b;
+  background: linear-gradient(180deg, rgba(255, 252, 244, 0.97), rgba(246, 239, 224, 0.97));
+  color: #3a2c16;
+  box-shadow: 0 12px 28px rgba(138, 109, 52, 0.24), 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+html[data-theme="light"] .booking-step-hint-dot {
+  background: #b99a5b;
+  color: #fffdf8;
+}

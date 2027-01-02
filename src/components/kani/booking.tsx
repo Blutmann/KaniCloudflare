@@ -2270,14 +2270,14 @@ export function Booking({
                           : '#EF4444';
                   const availabilityLabel =
                     todayBarberSlotsLoading && todayCount === null
-                      ? 'Consultando turnos de hoy…'
+                      ? 'Consultando…'
                       : todayCount === null
                         ? barberInstagramHandles[b]
                         : todayCount === 0
-                          ? 'Sin turnos disponibles hoy'
+                          ? 'Sin turnos hoy'
                           : todayCount === 1
-                            ? '1 turno disponible hoy'
-                            : `${todayCount} turnos disponibles hoy`;
+                            ? '1 libre hoy'
+                            : `${todayCount} libres hoy`;
                   const cardProps = {
                     'aria-pressed': isSelected,
                     'aria-label': `Barbero ${b}, ${availabilityLabel}${isSelected ? ', seleccionado' : ''}`,
@@ -2289,7 +2289,15 @@ export function Booking({
                       <span className={`barber-avatar avatar-${barbers.indexOf(b)}`}>{b.charAt(0)}</span>
                       <span className={`booking-option-copy flex-1 ${isV5 ? 'text-left' : 'text-center'}`}>
                         <span className="booking-barber-name block text-lg font-medium">{b}</span>
-                        <span className="booking-barber-handle mt-0.5 inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+                        <span
+                          className="booking-barber-handle block text-sm text-muted-foreground"
+                          style={{
+                            marginTop: 6,
+                            whiteSpace: 'nowrap',
+                            lineHeight: 1.2,
+                            fontSize: '0.82rem',
+                          }}
+                        >
                           <span
                             aria-hidden="true"
                             style={{
@@ -2297,11 +2305,12 @@ export function Booking({
                               height: 8,
                               borderRadius: '999px',
                               backgroundColor: dotColor,
-                              flexShrink: 0,
+                              marginRight: 6,
                               display: 'inline-block',
+                              verticalAlign: 'middle',
                             }}
                           />
-                          <span>{availabilityLabel}</span>
+                          <span style={{ verticalAlign: 'middle' }}>{availabilityLabel}</span>
                         </span>
                       </span>
                       <span className="selection-circle">{isSelected && <Check size={12} />}</span>
@@ -2419,9 +2428,46 @@ export function Booking({
                 )}
                 {!isV2 && (
                   <div className="calendar-footer-info mt-6 space-y-2">
-                    <p className="calendar-note flex items-center gap-2 text-xs text-muted-foreground">
-                      <span className="h-1 w-1 rounded-full bg-gold" /> Atendemos de lunes a {onPaymentRequest ? 'sábados' : 'sábado'} de 10 a 20 hs.
-                    </p>
+                    {(() => {
+                      const hasSelectedDate = Boolean(date && service && !availabilityLoading);
+                      const daySlotsCount = hasSelectedDate ? slots.length : null;
+                      const dayDotColor =
+                        daySlotsCount === null
+                          ? '#C8A96B'
+                          : daySlotsCount >= 4
+                            ? '#22C55E'
+                            : daySlotsCount > 0
+                              ? '#EAB308'
+                              : '#EF4444';
+                      return (
+                        <p className="calendar-note flex items-center gap-2 text-xs text-muted-foreground">
+                          <span
+                            aria-hidden="true"
+                            style={{
+                              width: 7,
+                              height: 7,
+                              borderRadius: '999px',
+                              backgroundColor: dayDotColor,
+                              flexShrink: 0,
+                              display: 'inline-block',
+                            }}
+                          />
+                          {daySlotsCount !== null ? (
+                            <span>
+                              {daySlotsCount === 0
+                                ? 'Sin turnos disponibles para esta fecha.'
+                                : daySlotsCount === 1
+                                  ? '1 turno disponible para esta fecha.'
+                                  : `${daySlotsCount} turnos disponibles para esta fecha.`}
+                            </span>
+                          ) : (
+                            <span>
+                              Atendemos de lunes a {onPaymentRequest ? 'sábados' : 'sábado'} de 10 a 20 hs.
+                            </span>
+                          )}
+                        </p>
+                      );
+                    })()}
                     {isV5 && (
                       <div className="calendar-legend flex items-center gap-4 text-xs text-muted-foreground pt-1">
                         <span className="flex items-center gap-1.5"><span className="legend-indicator today-indicator" aria-hidden="true" /> Hoy</span>
@@ -3014,27 +3060,10 @@ export function Booking({
         <div
           role="status"
           aria-live="polite"
-          style={{
-            position: 'fixed',
-            left: '50%',
-            bottom: '116px',
-            transform: 'translateX(-50%)',
-            zIndex: 60,
-            maxWidth: 'calc(100vw - 32px)',
-            padding: '8px 14px',
-            borderRadius: '999px',
-            border: '1px solid rgba(200, 169, 107, 0.45)',
-            background: 'rgba(18, 17, 20, 0.94)',
-            color: '#F2E5C6',
-            fontSize: '12.5px',
-            fontWeight: 500,
-            backdropFilter: 'blur(12px)',
-            boxShadow: '0 10px 28px rgba(0, 0, 0, 0.45)',
-            pointerEvents: 'none',
-            whiteSpace: 'nowrap',
-          }}
+          className="booking-step-hint-toast"
         >
-          {stepHint}
+          <span className="booking-step-hint-dot" aria-hidden="true">!</span>
+          <span>{stepHint}</span>
         </div>
       )}
       {(!slotConflict || isV2 || step !== 3) && (
